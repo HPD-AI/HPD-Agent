@@ -127,7 +127,7 @@ The hosted runtime uses the hosted API for:
 
 Hosted TUI middleware responses go through hosted response endpoints. Interactive requests are canonical journal events and also appear in runtime control state while they remain answerable, so a reconnecting TUI can restore its prompt controls before transcript catch-up completes. Bot adapters use their platform-specific callback protocols.
 
-`AddSubAgentTui()` registers `/subagents`. It reads the session thread graph and switches to the selected child's `defaultAgentId`, `sessionId`, and `threadId`, allowing the user to continue with the normal child agent after the original delegation finishes.
+`AddSubAgentTui()` registers `/subagents`. It reads the session thread graph and switches to the selected child's agent, `sessionId`, and `threadId`, allowing the user to continue with the normal child agent after the original delegation finishes.
 
 ## Thread Projection And Compaction
 

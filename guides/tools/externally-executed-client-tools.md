@@ -85,10 +85,10 @@ The handler runs in the TypeScript client process. It can call application APIs,
 Create the session and thread, observe with the local registry, then include the registered harnesses in the run config:
 
 ```typescript
-const { thread } = await client.sessions.create({
-  agentId: 'assistant',
-  metadata: { title: 'UI assistant' },
-});
+const { thread } = await client.sessions.create(
+  { metadata: { title: 'UI assistant' } },
+  { agentId: 'assistant' },
+);
 
 const observation = await thread.observe({
   clientTools: { registry: tools },

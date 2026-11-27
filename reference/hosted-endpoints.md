@@ -92,10 +92,9 @@ their own persistence capability through the store interface.
 | `PATCH` | `/sessions/{sessionId}` | `UpdateSessionRequest` | `200 SessionDto` | `404`, `400` |
 | `DELETE` | `/sessions/{sessionId}` | none | `204` | `404`, `400` |
 
-`CreateSessionRequest` has optional `agentId`, `sessionId`, and metadata. When `agentId` is
-omitted, the `main` thread's default agent is the hosted runtime's default agent. An unknown
-explicit `agentId` returns `404`. Missing session ids are generated. Creating a session through the hosted
-API creates an agent-owned thread named `main`.
+`CreateSessionRequest` has optional `sessionId` and metadata. Missing session ids are generated.
+Creating a session through the hosted API creates a thread named `main`. Threads are not bound to
+an agent: each input route names the agent that runs it.
 
 The initial thread is a convenience default. It is not protected and can be deleted. A session
 can remain valid with zero threads after its last thread is deleted.
@@ -121,7 +120,7 @@ fork before any messages. `main` is deletable like any other thread. Deleting a 
 children returns a validation error unless `recursive=true`, and recursive deletion also requires
 server configuration that allows it.
 
-Every `ThreadDto` includes its required `defaultAgentId`. This is the agent selected when a caller resumes without deliberately choosing another agent; it is not an access restriction. `ThreadGraphDto` returns full thread descriptors, fork groups, and runtime children. A runtime child includes its own `sessionId`, `threadId`, and `defaultAgentId`. `invocationId` identifies the delegation that created a child thread and is not a routing identity.
+`ThreadGraphDto` returns full thread descriptors, fork groups, and runtime children. A runtime child includes its own `sessionId` and `threadId`, its parent thread, its subagent name, and `subAgentId`, the agent the delegation ran. `invocationId` identifies the delegation that created a child thread and is not a routing identity.
 
 ## Thread Executions
 
@@ -160,7 +159,8 @@ omitted sections stay unchanged.
 
 Listing returns summaries that omit config. It includes code-owned definitions first (the default
 agent and harness subagents, with `source` `Code`, `isEditable: false`, and null `createdAt` and
-`updatedAt`), then stored definitions (`source` `Stored`, `isEditable: true`). Updating or deleting
+`updatedAt`), then stored definitions (`source` `Stored`, `isEditable: true`). The default agent,
+which runs inputs that name no agent, has `isDefault: true`. Updating or deleting
 a code-owned id returns `409 AgentDefinitionReadOnly`. Updates use optimistic concurrency; a
 definition changed after it was read returns `409 AgentDefinitionConcurrencyConflict`. An updated
 stored definition takes effect on that agent's next run.

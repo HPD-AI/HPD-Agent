@@ -38,10 +38,10 @@ timeouts cover JSON, multipart, binary, and SSE connection work.
 ## Open a session and observe its thread
 
 ```typescript
-const { session, thread } = await client.sessions.create({
-  agentId: 'assistant',
-  metadata: { title: 'Support case' },
-});
+const { session, thread } = await client.sessions.create(
+  { metadata: { title: 'Support case' } },
+  { agentId: 'assistant' },
+);
 
 const observation = await thread.observe({
   handlers: {
@@ -63,8 +63,11 @@ try {
 ```
 
 Session creation returns the initial `main` thread. Reopen a saved thread with
-`(await client.sessions.get(sessionId)).threads.get(threadId)`. When a caller
-supplies no agent override, the thread's default agent receives the input.
+`(await client.sessions.get(sessionId)).threads.get(threadId)`. Threads are not bound to an
+agent. A call's `agentId` option picks the agent for that call; otherwise the handle's agent
+runs it. Set the handle's agent with the `agentId` option on `sessions.create` or with
+`thread.withAgent(agentId)`. A handle without an agent uses the runtime's default agent, the
+definition that `client.agents.list()` reports with `isDefault: true`.
 
 Observation resolves when the stream opens. Pass an `AbortSignal` to stop
 observation when the UI disconnects, and monitor `observation.done` for terminal
@@ -78,9 +81,7 @@ The session-first handles cover the common application lifecycle:
 const agents = await client.agents.list();
 const agent = await client.agents.get('assistant');
 
-const { session, thread } = await client.sessions.create({
-  agentId: agent.id,
-});
+const { session, thread } = await client.sessions.create({}, { agentId: agent.id });
 
 await session.update({ metadata: { title: 'Billing issue' } });
 await thread.update({

@@ -438,17 +438,17 @@ Fixed policies do not expose the argument.
 Completing a delegation does not destroy the child conversation. Persist these three values from the returned thread or thread graph:
 
 ```text
-defaultAgentId + sessionId + threadId
+subAgentId + sessionId + threadId
 ```
 
-Use that scope to reopen the child with its default agent or submit another message through the thread APIs. Subagent tool invocations always create a new child thread; `invocationId` identifies one parent-to-child delegation and is not a reusable routing identity.
+`subAgentId` is in the child thread's metadata and on its thread graph entry. Pass it as the `agentId` to continue with the same subagent, or name another agent; a run without an `agentId` uses the runtime's default agent. Subagent tool invocations always create a new child thread; `invocationId` identifies one parent-to-child delegation and is not a reusable routing identity.
 
 ## Thread Metadata
 
 Subagent-created threads are hidden by default and include metadata that links them back to the parent:
 
 - `kind = subagent`
-- `defaultAgentId`
+- `subAgentId`
 - `subAgentName`
 - `subAgentSourceKind`
 - `parentSessionId`
@@ -475,7 +475,7 @@ SubAgent.FromConfig(
     });
 ```
 
-Use metadata for UI grouping, retention policy, audit labels, or application-specific routing. Do not depend on thread names or invocation ids for identity. Use `sessionId + threadId` for the conversation and choose an `agentId` for each run; `defaultAgentId` supplies the normal continuation choice.
+Use metadata for UI grouping, retention policy, audit labels, or application-specific routing. Do not depend on thread names or invocation ids for identity. Use `sessionId + threadId` for the conversation and choose an `agentId` for each run; `subAgentId` records which agent the delegation used.
 
 ## Events And Hierarchy
 
@@ -490,7 +490,7 @@ That lets a host render:
 - child text, tool calls, permissions, custom events, and turn events
 - the parent model continuing after the child result
 
-The parent runtime state includes answerable requests originating from descendant child threads. Post the response through the active parent coordinator route while preserving the request id and child `sessionId` and `threadId` on the response event. The thread graph exposes runtime children with their `defaultAgentId`, so a client can reconstruct the normal child runtime without preventing another explicitly selected agent from using the thread.
+The parent runtime state includes answerable requests originating from descendant child threads. Post the response through the active parent coordinator route while preserving the request id and child `sessionId` and `threadId` on the response event. The thread graph exposes runtime children with their `subAgentId`, so a client can continue a child with the agent that ran it or name another.
 
 For rendering patterns, see [Event Streams And Hierarchies](../../concepts/event-streams-and-hierarchies.md), [Workflow Events](../multi-agent/workflow-events.md), and [Render An Event Stream](../sessions-and-streaming/render-an-event-stream.md).
 

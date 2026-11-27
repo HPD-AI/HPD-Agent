@@ -44,7 +44,6 @@ A session can also represent a product workspace. Bots may map a platform thread
 A thread is the replayable path inside a session. A thread has:
 
 - an id
-- a `defaultAgentId` used when continuation does not select another agent
 - optional name, description, tags, and metadata
 - fork metadata such as parent thread, fork point, ancestors, sibling position, and total forks
 - thread-scoped middleware state
@@ -63,9 +62,11 @@ When an in-process `RunAsync(...)` omits `threadId`:
 
 An explicitly supplied missing thread ID still fails rather than creating a replacement.
 
+A thread is not bound to an agent. Each run chooses its agent: a run that names an `agentId` uses that agent, and a run that names none uses the runtime's default agent. To keep a conversation with the agent that last ran on a thread, read it with `store.GetLastExecutingAgentIdAsync(sessionId, threadId)` and pass it as the `agentId`.
+
 Forking creates a new thread from a message id on an existing thread. Thread-scoped persistent middleware state is copied at fork time and then diverges between threads.
 
-Threads are also how HPD keeps nested agent work understandable. Every subagent tool invocation creates a new agent-owned child thread. A fresh child starts with no parent history, a forked child inherits the parent thread, and an isolated child starts empty in a new session. The default policy forks into a hidden child thread in the parent session, so the child gets the current context without interleaving its transcript with the parent. The child descriptor records the agent selected by default for continuation, plus its parent session/thread/tool call and delegation invocation. Callers may deliberately select a different agent for a later run against the completed child thread through the normal thread APIs; the subagent tool itself does not target an existing thread.
+Threads are also how HPD keeps nested agent work understandable. Every subagent tool invocation creates a new agent-owned child thread. A fresh child starts with no parent history, a forked child inherits the parent thread, and an isolated child starts empty in a new session. The default policy forks into a hidden child thread in the parent session, so the child gets the current context without interleaving its transcript with the parent. The child's metadata records the subagent's agent id, its parent session, thread, and tool call, and the delegation invocation. A later run against the completed child thread names the agent it wants through the normal thread APIs; the subagent tool itself does not target an existing thread.
 
 Multi-agent workflows use the same thread model, but the application chooses the policy. A workflow can write every node into one shared thread, give each node its own thread, or fork one thread per node from a root workflow thread. Thread metadata marks the workflow name, execution id, node id, agent id, and conversation mode, which gives UI and replay code something stable to group around.
 
@@ -118,7 +119,7 @@ This means UI and integration code should treat events as the common rendering a
 
 Thread executions and thread operation locks are separate controls.
 
-A thread execution is one accepted input owning the thread exclusively, through the session store's one execution controller. Only one active execution is allowed for a given `sessionId + threadId`; the route `agentId` selects the agent for that execution and need not equal the thread's `defaultAgentId`. A second simultaneous input submission to the same thread returns a conflict, while submissions to different threads can execute at the same time.
+A thread execution is one accepted input owning the thread exclusively, through the session store's one execution controller. Only one active execution is allowed for a given `sessionId + threadId`; the route `agentId` selects the agent for that execution. A second simultaneous input submission to the same thread returns a conflict, while submissions to different threads can execute at the same time.
 
 A thread operation lock protects exclusive thread mutations. Current hosting code uses the explicit thread operation lock for thread deletion. Some other thread operations use broader session-level coordination. Treat operation-lock conflicts as thread mutation conflicts, not as active agent runs.
 

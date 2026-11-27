@@ -206,10 +206,9 @@ A provider profile by itself is a baseline, not a selection. A profile is used
 when the family has an explicit provider or a matching provider default. An
 unselected profile-only family remains absent instead of guessing a provider.
 
-Provider-owned payloads are durable for child execution. Process-local client
-overrides and credentials are not. Runtime-only payload members, such as ONNX
-`PromptFormatter`, fail child admission with a portability diagnostic rather
-than being silently dropped.
+A child's configuration is resolved in memory every time it runs, so client
+selections, provider payloads, and credentials, including a literal API key the
+runtime was built with, reach the child without being written to the journal.
 
 There is no implicit inheritance of the parent's full `AgentRunConfig`. Pass
 only the portable non-client child behavior the invocation should receive.
@@ -293,8 +292,8 @@ Depth counts from the override origin:
 An explicit propagated Chat selection wins over stored child defaults while
 the scope is active. When several authorized overrides overlap, the nearer
 override wins for its admitted depth. Its scope can then expire while an outer
-scope resumes. These ordered scopes are persisted through continuation and
-supported recovery.
+scope resumes. Scopes come from the parent's current subagent run
+configuration each time a child runs.
 
 Other client families are never forced through this Chat-only control. They
 continue to use ordinary immediate-parent fallback.
@@ -309,10 +308,13 @@ The targeted collection is normalized and snapshotted when the parent input is
 admitted. Mutating, clearing, or reordering the caller's collection afterward
 does not alter the admitted run.
 
-Each admitted child execution freezes the effective provider selections,
-provider payloads, target provenance, security authority, and propagation
-scopes it will use. A durable retry uses that admitted policy or fails
-explicitly; it does not silently replace it with newer settings.
+A child's settings are not frozen. Each run of a child, including a later
+`continue`, resolves them from three layers, highest last: the runtime's
+composition, the child's own `AgentConfig`, and the parent's current subagent
+run configuration. A middleware the child's definition declares replaces the
+runtime's middleware of the same type for that child. Input sent directly to a
+controlled child uses its definition and the runtime only. After a restart or a
+configuration change, a continued child runs with the current settings.
 
 Stored definitions change through `agent.Definitions`:
 
@@ -515,8 +517,8 @@ var childRun = new SubAgentRunConfig
 
 The compaction runs before the child receives the parent text handoff. Set
 `SubAgentRunDefaults.HandoffCompaction` when descendants should receive the
-same policy. The child run configuration and execution policy are captured
-before invocation, so later caller mutation does not change an admitted child.
+same policy. The handoff compaction is recorded when the child is admitted, so
+creating its thread can resume after a crash.
 
 See [Compaction](../sessions-and-streaming/compaction.md).
 
@@ -605,8 +607,8 @@ There is one current subagent configuration format:
   not retained.
 - Target values use `All`, `Agent(...)`, or `Declared<T>(...)`; raw capability
   IDs are not public authoring inputs.
-- The current execution-policy and provider payload contracts are read
-  directly.
+- A child's configuration is never stored; only its identity is: agent id,
+  child thread, parent link, and local name.
 - There are no legacy readers, compatibility revisions, migrations, or
   retrofit paths.
 

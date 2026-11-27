@@ -15,7 +15,7 @@ HPD sends events linearly. Your app chooses a projection:
 For local agents, subscribe before `RunAsync(...)`:
 
 ```csharp
-using var events = agent.SubscribeAny(evt =>
+using var events = agent.Subscribe<AgentEvent>(evt =>
 {
     Render(evt);
 });

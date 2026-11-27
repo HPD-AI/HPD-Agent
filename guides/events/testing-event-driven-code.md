@@ -7,7 +7,7 @@ Test event-driven code by subscribing before the run, capturing the events you c
 ```csharp
 var events = new List<AgentEvent>();
 
-using var subscription = agent.SubscribeAny(evt =>
+using var subscription = agent.Subscribe<AgentEvent>(evt =>
 {
     events.Add(evt);
 });

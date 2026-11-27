@@ -54,6 +54,31 @@ ordered event stream
   -> trace/debug log
 ```
 
+## Push Or Pull
+
+Observation has one verb, `Subscribe`. Pass a handler and the agent calls it for each event; omit
+the handler and you get a bounded inbox you read yourself:
+
+```csharp
+// push: react in-process (print, log, prompt)
+using var text = agent.Subscribe<TextDeltaEvent>(evt => Console.Write(evt.Text));
+
+// pull: forward at your own pace (SSE, WebSocket, a bot)
+await using var events = agent.Subscribe<AgentEvent>(
+    new ThreadKey(sessionId, "main"),
+    AgentEventHierarchy.ThreadAndDescendants);
+await foreach (var evt in events)
+    await socket.SendAsync(evt);
+```
+
+Both shapes take the same scope: all same-owner events, one exact thread, or a thread hierarchy.
+The inbox is subscribed when `Subscribe` returns, so nothing emitted before your first read is
+lost. Its policy decides what happens when you fall behind: `EventInboxOptions.Deterministic()`
+(the default shape) makes the agent wait, `LatestOnly()` keeps only the newest event, and
+`LossyTelemetry()` drops new events. Always dispose an inbox you stop reading. Disposing either
+shape stops observation only; it never cancels the run. Process-local struct events use
+`SubscribeStruct<TEvent>(...)`.
+
 For hierarchy, use the most specific correlation fields available: `MessageId` for message content, `CallId` for tools, request ids such as `PermissionId` for bidirectional flows, workflow node ids for workflows, agent metadata for child-agent labels, and trace/span fields for trace views.
 
 Durable thread-scoped projectable events commit to the canonical journal before publication.

@@ -114,12 +114,12 @@ using var retrievalProgress = agent.Subscribe<RetrievalProgressEvent>(evt =>
 await agent.RunAsync("Find the latest support article for this issue.");
 ```
 
-Use `SubscribeAny(...)` when direct in-process code is building a generic event router, logger, hosted stream implementation, or trace view:
+Use `Subscribe<AgentEvent>(...)` when direct in-process code is building a generic event router, logger, hosted stream implementation, or trace view:
 
 ```csharp
 var codec = agent.Config!.EventComposition!.Codec;
 
-using var allEvents = agent.SubscribeAny(evt =>
+using var allEvents = agent.Subscribe<AgentEvent>(evt =>
 {
     var json = codec.Serialize(evt);
     stream.Write(json);

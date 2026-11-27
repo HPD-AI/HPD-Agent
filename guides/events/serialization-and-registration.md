@@ -54,7 +54,7 @@ process, hosted API, log, tool, or client boundary:
 ```csharp
 var codec = agent.Config!.EventComposition!.Codec;
 
-using var all = agent.SubscribeAny(evt =>
+using var all = agent.Subscribe<AgentEvent>(evt =>
 {
     var json = codec.Serialize(evt);
     stream.Write(json);

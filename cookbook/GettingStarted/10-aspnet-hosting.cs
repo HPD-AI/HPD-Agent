@@ -11,29 +11,27 @@ using HPD.Agent.Providers.OpenAI;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Register one named hosted agent. The name selects this hosting configuration
-// when routes call MapHPDAgentHostApi("cookbook-agent").
-builder.Services.AddHPDAgentHost("cookbook-agent", options =>
-{
-    // Keep server state next to the sample so sessions and stored agent
-    // definitions survive app restarts but remain easy to delete.
-    var dataRoot = Path.Combine(Directory.GetCurrentDirectory(), ".hpd-hosting");
+// Keep server state next to the sample so sessions and stored agent
+// definitions survive app restarts but remain easy to delete.
+var dataRoot = Path.Combine(Directory.GetCurrentDirectory(), ".hpd-hosting");
 
-    // The hosting layer owns persistence. It passes the same session store to
-    // agent runtimes when streaming requests arrive.
-    options.SessionStorePath = Path.Combine(dataRoot, "sessions");
-    options.AgentStore = new JsonAgentStore(Path.Combine(dataRoot, "agents"));
-    options.DefaultAgentId = "cookbook-agent";
-
-    // DefaultAgent declares the definition hosting creates for this profile at startup.
-    // Runtime requests resolve stored definitions only.
-    options.DefaultAgent = new AgentConfig
+// Register one named hosted agent. The AgentConfig is the default agent; the
+// recipe is the same AgentBuilder chain a console app uses. Hosting applies it
+// once to build the runtime when the app starts. The name selects this hosted
+// agent when routes call MapHPDAgent("cookbook-agent").
+builder.Services.AddHPDAgent(
+    "cookbook-agent",
+    new AgentConfig
     {
         Name = "Cookbook Agent",
         SystemInstructions = "You are a hosted HPD Agent. Be concise and helpful.",
-    };
-    options.ConfigureEachAgentBuilder = agent => agent.WithOpenAI("gpt-5-mini");
-});
+    },
+    agent => agent
+        .WithOpenAI("gpt-5-mini")
+        // Stores live in the recipe. The hosted runtime uses them for every
+        // session, thread, and stored definition it serves.
+        .WithFileSessionStore(Path.Combine(dataRoot, "sessions"))
+        .WithAgentStore(new JsonAgentStore(Path.Combine(dataRoot, "agents")), persistOnBuild: false));
 
 var app = builder.Build();
 

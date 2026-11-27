@@ -5,16 +5,19 @@ Teams is different from the generated webhook adapters. The Microsoft 365 Agents
 ## Quick Start
 
 ```csharp
+using HPD.Agent;
+using HPD.Agent.AspNetCore;
 using HPD.Agent.Bots.Teams;
+using HPD.Agent.Providers.OpenAI;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddHPDAgentHost("support-agent", options =>
-{
-    options.ConfigureEachAgentBuilder = agent => agent.WithOpenAI(
+builder.Services.AddHPDAgent(
+    "support-agent",
+    new AgentConfig { SystemInstructions = "You help with support requests." },
+    agent => agent.WithOpenAI(
         model: builder.Configuration["Agent:Model"]!,
-        apiKey: builder.Configuration["OpenAI:ApiKey"]);
-});
+        apiKey: builder.Configuration["OpenAI:ApiKey"]));
 
 builder.AddTeamsBot(options =>
 {
@@ -62,7 +65,7 @@ builder.AddTeamsBot(
 | Option | Required | Notes |
 | --- | --- | --- |
 | `AppId` | Yes | Microsoft Entra app/client id. |
-| `AgentId` | Yes | HPD agent definition to run. |
+| `AgentId` | Yes | HPD agent that answers on Teams: the hosted default agent's id or a known definition. |
 | `AppPassword` | One auth method | Client secret authentication. |
 | `Certificate.CertificatePrivateKey` | One auth method | Certificate private key. |
 | `Certificate.CertificateThumbprint` or `Certificate.X5c` | Certificate auth | Certificate identity material. |

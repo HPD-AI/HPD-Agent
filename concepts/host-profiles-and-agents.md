@@ -4,56 +4,54 @@ Host profiles are the deployment and lifecycle boundary for hosted HPD agents. A
 is one identity and configuration inside that boundary.
 
 This distinction matters because one ASP.NET application can host several profiles, and one profile
-can host many agents.
+can run many agents.
 
 ## Hierarchy
 
 ```text
 ASP.NET application
 └── host profile: assistant
-    ├── stores and runtime managers
-    ├── agent definition: researcher
-    ├── agent definition: writer
-    ├── session: workspace-42
-    │   ├── thread: main
-    │   └── thread: alternative-review
-    └── runtime instances built for agent/session/thread scopes
+    ├── hosted Agent: built once from the default definition and the recipe
+    ├── stores configured by the recipe
+    ├── default agent: assistant (code)
+    ├── agent definition: researcher (stored)
+    ├── agent definition: writer (stored)
+    └── session: workspace-42
+        ├── thread: main
+        └── thread: alternative-review
 ```
 
 ## Host Profile
 
-A host profile is created by `AddHPDAgentHost(...)`:
+A host profile is created by `AddHPDAgent(...)`:
 
 ```csharp
-builder.Services.AddHPDAgentHost("assistant", options =>
-{
-    options.SessionStorePath = "App_Data/assistant/sessions";
-    options.AgentStore = new JsonAgentStore("App_Data/assistant/agents");
-    options.DefaultAgentId = "assistant";
-
-    options.ConfigureEachAgentBuilder = agent =>
-        agent.WithOpenAI(model: "gpt-5-mini");
-});
+builder.Services.AddHPDAgent(
+    "assistant",
+    new AgentConfig { SystemInstructions = "You are a helpful assistant." },
+    agent => agent
+        .WithOpenAI(model: "gpt-5-mini")
+        .WithFileSessionStore("App_Data/assistant/sessions")
+        .WithAgentStore(new JsonAgentStore("App_Data/assistant/agents"), persistOnBuild: false));
 ```
+
+The `AgentConfig` is the default agent. The `Action<AgentBuilder>` is the builder recipe: the same
+chain a console app uses for providers, permissions, sandbox, harnesses, middleware, and stores.
+Hosting applies it once to build the profile's one hosted `Agent`.
 
 The profile owns:
 
+- one hosted `Agent`, resolved in-process as `HPDAgentHost.Agent`
 - the agent store containing stored definitions
 - the session store containing sessions and thread journals
 - the content store
-- the agent and session managers
 - input and event compositions
-- runtime caching and idle eviction
 - provider and runtime policy shared by its agents
 - the HTTP authorization and route-prefix boundary configured when mapping it
 
-Profiles created with different names have separate manager and store instances unless the
-application deliberately assigns the same store objects.
-
-Configuring a session store and `PersistAfterTurn` are separate concerns. The hosted option
-defaults to `true`; after each completed turn, the agent saves session metadata and ensures the
-active thread descriptor exists. Canonical thread events are committed through the configured
-store independently.
+A recipe without store calls gets in-memory session, agent, and content stores that the runtime
+owns. Profiles created with different names have separate agents and stores unless the
+application deliberately passes the same store objects to each recipe.
 
 ## Agent Definition
 
@@ -71,30 +69,28 @@ optional metadata:
 }
 ```
 
-The definition is not a conversation and is not a running agent. Hosting loads the definition and
-builds an agent from it when a runtime is needed.
+The definition is not a conversation and is not a running agent. The hosted runtime runs it when an
+input names its `agentId`.
 
-A profile declares one definition at startup through `DefaultAgent` or one of its file/configuration
-counterparts. It can contain additional definitions created through `POST /agents`.
+A profile's default definition comes from `AddHPDAgent(...)`, `AddHPDAgentFromFile(...)`, or
+`AddHPDAgentFromConfiguration(...)`. Its id is the profile name, or `default` for the unnamed
+profile, unless the recipe calls `WithAgentId(...)`. The default agent and harness subagents are
+code-owned and read-only over HTTP. Additional definitions are created through `POST /agents`.
 
 ## Agent And Runtime Instance
 
-The built `Agent` is the executable runtime object. Hosted runtimes are cached by a scope:
+The built `Agent` is the executable runtime object. Each profile has one. A hosted service builds it
+when the host starts and disposes it when the host stops, so middleware start and stop hooks run
+once per process.
 
-```text
-agentId + sessionId + threadId
-```
+That one agent serves every session and thread. Different threads run concurrently; one thread runs
+one input at a time. An input that names another agent id runs that agent on the same runtime, with
+the same stores and the same per-thread execution owner. Runtime state such as run queues and live
+event bridges belongs to the runtime, not to the reusable definition.
 
-Creating a new session or thread can therefore produce a new runtime instance from the same stored
-agent definition. Runtime state such as run queues and live event bridges belongs to that instance,
-not to the reusable definition.
-
-`ConfigureEachAgentBuilder` runs when a host-built agent instance is created. It applies after the
-stored definition and host stores have configured the builder. The callback can add runtime
-capabilities or override individual settings, but its changes are not written back to the stored
-definition.
-
-The callback is skipped when a custom `IAgentFactory` owns construction.
+The recipe is applied once, to the hosted agent. Its middleware, stores, secrets, and provider
+authentication reach every agent the runtime runs; definition settings such as `WithOpenAI(...)`
+apply to the default agent. Nothing in the recipe is written back to the stored definitions.
 
 ## Session And Thread
 
@@ -115,8 +111,8 @@ Use separate profiles when the agents need different storage, security policy, r
 operational ownership:
 
 ```csharp
-builder.Services.AddHPDAgentHost("internal", internalOptions);
-builder.Services.AddHPDAgentHost("customer", customerOptions);
+builder.Services.AddHPDAgent("internal", internalAgent, internalRecipe);
+builder.Services.AddHPDAgent("customer", customerAgent, customerRecipe);
 
 app.MapGroup("/api/internal").MapHPDAgentRuntimeApi("internal");
 app.MapGroup("/api/customer").MapHPDAgentRuntimeApi("customer");

@@ -8,7 +8,7 @@ There are two public ways to work with threads:
 
 - Direct in-process `Agent` APIs, where your code calls methods on a built `Agent` that has a session store.
 - ASP.NET Core hosted APIs, where clients use HTTP routes and DTOs exposed by
-  `MapHPDAgentHostApi(...)`.
+  `MapHPDAgent(...)`.
 
 ## Direct Agent API
 

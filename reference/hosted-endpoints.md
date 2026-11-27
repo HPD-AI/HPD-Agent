@@ -1,6 +1,6 @@
 # Hosted Endpoints
 
-This reference lists the ASP.NET Core hosted runtime endpoints at contract level. Routes are relative to the route group prefix configured by `MapHPDAgentHostApi(...)`. Created-resource `Location` headers include the mapped route prefix.
+This reference lists the ASP.NET Core hosted runtime endpoints at contract level. Routes are relative to the route group prefix configured by `MapHPDAgent(...)`. Created-resource `Location` headers include the mapped route prefix.
 
 Endpoint examples use DTO names and status families. Event payload fields are delegated to [Events](events.md), because exhaustive event schemas should be generated from source rather than hand-authored.
 
@@ -21,14 +21,16 @@ Routes are intentionally mixed:
 
 ## Mapping Surfaces
 
-`MapHPDAgentHostApi(...)` maps the complete surface and remains the full reference-host
-composition. Applications can instead map separate groups:
+`MapHPDAgent(...)` maps the complete surface. Its `HPDAgentEndpointOptions` overload sets a
+`RoutePrefix` and turns individual surfaces off with flags such as `MapAgents`,
+`MapClientToolProviders`, `MapContent`, or `MapStreaming`. Applications can instead map separate
+groups:
 
 | Mapper | Surface |
 | --- | --- |
 | `MapHPDAgentRuntimeApi(...)` | sessions, threads, content, streaming, runtime state, executions, responses, compatibility catalogs, and storage capabilities |
 | `MapHPDAgentClientToolProvidersApi()` | client-tool provider inspection and development attachment |
-| `MapHPDAgentAdministrationApi(...)` | stored agent definitions and runtime-extension schema management |
+| `MapHPDAgentAdministrationApi(...)` | agent definitions and runtime-extension schema management; select either with `HPDAgentAdministrationEndpointOptions` |
 
 Each mapper returns a `RouteGroupBuilder`, so runtime and administration routes can receive
 different ASP.NET Core authorization policies:
@@ -50,8 +52,9 @@ should map `MapAuthorizedHPDClientToolProviderConnection(...)` instead.
 
 ## Storage Capabilities
 
-`GET /storage` describes the session, stored-agent, and content stores without requiring a
-particular implementation:
+`GET /storage` describes the hosted agent's session, stored-agent, and content stores without
+requiring a particular implementation. `configured` is `true` when the builder recipe supplied the
+store and `false` when the runtime uses its in-memory default:
 
 ```json
 {
@@ -73,7 +76,9 @@ particular implementation:
 }
 ```
 
-In-memory stores are valid defaults, not an unhealthy state. Custom store implementations report
+In-memory stores are valid defaults, not an unhealthy state. Configure stores in the recipe with
+`WithFileSessionStore(...)`, `WithSessionStore(...)`, `WithAgentStore(...)`, or
+`WithContentStore(...)`. Custom store implementations report
 their own persistence capability through the store interface.
 
 ## Sessions
@@ -88,8 +93,8 @@ their own persistence capability through the store interface.
 | `DELETE` | `/sessions/{sessionId}` | none | `204` | `404`, `400` |
 
 `CreateSessionRequest` has optional `agentId`, `sessionId`, and metadata. When `agentId` is
-omitted, hosting uses the profile's declared `DefaultAgentId`. A missing or unknown explicit agent
-definition returns `404`. Missing session ids are generated. Creating a session through the hosted
+omitted, the `main` thread's default agent is the hosted runtime's default agent. An unknown
+explicit `agentId` returns `404`. Missing session ids are generated. Creating a session through the hosted
 API creates an agent-owned thread named `main`.
 
 The initial thread is a convenience default. It is not protected and can be deleted. A session
@@ -129,7 +134,9 @@ Every `ThreadDto` includes its required `defaultAgentId`. This is the agent sele
 
 Projected execution status values are `active`, `succeeded`, `failed`, `cancelled`, and recovery-only `interrupted`.
 
-Only one active hosted thread execution is allowed for a given `sessionId + threadId`.
+Only one active hosted thread execution is allowed for a given `sessionId + threadId`. The session
+store's execution controller owns it, so a second work input to a busy thread returns
+`409 ThreadExecutionActive`.
 
 The dedicated `cancel` route targets one exact runtime-owned execution and waits for its terminal
 fact. Steering uses `/inputs` with a `UserMessagesInputEvent` whose `delivery` is `Steer` and whose
@@ -143,17 +150,25 @@ queue promotion after an accepted hosted cancellation.
 | `POST` | `/agents` | `CreateAgentRequest` | `201 StoredAgentDto` | `400`, `409` |
 | `GET` | `/agents` | none | `200 List<AgentSummaryDto>` | `400` |
 | `GET` | `/agents/{agentId}` | none | `200 StoredAgentDto` | `404`, `400` |
-| `PUT` | `/agents/{agentId}` | `UpdateAgentRequest` | `200 StoredAgentDto` | `404`, `400` |
-| `DELETE` | `/agents/{agentId}` | none | `204` | `404`, `400` |
+| `PATCH` | `/agents/{agentId}` | `UpdateAgentRequest` | `200 StoredAgentDto` | `404`, `409`, `400` |
+| `DELETE` | `/agents/{agentId}` | none | `204` | `404`, `409`, `400` |
 
-`CreateAgentRequest` requires `agentId`, `name`, and `config`. Creating a duplicate id returns
-`409 Conflict`. Create and update validate `AgentConfig`. Listing returns summaries that omit
-config. Updating or deleting a stored definition evicts cached runtime agents for that `agentId`.
+`CreateAgentRequest` requires `agentId` and `config`, with optional metadata. Creating an id that
+already exists, in code or in the agent store, returns `409 AgentAlreadyExists`. Create and update
+validate `AgentConfig` against the transport `ValidationLimits`. `UpdateAgentRequest` is a patch:
+omitted sections stay unchanged.
 
-Each `AddHPDAgentHost(...)` host profile contains an agent store and may contain many definitions.
-At startup it declares one default definition using `DefaultAgentId`, which defaults to the
-registration name. The startup declaration is created only when the id is absent. Runtime requests
-resolve stored definitions only and never synthesize, persist, or recreate one.
+Listing returns summaries that omit config. It includes code-owned definitions first (the default
+agent and harness subagents, with `source` `Code`, `isEditable: false`, and null `createdAt` and
+`updatedAt`), then stored definitions (`source` `Stored`, `isEditable: true`). Updating or deleting
+a code-owned id returns `409 AgentDefinitionReadOnly`. Updates use optimistic concurrency; a
+definition changed after it was read returns `409 AgentDefinitionConcurrencyConflict`. An updated
+stored definition takes effect on that agent's next run.
+
+Each `AddHPDAgent(...)` registration hosts one runtime with one agent store. Its default agent is
+the `AgentConfig` passed at registration, with the registration name as its id (`default` for the
+unnamed registration) unless the recipe calls `WithAgentId(...)`. Runtime requests resolve
+code-owned and stored definitions only and never synthesize, persist, or recreate one.
 
 ## Content
 
@@ -164,13 +179,13 @@ resolve stored definitions only and never synthesize, persist, or recreate one.
 | `GET` | `/sessions/{sessionId}/threads/{threadId}/content/{contentId}` | none | binary file | `404`, `400` |
 | `DELETE` | `/sessions/{sessionId}/threads/{threadId}/content/{contentId}` | none | `204` | `404`, `400` |
 
-Default hosted content storage is in-memory. Do not assume durability unless the host configures durable content storage.
+Default hosted content storage is in-memory. Do not assume durability unless the recipe configures durable content storage, for example with `WithFileSessionStore(...)` or `WithContentStore(...)`.
 
 ## Streaming And Responses
 
 | Method | Route | Body or protocol | Success | Common failures |
 | --- | --- | --- | --- | --- |
-| `POST` | `/agents/{agentId}/sessions/{sessionId}/threads/{threadId}/inputs` | `StreamTextRequest` or input event envelope | `202 InputSubmissionDto` | `400`, `404`, `409`, `500` |
+| `POST` | `/agents/{agentId}/sessions/{sessionId}/threads/{threadId}/inputs` | `StreamTextRequest` or input event envelope | `202 InputSubmissionDto` | `400`, `404`, `409 ThreadExecutionActive`, `500` |
 | `GET` | `/agents/{agentId}/sessions/{sessionId}/threads/{threadId}/state` | none | `200 ThreadRuntimeStateDto` | `404` |
 | `GET` | `/agents/{agentId}/sessions/{sessionId}/threads/{threadId}/events?after={generation}:{sequence}` | SSE | catch-up then live `text/event-stream` | `404` before headers, cursor conflict or journal rebase after headers |
 | `POST` | `/agents/{agentId}/sessions/{sessionId}/threads/{threadId}/context-usage` | `ContextUsageRequest` | `200 ThreadContextUsage` | `404`, `400`, `500` |
@@ -180,7 +195,9 @@ Default hosted content storage is in-memory. Do not assume durability unless the
 
 SSE sends committed events after the requested applied cursor, catches up to the current head, and remains open for future commits. Every canonical frame has `id: {Generation}:{ThreadSequenceNumber}`, `event: agent-event`, and the exact serialized event in `data:`. Hard replacement sends a `thread-journal-rebased` control frame and ends the old-generation stream. The server accepts `Last-Event-ID` when `after` is absent; comment heartbeats keep quiet streams alive. HTTP clients post any serialized `AgentEvent` envelope implementing `IAgentResponseEvent` to the single `/responses` route. Ordinary response races are typed `200` results rather than HTTP conflicts.
 
-`/inputs` is the only semantic-input mutation route. An ordinary `UserMessagesInputEvent` with
+`/inputs` is the only semantic-input mutation route. The route `agentId` selects the answering
+agent on the hosted runtime: the default agent, a code-owned subagent, or a stored definition. An
+unknown `agentId` returns `404`. An ordinary `UserMessagesInputEvent` with
 `delivery: "Queue"` returns `queued` with a newly assigned execution id. A steering
 `UserMessagesInputEvent` carries `delivery: "Steer"` and the observed `threadExecutionId`; it
 returns `accepted`, `no_active_execution`, `active_execution_mismatch`,

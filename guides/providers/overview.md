@@ -160,7 +160,7 @@ OpenRouter and Azure AI Inference legacy are outside the primary setup path. Ope
 
 HPD separates provider selection from agent definition.
 
-Use `AgentBuilder` when the app owns the agent definition in code. Use stored agent definitions when a hosted app needs to create, update, list, or select agent configs at runtime. Use an `IAgentFactory` override when construction depends on application services or policy that should not be stored as JSON.
+Use `AgentBuilder` when the app owns the agent definition in code. Use stored agent definitions when a hosted app needs to create, update, list, or select agent configs at runtime. When construction depends on application services or policy that should not be stored as JSON, put it in the hosted agent's builder recipe: `AddHPDAgent(definition, agent => ...)` applies the same `AgentBuilder` chain a console app uses, and the builder's `ServiceProvider` resolves application services.
 
 This is different from frameworks where each provider produces a different agent subclass. In HPD, provider packages create family-specific clients; the `Agent` runtime still owns sessions, threads, middleware, events, tools, and hosting behavior.
 

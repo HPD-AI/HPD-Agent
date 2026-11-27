@@ -21,14 +21,18 @@ dotnet add package HPD-Agent.AspNetCore.OpenApi --version 0.9.7
 using HPD.Agent;
 using HPD.Agent.AspNetCore;
 using HPD.Agent.AspNetCore.OpenApi;
+using HPD.Agent.Providers.OpenAI;
 
-builder.Services.AddHPDAgentHost("assistant");
+builder.Services.AddHPDAgent(
+    "assistant",
+    new AgentConfig { SystemInstructions = "You are a helpful assistant." },
+    agent => agent.WithOpenAI(model: "gpt-5-mini"));
 builder.Services.AddHPDAgentOpenApi();
 
 var app = builder.Build();
 
 app.MapHPDAgentOpenApiDocuments();
-app.MapHPDAgentHostApi("assistant");
+app.MapHPDAgent("assistant");
 ```
 
 The canonical documents are available at:

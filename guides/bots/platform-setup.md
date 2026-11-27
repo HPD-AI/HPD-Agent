@@ -11,19 +11,20 @@ Every bot host needs the normal HPD runtime first:
 ```csharp
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddHPDAgentHost("support-agent", options =>
-{
-    options.ConfigureEachAgentBuilder = agent => agent
+builder.Services.AddHPDAgent(
+    "support-agent",
+    new AgentConfig { SystemInstructions = "You help with support requests." },
+    agent => agent
         .WithOpenAI(
             model: builder.Configuration["Agent:Model"]!,
-            apiKey: builder.Configuration["OpenAI:ApiKey"]);
-
-});
+            apiKey: builder.Configuration["OpenAI:ApiKey"]));
 
 var agentId = builder.Configuration["Agent:Id"] ?? "support-agent";
 ```
 
-Then add one or more platform adapters. The adapter `AgentId` is the HPD agent definition to invoke for inbound platform messages.
+`AddHPDAgent(...)` hosts one agent whose id is the registration name, `support-agent`. Adapters resolve that host's `HPDAgentHost` from dependency injection and run every platform conversation on it.
+
+Then add one or more platform adapters. The adapter `AgentId` names the agent that answers inbound platform messages. It must be the hosted default agent's id or a definition the runtime knows, such as a stored definition.
 
 ## Platform Matrix
 
@@ -258,7 +259,9 @@ Each adapter turns platform identity into a thread key:
 - WhatsApp: phone number id plus user WhatsApp id.
 - Teams: conversation id plus service URL.
 
-`PlatformSessionMapper` maps that key to an HPD session and thread. The first message creates the HPD session and thread; later messages in the same platform thread reuse them.
+`PlatformSessionMapper` maps that key to an HPD session and thread on the hosted agent. The first message creates the HPD session and thread; later messages in the same platform thread reuse them. The platform packages register the mapper; a custom host registers it with `services.TryAddPlatformSessionMapper()`.
+
+One adapter stream runs per platform thread at a time.
 
 ## Permissions And Streaming
 

@@ -12,26 +12,31 @@ using Microsoft.AspNetCore.Builder;
 
 var builder = WebApplication.CreateBuilder(args);
 
+var dataRoot = Path.Combine(Directory.GetCurrentDirectory(), ".hpd-tui");
+
 builder.Services.AddHPD();
-builder.Services.AddHPDAgentHost("tui-agent", options =>
-{
-    options.DefaultAgentId = "tui-agent";
-    options.DefaultAgent = new AgentConfig
+builder.Services.AddHPDAgent(
+    "tui-agent",
+    new AgentConfig
     {
         Name = "Hosted TUI Agent",
         SystemInstructions = "You are concise and helpful."
-    };
-
-    options.ConfigureEachAgentBuilder = agent =>
-        agent.WithOpenAI(model: "gpt-5-mini");
-});
+    },
+    agent => agent
+        .WithOpenAI(model: "gpt-5-mini")
+        .WithFileSessionStore(Path.Combine(dataRoot, "sessions"))
+        .WithAgentStore(new JsonAgentStore(Path.Combine(dataRoot, "agents")), persistOnBuild: false));
 
 var app = builder.Build();
-app.MapGroup("/hpd").MapHPDAgentHostApi("tui-agent");
+app.MapGroup("/hpd").MapHPDAgent("tui-agent");
 await app.RunAsync();
 ```
 
-The hosted runtime does not call an in-process `Agent`. It sends HTTP requests to the mapped HPD Agent API.
+The server hosts one `Agent` for `tui-agent`, built from the definition and the recipe when the
+server starts. The recipe's stores keep sessions, thread journals, and stored definitions on disk
+across restarts.
+
+The TUI's hosted runtime does not call an in-process `Agent`. It sends HTTP requests to the mapped HPD Agent API.
 
 Keep provider composition in the hosted app. The terminal client connects to the mapped API and
 does not create the model client itself. If the terminal sends typed provider options, give its
@@ -84,7 +89,7 @@ Set `HostedAgentTuiRuntimeOptions.BaseAddress` to the HPD Agent API route root, 
 If your server maps the API at root:
 
 ```csharp
-app.MapHPDAgentHostApi("tui-agent");
+app.MapHPDAgent("tui-agent");
 ```
 
 use:
@@ -96,7 +101,7 @@ BaseAddress = new Uri("http://127.0.0.1:5057/")
 If your server maps the API under a group:
 
 ```csharp
-app.MapGroup("/hpd").MapHPDAgentHostApi("tui-agent");
+app.MapGroup("/hpd").MapHPDAgent("tui-agent");
 ```
 
 use:

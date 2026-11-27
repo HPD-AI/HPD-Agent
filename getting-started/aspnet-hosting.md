@@ -6,16 +6,18 @@ Use hosting when a web app, TypeScript client, TUI, or another process needs to 
 
 ## What You Are Creating
 
-`AddHPDAgentHost("getting-started-agent", ...)` creates one **host profile**. The profile owns the
-agent store, session store, runtime services, and HTTP surface. It can contain many stored agent
-definitions; this first sample declares one default agent named `getting-started-agent`.
+`AddHPDAgent("getting-started-agent", definition, recipe)` creates one **hosted agent**. The
+definition is the default agent; the recipe is the same `AgentBuilder` chain a console app uses,
+including its stores. Hosting builds one `Agent` from them when the app starts, and that agent
+serves every session and thread. It can also run additional stored agent definitions created over
+HTTP; this first sample uses only the default agent, whose id is `getting-started-agent`.
 
 The resulting identities form a hierarchy:
 
 ```text
 ASP.NET application
-└── host profile: getting-started-agent
-    ├── stored agents and runtime instances
+└── hosted agent: getting-started-agent
+    ├── default and stored agent definitions
     ├── sessions
     └── threads
 ```
@@ -46,29 +48,25 @@ using HPD.Agent.Providers.OpenAI;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddHPDAgentHost("getting-started-agent", options =>
-{
-    var dataRoot = Path.Combine(Directory.GetCurrentDirectory(), ".hpd-hosting");
+var dataRoot = Path.Combine(Directory.GetCurrentDirectory(), ".hpd-hosting");
 
-    options.SessionStorePath = Path.Combine(dataRoot, "sessions");
-    options.AgentStore = new JsonAgentStore(Path.Combine(dataRoot, "agents"));
-    options.DefaultAgentId = "getting-started-agent";
-
-    options.DefaultAgent = new AgentConfig
+builder.Services.AddHPDAgent(
+    "getting-started-agent",
+    new AgentConfig
     {
         Name = "Getting Started Agent",
         SystemInstructions = "You are a hosted HPD Agent. Be concise and helpful."
-    };
-
-    options.ConfigureEachAgentBuilder = agent =>
-        agent.WithOpenAI(model: "gpt-5-mini");
-});
+    },
+    agent => agent
+        .WithOpenAI(model: "gpt-5-mini")
+        .WithFileSessionStore(Path.Combine(dataRoot, "sessions"))
+        .WithAgentStore(new JsonAgentStore(Path.Combine(dataRoot, "agents")), persistOnBuild: false));
 
 var app = builder.Build();
 
 app.MapGet("/", () => "HPD Agent is hosted.");
 
-app.MapGroup("/hpd").MapHPDAgentHostApi("getting-started-agent");
+app.MapGroup("/hpd").MapHPDAgent("getting-started-agent");
 
 app.Run();
 ```
@@ -96,7 +94,7 @@ Before exposing hosted routes outside local development, decide how your app wil
 ## Send The First Request
 
 The root endpoint only proves that ASP.NET started. Complete one hosted-agent flow to verify that
-the profile, stored definition, session, thread, and model are wired together.
+the hosted agent, session, thread, and model are wired together.
 
 Create a session using the default agent:
 
@@ -118,7 +116,7 @@ Copy the thread `id` from the returned `main` thread and submit a message:
 curl -X POST \
   http://localhost:5000/hpd/agents/getting-started-agent/sessions/{sessionId}/threads/{threadId}/inputs \
   -H "Content-Type: application/json" \
-  -d '{"text":"Explain what a host profile is in one sentence."}'
+  -d '{"text":"Explain what a hosted agent is in one sentence."}'
 ```
 
 The request returns `202 Accepted`. Read authoritative control state:
@@ -139,31 +137,23 @@ You have now exercised the hosted path end to end. The deeper [Hosted Streaming 
 
 ## What Happens
 
-`AddHPDAgentHost(...)` registers a named host profile and installs the immutable provider
-composition generated from the provider packages referenced by this application. The profile can
-host multiple stored agent definitions and declares one default definition at startup.
+`AddHPDAgent(...)` registers a named hosted agent and installs the immutable provider composition
+generated from the provider packages referenced by this application. A hosted service builds the
+agent when the app starts and disposes it when the app stops.
 
-`SessionStorePath` creates a segmented `FileSessionStore` for hosted sessions and canonical thread journals.
+The `AgentConfig` is the default agent. Its id is the registration name, `getting-started-agent`,
+unless the recipe calls `WithAgentId(...)`.
 
-`AgentStore` stores hosted agent definitions. This sample uses `JsonAgentStore`.
+The recipe is applied once to build the hosted runtime. `WithOpenAI(...)` selects the chat
+provider. `WithFileSessionStore(...)` creates a segmented `FileSessionStore` for hosted sessions
+and canonical thread journals, with a file-backed content store beside it.
+`WithAgentStore(...)` stores agent definitions created over HTTP; this sample uses
+`JsonAgentStore`. Without these calls the runtime uses in-memory stores.
 
-`PersistAfterTurn` defaults to `true` on `HPDAgentHostOptions`. The hosted agent therefore saves
-session metadata and ensures the active thread descriptor exists after a completed turn. Canonical
-thread events are committed through the configured session store independently. This host option
-is separate from choosing `SessionStorePath`.
+`MapHPDAgent(...)` maps the built-in HPD Agent endpoints under `/hpd`.
 
-At startup, hosting creates the definition named by `DefaultAgentId` from `DefaultAgent` when that
-definition does not already exist. If `DefaultAgentId` is omitted, it defaults to the hosting
-registration name. Runtime requests resolve stored definitions only; unknown agent ids return
-`404` and are never synthesized.
-
-`MapHPDAgentHostApi(...)` maps the built-in HPD Agent endpoints under `/hpd`.
-
-`ConfigureEachAgentBuilder` runs after each stored definition has loaded and after the host has
-attached its stores and services. It applies to every agent built by this profile, may add
-capabilities or override individual settings, and is not written back to the definition store.
-
-The hosting layer owns persistence and passes the configured stores to runtimes as requests arrive. Configure stores through hosting options rather than creating separate stores inside `ConfigureEachAgentBuilder`.
+Route `agentId` values select the default agent or a stored definition on the same runtime.
+Unknown agent ids return `404` and are never synthesized.
 
 When a hosted input request arrives, hosting resolves the route `agentId`, reserves thread-run ownership, commits the start fact, and queues the input into that runtime. The backend owns committed events, middleware responses, client tools, permissions, and interruptions. Hosted clients read control state from `/state` and use one `/events?after={appliedCursor}` SSE stream for catch-up and future commits. For the direct-run versus started-runtime model, see [Agent Runtime And Capabilities](../concepts/agent-runtime-and-capabilities.md).
 

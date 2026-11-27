@@ -66,6 +66,17 @@ The session store saves session metadata and canonical thread journals. Messages
 
 `CreateSessionAsync(...)` returns the new session ID and creates the default `main` thread.
 
+`agent.SessionStore` is the store the agent runs against, the configured one or the in-memory store it owns. Read, search, and update session and thread data through its extensions:
+
+```csharp
+var store = agent.SessionStore;
+var recent = await store.SearchSessionsAsync(new SessionSearch { Metadata = { ["user"] = "u-123" }, Take = 20 });
+await store.UpdateSessionAsync(sessionId, new Dictionary<string, object?> { ["title"] = "Q3 analysis" });
+await store.UpdateThreadAsync(sessionId, "main", name: "Analysis", tags: ["keep"]);
+```
+
+Search returns the most recently active sessions first. A `null` metadata value removes that key. Deleting and forking go through the agent (`DeleteSessionAsync`, `DeleteThreadAsync`, `ForkThreadAsync`) because they check for active executions.
+
 `WithAgentStore(path)` creates a `JsonAgentStore`.
 
 The agent store saves reusable agent definitions. This matters for hosted agents, stored subagents, and systems where agent definitions can be edited or selected at runtime.

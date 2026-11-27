@@ -14,6 +14,7 @@ This pre-1.0 change makes `HPD-Agent.Hosting` use only the public API of `HPD-Ag
 | `AgentRunOptions.Controller` | Runs an input on a subagent's child thread on behalf of a controlling thread. The runtime admits it only for the child's parent or a thread holding a controller grant |
 | `AgentInputEvent.GetRoutingClass(type)` and `AgentInputRoutingClass` | Whether an input is work, a session control, or a control of the active execution |
 | `store.GetSubAgentsAsync(parent)` | A thread's subagents |
+| `store.ReadThreadDeliveriesAsync(thread, range)` | Replays a thread's journal with each event's route, the same `AgentEventDelivery` a routed `Subscribe` inbox yields, so a reader can replay history and then switch to live events |
 
 ## Changed
 

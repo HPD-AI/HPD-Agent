@@ -17,7 +17,35 @@ submit input
   -> release the thread
 ```
 
-A thread with an active execution rejects overlapping queued work as busy. Active controls target that execution immediately and never create another thread execution. Different threads can execute concurrently.
+One thread runs one execution at a time. By default a run on a busy thread waits for it; a run with `WhenBusy = AgentBusyBehavior.Reject` is refused instead. Active controls target the active execution immediately and never create another thread execution. Different threads can execute concurrently.
+
+## Start A Run
+
+`RunAsync(input)` returns an `AgentRun`. Await it for the result. Its `Started` task completes as soon as the run owns its thread, before the work finishes:
+
+```csharp
+var run = agent.RunAsync(input, new AgentRunOptions { WhenBusy = AgentBusyBehavior.Reject });
+
+switch (await run.Started)
+{
+    case AgentRunStart.Started started:
+        Console.WriteLine($"Running as {started.ThreadExecutionId}");
+        break;
+    case AgentRunStart.Busy busy:
+        Console.WriteLine($"Thread busy with {busy.ActiveThreadExecutionId}");
+        break;
+}
+
+var result = await run;
+```
+
+| `Started` | Meaning | Awaited result |
+| --- | --- | --- |
+| `AgentRunStart.Started` | The run owns the thread as this execution. | The run's result. |
+| `AgentRunStart.Busy` | The thread was busy and the run asked to be rejected. | `AgentInputResult.Rejected` with the active execution id. |
+| `AgentRunStart.NoExecution` | The input is a control, such as a response or a cancel. | The control's result. |
+
+`Started` faults or cancels when the run ends before it starts. `run.Completion` is the result as a `Task<AgentInputResult>` for APIs that take a task. Hosted input submission uses `Reject`, which is why a busy thread returns `409 ThreadExecutionActive`.
 
 The finish event has exactly one terminal outcome:
 

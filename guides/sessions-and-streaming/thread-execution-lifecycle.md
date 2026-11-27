@@ -1,6 +1,8 @@
 # Thread Execution Lifecycle
 
-A thread execution is one accepted input that owns a thread's exclusive execution slot. It is different from a message turn, model request, tool call, workflow run, and the long-lived thread runtime.
+A thread execution is one accepted input that owns a thread exclusively. It is different from a message turn, model request, tool call, workflow run, and the long-lived thread runtime.
+
+Ownership has one authority: the `IThreadExecutionController` of the session store. Standalone runs, hosted inputs, subagents, goal continuations, and parent questions all acquire and read the same controller, so they agree on which execution is live. Acquiring commits `THREAD_EXECUTION_STARTED`; releasing ends every request the execution left unanswered (`AgentRequestTerminatedEvent`, `Abandoned`) and commits `THREAD_EXECUTION_FINISHED`. Both are published live as well as committed.
 
 ## From Input To Finish
 

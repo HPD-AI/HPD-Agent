@@ -118,7 +118,7 @@ This means UI and integration code should treat events as the common rendering a
 
 Thread executions and thread operation locks are separate controls.
 
-A hosted thread execution is one accepted input owning the thread's exclusive execution slot. Only one active execution is allowed for a given `sessionId + threadId`; the route `agentId` selects the agent for that execution and need not equal the thread's `defaultAgentId`. A second simultaneous input submission to the same thread returns a conflict, while submissions to different threads can execute at the same time.
+A thread execution is one accepted input owning the thread exclusively, through the session store's one execution controller. Only one active execution is allowed for a given `sessionId + threadId`; the route `agentId` selects the agent for that execution and need not equal the thread's `defaultAgentId`. A second simultaneous input submission to the same thread returns a conflict, while submissions to different threads can execute at the same time.
 
 A thread operation lock protects exclusive thread mutations. Current hosting code uses the explicit thread operation lock for thread deletion. Some other thread operations use broader session-level coordination. Treat operation-lock conflicts as thread mutation conflicts, not as active agent runs.
 

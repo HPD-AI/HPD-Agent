@@ -49,7 +49,7 @@ await agent.RunAsync("Summarize the open issues.");
 
 Starting the runtime creates its input loop, event coordinator, struct-event hub, input queue, cancellation lifetime, runtime capabilities, and operation registry, then runs the start middleware hooks. `RunAsync(...)` queues its input into that loop and returns the completed `AgentTurnResult` when the turn finishes. Because the runtime is always running, the agent is addressable for its whole lifetime: hosted HTTP/SSE clients, bot adapters, TUI runtimes, externally executed client tools, middleware response routing, background subagents, and other runtime-owned work all reach the same loop.
 
-The start/stop middleware hooks run once per agent:
+The start/stop middleware hooks run once per runtime:
 
 - `BeforeStartAsync` and `AfterStartedAsync` run during `BuildAsync()`.
 - `BeforeStopAsync` and `AfterStoppedAsync` run during disposal.
@@ -61,6 +61,30 @@ A run without a session starts an ordinary session with its main thread. `AgentT
 var first = await agent.RunAsync("Draft a release note.");
 await agent.RunAsync("Make it shorter.", sessionId: first.SessionId);
 ```
+
+## One Runtime, Many Agents
+
+The runtime runs more than the agent the builder described. It knows three kinds of definition:
+
+| Source | Examples | Editable |
+| --- | --- | --- |
+| Default | The agent the builder described | No |
+| Code | Harness subagents declared with `FromConfig` or `FromParent` | No |
+| Stored | Definitions in the agent store, created with `agent.Definitions.CreateAsync(...)`, Studio, or HTTP | Yes |
+
+Any of them can answer a turn. Agents are independent of sessions and threads, so a thread keeps one history whichever agent answers:
+
+```csharp
+var first = await agent.RunAsync("Fix the failing test.");
+await agent.RunAsync("Review that change.", sessionId: first.SessionId, agentId: "reviewer");
+```
+
+Each execution records the agent that ran it (`ThreadExecutionStartedEvent.AgentId`). The runtime builds every other agent from its own definition plus the runtime's shared parts:
+
+- **The definition** supplies instructions, model, harnesses, definition middleware, plan mode, and goals.
+- **The runtime** supplies stores, providers and secrets, host services, events, the execution owner, and every middleware registered on the builder, including permissions and the sandbox.
+
+Builder middleware is one instance shared by every agent, started and stopped once with the runtime. It reads per-agent facts from the hook context. Built agents are cached, reused across sessions and threads, and disposed with the runtime; their events reach `agent.Subscribe(...)` on the agent you built. Updating a stored definition through `agent.Definitions` takes effect on the next run, while a run already in progress finishes on the agent it started with.
 
 ## Capability Map
 

@@ -314,33 +314,17 @@ provider payloads, target provenance, security authority, and propagation
 scopes it will use. A durable retry uses that admitted policy or fails
 explicitly; it does not silently replace it with newer settings.
 
-Managed agent updates follow the main-agent runtime lifecycle:
-
-- An active execution keeps the runtime it acquired and finishes consistently.
-- A subsequent execution acquires a new runtime from the updated definition.
-- Obsolete builds that began before an update are discarded.
-- Runtime pins keep retired runtimes alive until active work and pending
-  interactions settle.
-
-Update definitions through `AgentManager`:
+Stored definitions change through `agent.Definitions`:
 
 ```csharp
-await agentManager.UpdateDefinitionIfUnchangedAsync(
-    agentId,
-    expectedDefinition,
-    updatedConfig);
+await agent.Definitions.UpdateAsync("specialist.reviewer", updatedConfig);
 ```
 
-Writing directly through `IAgentStore.SaveAsync(...)` stores the definition but
-does not notify `AgentManager`, increment its runtime version, or invalidate
-cached runtimes. Hosts that inject an external store must route definition
-changes through the manager or provide their own coherent invalidation.
+- An execution already running keeps the agent it started with and finishes consistently.
+- The next execution builds from the updated definition.
+- `CreateAsync`, `UpdateAsync`, and `DeleteAsync` reject an id that code owns (`definition_id_reserved`).
 
-Inline and parent-derived subagent definitions are materialized only when
-missing. A runtime build will not overwrite a newer authoritative stored
-definition; explicit management uses a concurrency-checked update instead.
-A `FromAgentId(...)` reference resolves the stored definition without writing
-over it.
+Code-owned definitions (`FromConfig`, `FromParent`) are never written to the agent store. Change them in code; the next build uses the new definition.
 
 ## Invocation Mode
 
@@ -390,14 +374,27 @@ A subagent has three configuration sources. Every source still requires a stable
 | Source | Use When | What Happens |
 | --- | --- | --- |
 | `SubAgent.FromConfig(...)` | The specialist is defined next to the parent harness. | HPD builds a child agent from the inline `AgentConfig`. Missing client families use ordinary immediate-parent inheritance, including configured families not yet constructed. |
-| `SubAgent.FromParent(...)` | The specialist should use the effective parent configuration. | HPD stores an immutable serializable snapshot of the parent configuration as the child definition. Child harnesses can still extend it. |
+| `SubAgent.FromParent(...)` | The specialist should use the effective parent configuration. | HPD takes an immutable snapshot of the parent configuration as the child definition. Child harnesses can still extend it. |
 | `SubAgent.FromAgentId(...)` | The specialist is stored, managed, or reused outside this harness. | HPD loads the stored agent definition through the parent agent store, then runs it with the selected context, availability, and run-configuration policies. |
 
-Registering the parent tool harness materializes its supplied and parent-derived child definitions into `IAgentStore`. The definition records its owning harness/member and configuration fingerprint. Reusing one `AgentId` with a different owner fails. Existing content with a different authoritative fingerprint is not overwritten during a runtime build; it must be updated through the agent definition manager.
+`FromConfig` and `FromParent` definitions are code-owned: the runtime keeps them in memory and builds the child from them the first time it is needed. Nothing is written to the agent store, and their ids are reserved. `agent.Definitions.ListAsync()` shows them with `Source = Code` and `IsEditable = false`, next to stored definitions.
 
 Inline config is best for local specialists that belong to one product surface.
 Stored agents are better when specialists are user-created, versioned,
 administered, or shared across parent agents.
+
+## What A Child Agent Gets
+
+The runtime builds every child from two parts:
+
+| From | What |
+| --- | --- |
+| The child's own definition | instructions, model, harnesses, definition middleware (`AgentConfig.Middlewares`), plan mode, goals |
+| The runtime | stores, providers and secrets, host services, events, and every middleware registered on the builder |
+
+Middleware registered on the builder, including `WithPermissions()` and `WithSandbox(...)`, is one instance shared by every agent the runtime runs. A subagent in a plain console app is checked by the same permission middleware and runs in the same sandbox as its parent. Builder middleware starts and stops once with the runtime, however many agents use it.
+
+Built children are cached and reused across sessions and threads, and disposed with the agent you built. Their events reach `agent.Subscribe(...)` on that agent.
 
 ## Add Child Tools
 
@@ -621,4 +618,4 @@ silently translated.
 
 `[SubAgent]` is the normal authoring path. The containing harness must use generated registration; harness registration no longer falls back to runtime reflection.
 
-Generated and reflection-created subagent wrappers freeze the same declaration and materialize the same durable definition. Both use the configured runtime resolver, session store, agent store, event coordination, and hierarchical metadata. Treat low-level runtime helpers as implementation details unless you are extending HPD Agent itself.
+Generated and reflection-created subagent wrappers freeze the same declaration and register the same code-owned definition. Both run the child through the agent's runtime, session store, event coordination, and hierarchical metadata. Treat low-level runtime helpers as implementation details unless you are extending HPD Agent itself.

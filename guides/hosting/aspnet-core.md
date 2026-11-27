@@ -178,8 +178,6 @@ store beside it. `WithSessionStore(store)`, `WithAgentStore(store)` or `WithAgen
 `WithContentStore(store)` supply any implementation. With no store configured, the runtime creates
 and owns in-memory session, agent, and content stores.
 
-`GET /storage` reports whether each store was explicitly configured or is the in-memory default,
-plus whether the implementation declares `Ephemeral` or `RestartDurable` persistence.
 In-memory is a valid implementation, not an error; deployment policy decides whether an ephemeral
 store is acceptable.
 

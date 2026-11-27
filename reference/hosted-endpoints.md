@@ -50,37 +50,6 @@ The client-tool connection included by `MapHPDAgentClientToolProvidersApi()` and
 composite is not authorized by an `IClientToolProviderConnectionAuthorizer`. Production gateways
 should map `MapAuthorizedHPDClientToolProviderConnection(...)` instead.
 
-## Storage Capabilities
-
-`GET /storage` describes the hosted agent's session, stored-agent, and content stores without
-requiring a particular implementation. `configured` is `true` when the builder recipe supplied the
-store and `false` when the runtime uses its in-memory default:
-
-```json
-{
-  "sessions": {
-    "persistence": "Ephemeral",
-    "configured": false,
-    "usingDefaultFallback": true
-  },
-  "agentDefinitions": {
-    "persistence": "RestartDurable",
-    "configured": true,
-    "usingDefaultFallback": false
-  },
-  "content": {
-    "persistence": "Ephemeral",
-    "configured": false,
-    "usingDefaultFallback": true
-  }
-}
-```
-
-In-memory stores are valid defaults, not an unhealthy state. Configure stores in the recipe with
-`WithFileSessionStore(...)`, `WithSessionStore(...)`, `WithAgentStore(...)`, or
-`WithContentStore(...)`. Custom store implementations report
-their own persistence capability through the store interface.
-
 ## Sessions
 
 | Method | Route | Body | Success | Common failures |

@@ -68,10 +68,10 @@ for declaration and lifecycle examples.
 
 | Layer | Hook | When it runs | Common uses |
 | --- | --- | --- | --- |
-| Runtime | `BeforeStartAsync` | Before the agent runtime input loop starts | Allocate runtime resources, validate startup, configure audio/realtime resources |
-| Runtime | `AfterStartedAsync` | After the runtime input loop has started | Availability diagnostics, background work that depends on the running loop |
-| Runtime | `BeforeStopAsync` | Before the runtime input loop stops | Graceful drain decisions, buffer flushing, shutdown diagnostics |
-| Runtime | `AfterStoppedAsync` | After the runtime input loop has stopped and registered resources were disposed | Final telemetry, cleanup confirmation |
+| Runtime | `BeforeStartAsync` | Once, during `BuildAsync()`, before the runtime input loop starts | Allocate runtime resources, validate startup, configure audio/realtime resources |
+| Runtime | `AfterStartedAsync` | Once, during `BuildAsync()`, after the runtime input loop has started | Availability diagnostics, background work that depends on the running loop |
+| Runtime | `BeforeStopAsync` | Once, when the agent is disposed, before the runtime input loop stops | Graceful drain decisions, buffer flushing, shutdown diagnostics |
+| Runtime | `AfterStoppedAsync` | Once, when the agent is disposed, after the runtime input loop has stopped and registered resources were disposed | Final telemetry, cleanup confirmation |
 | Input | `BeforeInputAsync` | Before an accepted input event reaches its handler | Input normalization, rejection, auditing, input-level policy |
 | Input | `AfterInputAsync` | After input handling completes, fails, or is cancelled | Input metrics, diagnostics, cleanup |
 | Message turn | `BeforeMessageTurnAsync` | Before processing one user message turn | RAG injection, memory retrieval, context augmentation, run-config inspection |

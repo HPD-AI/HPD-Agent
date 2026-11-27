@@ -34,21 +34,33 @@ user input
 
 `RunAsync(...)` performs the turn and returns an `AgentTurnResult`. During the same turn, the agent publishes events for text, tool calls, permissions, retries, errors, middleware, nested agents, workflows, audio, evaluation, and diagnostics.
 
-## Direct Runs And Started Runtimes
+## The Runtime Lifetime
 
-Most in-process code can call `RunAsync(...)` directly. In that shape, the call executes the input turn immediately and returns the completed `AgentTurnResult`.
+The agent's runtime lives as long as the `Agent` object. `BuildAsync()` starts it and disposing the agent stops it:
 
-`StartAsync(...)` is for the long-lived runtime shape. It does not run a prompt by itself. It creates the runtime input loop, runtime event coordinator, runtime struct-event hub, input queue, cancellation lifetime, runtime capabilities, and operation registry. It then runs the start middleware hooks and begins a single-reader loop that accepts `AgentInputEvent` values.
+```csharp
+await using var agent = await new AgentBuilder()
+    .WithOpenAI("gpt-6.2")
+    .BuildAsync();          // runtime started
 
-After an agent is started, `RunAsync(input)` queues the input into that runtime loop and returns `AgentTurnResult.Empty`. The runtime loop processes queued inputs, publishes thread-execution lifecycle events, keeps the runtime alive after interrupted turns, and gives hosted clients a live target for events, responses, client tools, permissions, and interruptions.
+await agent.RunAsync("Summarize the open issues.");
+                            // leaving the scope disposes the agent and stops the runtime
+```
 
-Use direct `RunAsync(...)` when your app owns the call and only needs the result. Use a started runtime when the agent must be addressable while it is running: ASP.NET Core HTTP/SSE clients, bot adapters, TUI runtimes, externally executed client tools, middleware response routing, or runtime-owned background work.
+Starting the runtime creates its input loop, event coordinator, struct-event hub, input queue, cancellation lifetime, runtime capabilities, and operation registry, then runs the start middleware hooks. `RunAsync(...)` queues its input into that loop and returns the completed `AgentTurnResult` when the turn finishes. Because the runtime is always running, the agent is addressable for its whole lifetime: hosted HTTP/SSE clients, bot adapters, TUI runtimes, externally executed client tools, middleware response routing, background subagents, and other runtime-owned work all reach the same loop.
 
-The start/stop middleware hooks belong to this started-runtime shape:
+The start/stop middleware hooks run once per agent:
 
-- `BeforeStartAsync` and `AfterStartedAsync` wrap runtime startup.
-- `BeforeStopAsync` and `AfterStoppedAsync` wrap runtime shutdown.
-- Message-turn, iteration, function, and thread hooks still run inside the turns processed by the runtime loop.
+- `BeforeStartAsync` and `AfterStartedAsync` run during `BuildAsync()`.
+- `BeforeStopAsync` and `AfterStoppedAsync` run during disposal.
+- Message-turn, iteration, function, and thread hooks run inside each turn the runtime processes.
+
+A run without a session starts an ordinary session with its main thread. `AgentTurnResult.SessionId` and `ThreadId` identify it, so the conversation can be continued:
+
+```csharp
+var first = await agent.RunAsync("Draft a release note.");
+await agent.RunAsync("Make it shorter.", sessionId: first.SessionId);
+```
 
 ## Capability Map
 

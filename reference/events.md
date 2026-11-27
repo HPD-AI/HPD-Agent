@@ -245,7 +245,7 @@ For reasoning output, use the same start/delta/end pattern but render it separat
 
 For tool calls, use start/args/result/end events to show activity, arguments, and results. Tool events may arrive interleaved with streaming text depending on the model and middleware.
 
-For interactive middleware, render request events and answer with the matching `IAgentResponseEvent` through the hosted HTTP `/responses` route or `agent.AnswerRequestAsync(...)` in a local app. Permission, continuation, clarification, and client-tool responses are coordination events, not ordinary output. See [Bidirectional Events](../guides/events/bidirectional-events.md).
+For interactive middleware, render request events and answer with the matching `IAgentResponseEvent` through the hosted HTTP `/responses` route or a `RespondInputEvent` in a local app. Permission, continuation, clarification, and client-tool responses are coordination events, not ordinary output. See [Bidirectional Events](../guides/events/bidirectional-events.md).
 
 Request-specific event families should define only the domain request and domain response events. Do not add family-specific terminal lifecycle events such as `FooApprovedEvent`, `FooDeniedEvent`, `FooResolvedEvent`, or `FooCancelledEvent`; use the generic request lifecycle events for request-session state.
 

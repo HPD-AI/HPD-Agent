@@ -44,7 +44,21 @@ This separation matters for clients:
 
 ## Control An Active Execution Safely
 
-Steering is a `UserMessagesInputEvent` with `Delivery = AgentInputDelivery.Steer` and the active `ThreadExecutionId`. Exact-execution cancellation is submitted through `IThreadExecutionController.CancelAsync(...)` with the same execution id. Both compare the requested id with the current live execution before dispatching:
+Steering is a `UserMessagesInputEvent` with `Delivery = AgentInputDelivery.Steer` and the active `ThreadExecutionId`. Exact-execution cancellation is a `CancelInputEvent` with the same session, thread, and execution id:
+
+```csharp
+var result = await agent.RunAsync(new CancelInputEvent
+{
+    SessionId = sessionId,
+    ThreadId = "main",
+    ThreadExecutionId = activeExecutionId,
+    Reason = "stop pressed"
+});
+```
+
+The result is `AgentInputResult.Control` carrying the disposition. A `CancelInputEvent` targets exactly one thing: an execution (`SessionId`, `ThreadId`, `ThreadExecutionId`) or a runtime-owned operation (`OperationId`). Naming both, or neither, is rejected with `ArgumentException`. The awaited run that was cancelled observes `OperationCanceledException`.
+
+Steering and execution cancellation both compare the requested id with the current live execution before dispatching:
 
 | `AgentInputDisposition` | Meaning |
 | --- | --- |

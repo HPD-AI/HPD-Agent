@@ -48,38 +48,43 @@ why an unanswered request stopped being actionable.
 
 ## Direct Subscribe And Respond
 
-In direct in-process code, subscribe before the run starts. When a request arrives, answer it with `agent.AnswerRequestAsync(...)`:
+In direct in-process code, subscribe before the run starts. When a request arrives, answer it by running a `RespondInputEvent` that carries the response:
 
 ```csharp
 using HPD.Agent.Permissions;
 
 using var permissions = agent.Subscribe<PermissionRequestEvent>(
-    async Task (request) =>
+    async ValueTask (request) =>
     {
         var allow = request.Choices.Single(choice => choice.Id == "allow_once");
         var deny = request.Choices.First(choice => choice.Kind == PermissionDecisionKind.Deny);
         var approved = await ui.ConfirmAsync($"Allow {request.FunctionName}?");
 
-        await agent.AnswerRequestAsync(new PermissionResponseEvent(
-            PermissionId: request.PermissionId,
-            SourceName: request.SourceName,
-            ChoiceId: approved ? allow.Id : deny.Id,
-            Feedback: approved ? null : "User denied"));
+        await agent.RunAsync(new RespondInputEvent
+        {
+            Response = new PermissionResponseEvent(
+                PermissionId: request.PermissionId,
+                SourceName: request.SourceName,
+                ChoiceId: approved ? allow.Id : deny.Id,
+                Feedback: approved ? null : "User denied")
+        });
     });
 
 await agent.RunAsync("Clean up temporary files.");
 ```
 
-Use `TryAnswerRequestAsync(...)` when a response may arrive late or the waiter may already be gone:
+The run returns `AgentInputResult.Responded`. A response that arrives late, after the waiter is gone, is reported rather than thrown:
 
 ```csharp
-var result = await agent.TryAnswerRequestAsync(response);
+var outcome = await agent.RunAsync(new RespondInputEvent { Response = response });
 
-if (!result.Accepted)
-    logger.LogDebug("Response was not accepted: {Status}", result.Status);
+if (outcome is AgentInputResult.Responded { Result.Accepted: false } responded)
+    logger.LogDebug("Response was not accepted: {Status}", responded.Result.Status);
 ```
 
-ASP.NET Core hosted clients do not call `agent.Subscribe(...)` or `agent.AnswerRequestAsync(...)` directly. Canonical request events arrive through the hosted `/events` stream and currently answerable requests are also included in `/state`. Their response command is the hosted `/responses` route.
+A `RespondInputEvent` whose `Response` is not an `IAgentResponseEvent` is rejected with `ArgumentException`.
+
+ASP.NET Core hosted clients do not call `agent.Subscribe(...)` or run `RespondInputEvent` directly. Canonical request events arrive through the hosted `/events` stream and currently answerable requests are also included in `/state`. Their response command is the hosted `/responses` route.
 
 ## Ask From Middleware
 
@@ -149,7 +154,7 @@ public async Task<string> BookMeeting(
 
 In direct in-process code, the app handles the request in the same way: subscribe to `ClarificationRequestEvent`, ask the user, and send a `ClarificationResponseEvent` with the same request id. In ASP.NET Core hosted clients, observe or restore the request and return the response through the request's agent/session/thread route.
 
-Responses sent through `agent.AnswerRequestAsync(...)`, `agent.TryAnswerRequestAsync(...)`, or the hosted `/responses` route must be events too. Use response records that inherit from `AgentEvent` and implement `IAgentResponseEvent`, as the built-in response events do.
+Responses sent through `RespondInputEvent` or the hosted `/responses` route must be events too. Use response records that inherit from `AgentEvent` and implement `IAgentResponseEvent`, as the built-in response events do.
 
 ## Built-In Families
 
@@ -237,7 +242,7 @@ The default is no elapsed-time deadline. Set an explicit timeout only when the
 product policy requires expiration. If it expires, deny by policy, return a
 fallback, or surface a clear error.
 
-Do not block inside a direct event handler while holding UI state that the response path also needs. The handler should gather the decision and call `agent.AnswerRequestAsync(...)`. Hosted clients should post or send the response promptly while the thread runtime is still active.
+Do not block inside a direct event handler while holding UI state that the response path also needs. The handler should gather the decision and run a `RespondInputEvent`. Hosted clients should post or send the response promptly while the thread runtime is still active.
 
 ## Hosted Response Route
 

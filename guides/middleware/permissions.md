@@ -260,13 +260,16 @@ The simple projection requires `allow_once` and `deny_once` in the request.
 Custom choice sets must return the full `PermissionResponseEvent`.
 
 ```csharp
-using var permissionRequests = agent.Subscribe<PermissionRequestEvent>(request =>
+using var permissionRequests = agent.Subscribe<PermissionRequestEvent>(async ValueTask (request) =>
 {
     var allow = request.Choices.Single(choice => choice.Id == "allow_once");
-    return agent.AnswerRequestAsync(new PermissionResponseEvent(
-        request.PermissionId,
-        request.SourceName,
-        allow.Id));
+    await agent.RunAsync(new RespondInputEvent
+    {
+        Response = new PermissionResponseEvent(
+            request.PermissionId,
+            request.SourceName,
+            allow.Id)
+    });
 });
 
 var result = await agent.RunAsync("Run the command pwd.");
@@ -341,9 +344,9 @@ Read `PermissionRequestEvent` from the canonical event stream. Post the matching
 `PermissionResponseEvent` envelope through the runtime route that surfaced the
 request.
 
-For a direct in-process agent, subscribe to the request and answer with
-`AnswerRequestAsync(...)`. A late responder can use
-`TryAnswerRequestAsync(...)` and inspect the returned status.
+For a direct in-process agent, subscribe to the request and answer by running
+a `RespondInputEvent`. A late responder inspects the returned
+`AgentInputResult.Responded` status.
 
 The TUI installs `PermissionRequestInteractionHandler` through
 `AddAgentTuiDefaults()`. It presents the server-authored choices and returns

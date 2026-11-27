@@ -78,7 +78,7 @@ await using var agent = await new AgentBuilder(config)
     .BuildAsync();
 ```
 
-Handle `PermissionRequestEvent` with `agent.AnswerRequestAsync(...)`. See
+Handle `PermissionRequestEvent` by running a `RespondInputEvent`. See
 [Permissions Middleware](../middleware/permissions.md) for approval and denial
 handling.
 

@@ -64,13 +64,16 @@ use the output-event codec for `AgentInputEvent`.
 For request/response flows, subscribe to the request event and respond inside the handler:
 
 ```csharp
-using var permission = agent.Subscribe<PermissionRequestEvent>(request =>
+using var permission = agent.Subscribe<PermissionRequestEvent>(async ValueTask (request) =>
 {
     var allow = request.Choices.Single(choice => choice.Id == "allow_once");
-    return agent.AnswerRequestAsync(new PermissionResponseEvent(
-        PermissionId: request.PermissionId,
-        SourceName: request.SourceName,
-        ChoiceId: allow.Id));
+    await agent.RunAsync(new RespondInputEvent
+    {
+        Response = new PermissionResponseEvent(
+            PermissionId: request.PermissionId,
+            SourceName: request.SourceName,
+            ChoiceId: allow.Id)
+    });
 });
 
 await agent.RunAsync("Use the file tool if needed.");

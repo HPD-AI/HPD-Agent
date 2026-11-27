@@ -28,3 +28,7 @@ This pre-1.0 change makes `HPD-Agent.Hosting` and `HPD-Agent.AspNetCore` use onl
 | Hosting recovered interrupted executions only for the route's agent | `GetStateAsync` recovers every agent's interrupted executions on the thread |
 
 A subagent is an agent with a parent: input to one is `RunAsync` on its child thread with `AgentId` set to the subagent and `Controller` set to the parent thread. There is no separate subagent API.
+
+## Sandbox sessions
+
+Building an agent no longer creates its sandbox session. The first message turn creates it and later turns reuse it, so `BuildAsync` does not boot a VM or container, and building succeeds on machines that cannot run the sandbox. A sandbox that cannot start fails at the first turn.

@@ -258,6 +258,12 @@ Each factory accepts `readOnly: true`. Import `HPD.Environment.Contracts`
 to construct a custom `SandboxSessionRequest` for multiple roots or
 provider-supported isolation policies.
 
+Building the agent does not start the sandbox. The first message turn creates
+the sandbox session, and later turns reuse it; a run that selects another
+workspace gets its own session the first time it is used. Disposing the agent
+releases every session. A sandbox that cannot start therefore fails at the first
+turn, not in `BuildAsync`.
+
 ## What The Backend Owns
 
 The selected Environment backend publishes:

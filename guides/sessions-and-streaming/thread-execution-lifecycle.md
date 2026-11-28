@@ -91,6 +91,43 @@ This separation matters for clients:
 - use the live active execution id as interruption authority;
 - never infer present ownership from journal replay alone.
 
+## Inspect A Thread's Execution
+
+`agent.Executions` reads execution state in process. It never starts or controls work; that goes through `RunAsync`.
+
+```csharp
+var thread = new ThreadKey(sessionId, "main");
+
+var active = await agent.Executions.GetActiveAsync(thread);
+if (active.IsActive)
+    Console.WriteLine($"{active.ThreadExecutionId} started at {active.StartedAt}");
+
+var state = await agent.Executions.GetStateAsync(thread);
+if (state is not null)
+    Console.WriteLine($"Journal head {state.Head.SequenceNumber}; busy: {state.Active.IsActive}");
+
+var activity = await agent.Executions.GetActivityAsync(thread);
+Console.WriteLine($"{activity.Status}: {activity.Report}");
+
+foreach (var execution in await agent.Executions.ListAsync(thread) ?? [])
+    Console.WriteLine($"{execution.ThreadExecutionId} by {execution.AgentId}: {execution.Status}");
+```
+
+| Method | Returns |
+| --- | --- |
+| `GetActiveAsync(thread)` | The live execution as an `ActiveThreadExecutionLookup`: `IsActive`, `ThreadExecutionId`, the running `Agent`, and `StartedAt`. |
+| `GetStateAsync(thread)` | The journal head and the live execution together, or null when the thread does not exist. An execution that started but has no live owner, such as one interrupted by a restart, is finished as failed first, so the state never reports work that is no longer running. |
+| `GetActivityAsync(thread)` | The latest execution's `Status`, the `Report` it submitted, and how many user questions, parent questions, and other requests it is waiting on. |
+| `ListAsync(thread)` | Every execution of the thread as a `ThreadExecution`, oldest first, whichever agent ran it, or null when the thread does not exist. The live execution is `active` even before its start event is readable. |
+| `GetAsync(thread, threadExecutionId)` | One `ThreadExecution`, or null when the thread or execution does not exist. |
+| `WaitForFinishAsync(thread, threadExecutionId)` | The execution once it has ended. It follows the thread's committed events instead of polling, and returns at once for an execution that already ended. Cancelling the token stops the wait, not the execution. |
+
+A `ThreadExecution` carries the agent, `Status`, `StartedAt`, `FinishedAt`, the `Error` of a failed execution, and the operations it registered. `Status` is one of the `ThreadExecutionStatus` values: `active`, `succeeded`, `failed`, `cancelled`, or `interrupted` for an execution that started but has no live owner and no finish. `IsTerminal` is true for every status but `active`.
+
+`GetActivityAsync` statuses are `idle`, `running`, `waiting for parent`, `waiting for user`, `waiting for input`, `finishing`, `completed`, `stopped without result`, `failed`, `cancelled`, and `runtime unavailable`. A subagent's executions are the executions of its child thread, so the same calls inspect a subagent.
+
+Read the journal head and the live execution from one `GetStateAsync` call when a client renders history and then decides whether the thread is busy. The hosted thread state route returns the same pair.
+
 ## Control An Active Execution Safely
 
 Exact-execution cancellation is a `CancelInputEvent` with the session, thread, and active execution id:
@@ -105,7 +142,7 @@ var result = await agent.RunAsync(new CancelInputEvent
 });
 ```
 
-The result is `AgentInputResult.Control` carrying the disposition. A `CancelInputEvent` targets exactly one thing: an execution (`SessionId`, `ThreadId`, `ThreadExecutionId`) or a runtime-owned operation (`OperationId`). Naming both, or neither, is rejected with `ArgumentException`. The awaited run that was cancelled observes `OperationCanceledException`.
+The result is `AgentInputResult.Control` carrying the disposition. Cancellation is accepted as soon as the execution's token is cancelled; to wait until the execution has ended, call `agent.Executions.WaitForFinishAsync(thread, activeExecutionId)`. A `CancelInputEvent` targets exactly one thing: an execution (`SessionId`, `ThreadId`, `ThreadExecutionId`) or a runtime-owned operation (`OperationId`). Naming both, or neither, is rejected with `ArgumentException`. The awaited run that was cancelled observes `OperationCanceledException`.
 
 Cancellation compares the requested id with the current live execution before dispatching:
 

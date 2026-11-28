@@ -50,10 +50,10 @@ Use typed subscriptions when in-process code such as a console app, local UI, TU
 
 Text streaming is the simplest event projection. Richer clients can group the same event stream into transcripts, tool timelines, permission prompts, workflow nodes, subagent activity, or trace views.
 
-Use `SubscribeAny(...)` when you want to inspect or route every event:
+Subscribe to the base `AgentEvent` type when you want to inspect or route every event:
 
 ```csharp
-using var all = agent.SubscribeAny(evt =>
+using var all = agent.Subscribe<AgentEvent>(evt =>
 {
     Console.WriteLine($"{evt.GetType().Name} {evt.Metadata?.AgentChain.LastOrDefault()}");
 });

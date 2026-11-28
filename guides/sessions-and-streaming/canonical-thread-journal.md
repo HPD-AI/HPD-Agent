@@ -45,9 +45,12 @@ IAsyncEnumerable<ThreadDescriptor> ListThreadsAsync(...);
 ValueTask<ThreadEventHead?> GetThreadEventHeadAsync(...);
 IAsyncEnumerable<ThreadEventBatch> ReadThreadEventsAsync(...);
 IAsyncEnumerable<ThreadEventBatch> ObserveThreadEventsAsync(...);
+IAsyncEnumerable<ThreadExecutionStart> ListExecutionStartsAsync(ThreadExecutionQuery query, ...);
 ```
 
 `ReadThreadEventsAsync` uses an exclusive cursor, optional inclusive sequence boundary, and a server-enforced batch count. `ObserveThreadEventsAsync` catches up from the cursor, registers without a missed-wakeup gap, and then waits for future commits.
+
+`ListExecutionStartsAsync` returns one agent's `ThreadExecutionStart` rows (execution, agent, thread, start time), newest first. A store records a row in the same write that appends each `ThreadExecutionStartedEvent`, so the lookup reads no journal, and it removes a thread's rows when the thread or its session is deleted. The file store keeps the rows in each thread's derived descriptor and rebuilds them from the journal when the descriptor is stale.
 
 The commit notification is only a wakeup. Readers always reread the committed journal as the authoritative payload source.
 

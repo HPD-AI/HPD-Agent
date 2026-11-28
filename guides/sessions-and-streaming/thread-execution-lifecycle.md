@@ -111,6 +111,10 @@ Console.WriteLine($"{activity.Status}: {activity.Report}");
 
 foreach (var execution in await agent.Executions.ListAsync(thread) ?? [])
     Console.WriteLine($"{execution.ThreadExecutionId} by {execution.AgentId}: {execution.Status}");
+
+// Where an agent has run: its executions across sessions, newest first.
+foreach (var execution in await agent.Executions.QueryAsync(new ThreadExecutionQuery("planner", MaxCount: 50)))
+    Console.WriteLine($"{execution.SessionId}/{execution.ThreadId}: {execution.Status}");
 ```
 
 | Method | Returns |
@@ -119,6 +123,7 @@ foreach (var execution in await agent.Executions.ListAsync(thread) ?? [])
 | `GetStateAsync(thread)` | The journal head and the live execution together, or null when the thread does not exist. An execution that started but has no live owner, such as one interrupted by a restart, is finished as failed first, so the state never reports work that is no longer running. |
 | `GetActivityAsync(thread)` | The latest execution's `Status`, the `Report` it submitted, and how many user questions, parent questions, and other requests it is waiting on. |
 | `ListAsync(thread)` | Every execution of the thread as a `ThreadExecution`, oldest first, whichever agent ran it, or null when the thread does not exist. The live execution is `active` even before its start event is readable. |
+| `QueryAsync(query)` | One agent's executions across the store, newest first, as `ThreadExecution` values. `ThreadExecutionQuery` names the agent and optionally one `SessionId` and a `MaxCount`. The store finds the runs from its execution-start rows without reading journals; each run is then read the way `ListAsync` reads it. |
 | `GetAsync(thread, threadExecutionId)` | One `ThreadExecution`, or null when the thread or execution does not exist. |
 | `WaitForFinishAsync(thread, threadExecutionId)` | The execution once it has ended. It follows the thread's committed events instead of polling, and returns at once for an execution that already ended. Cancelling the token stops the wait, not the execution. |
 

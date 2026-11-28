@@ -95,6 +95,13 @@ const bytes = await thread.content.download(content.contentId);
 await thread.content.delete(content.contentId);
 ```
 
+An agent's executions across sessions, newest first, show where it has run:
+
+```typescript
+const runs = await client.agents.executions('planner', { limit: 50 });
+const inSession = await client.agents.executions('planner', { sessionId });
+```
+
 Thread-owned execution methods are available through `thread.executions`:
 
 ```typescript

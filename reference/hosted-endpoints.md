@@ -90,9 +90,14 @@ carries that thread's `parentSessionId` and `parentThreadId`.
 
 | Method | Route | Body | Success | Common failures |
 | --- | --- | --- | --- | --- |
+| `GET` | `/executions?agentId=&sessionId=&limit=` | none | `200 List<ThreadExecutionDto>` | `400` |
 | `GET` | `/sessions/{sessionId}/threads/{threadId}/executions` | none | `200 List<ThreadExecutionDto>` | `404`, `400` |
 | `GET` | `/sessions/{sessionId}/threads/{threadId}/executions/{threadExecutionId}` | none | `200 ThreadExecutionDto` | `404`, `400` |
 | `POST` | `/sessions/{sessionId}/threads/{threadId}/executions/{threadExecutionId}/cancel` | none | `200` cancellation result | `404`, `409`, `400` |
+
+`GET /executions` lists one agent's executions across sessions, newest first. `agentId` is
+required; `sessionId` limits the list to one session; `limit` caps how many come back and must be
+positive. The agent is a filter on runs, not a route segment: a thread has no agent of its own.
 
 Projected execution status values are `active`, `succeeded`, `failed`, `cancelled`, and recovery-only `interrupted`.
 

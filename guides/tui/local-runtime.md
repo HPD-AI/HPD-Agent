@@ -62,7 +62,7 @@ If the wrapped agent has a session store and the requested session does not exis
 
 The runtime also exposes session, thread, and agent-store operations when the wrapped agent has the corresponding stores configured. Without those stores, list/search/create operations may be unavailable or return empty results.
 
-`AddSubAgentTui()` adds `/subagents` when the runtime supports session/thread graph operations. Selecting a child uses its default agent together with its session and thread.
+`AddSubAgentTui()` adds `/subagents` when the runtime supports session and thread operations. It lists the threads the current thread created; selecting one opens it with the agent that last ran on it.
 
 ## Thread Projection And Compaction
 

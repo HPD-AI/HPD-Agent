@@ -145,7 +145,7 @@ Read `/state`, then cancel that exact execution with its dedicated route:
 POST /sessions/{sessionId}/threads/{threadId}/executions/execution-123/cancel
 ```
 
-The successful response is a `ThreadExecutionCancellationDto` with the terminal status and whether cancellation was applied. An execution that no longer owns the thread returns `409 ThreadExecutionOwnershipMismatch`. Never automatically retry against a mismatched execution; it may be newer work started by another client.
+The successful response is a `ThreadExecutionCancellationDto` with the terminal status and whether cancellation was applied. An execution that is no longer the thread's active one returns `409 ThreadExecutionNotActive`. Never automatically retry against a mismatched execution; it may be newer work started by another client.
 
 Messages that joined the cancelled turn before it read them are answered in one follow-up turn, which starts on its own.
 

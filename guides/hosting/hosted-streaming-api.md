@@ -2,32 +2,33 @@
 
 The hosted streaming API is for UI and integration clients that submit messages, work, and active controls, observe canonical thread events, and answer interactive middleware requests.
 
-Routes that run work name the agent that answers:
+Every runtime route names the thread, and only the thread:
 
 ```text
-/agents/{agentId}/sessions/{sessionId}/threads/{threadId}/inputs
+/sessions/{sessionId}/threads/{threadId}/inputs
+/sessions/{sessionId}/threads/{threadId}/events
 ```
 
-Routes that read a thread or control its running execution name only the thread, such as
-`/sessions/{sessionId}/threads/{threadId}/events`. Threads belong to no agent, so any agent can
-run on any thread; answers, cancels, and client tool results reach the running execution whatever
-agent the input route names.
+Threads belong to no agent, so any agent can run on any thread. Input that runs work names its
+agent in the body; input that names none runs the runtime's default agent. Answers, cancels, and
+client tool results reach the running execution, whichever agent runs it.
 
 ## Submit Input
 
 Submit simple text:
 
 ```http
-POST /agents/{agentId}/sessions/{sessionId}/threads/{threadId}/inputs
+POST /sessions/{sessionId}/threads/{threadId}/inputs
 Content-Type: application/json
 
 {
   "text": "Explain this thread in one sentence.",
+  "agentId": "researcher",
   "runConfig": {}
 }
 ```
 
-If the JSON body has no `type` property and has a non-empty `text` property, hosting treats it as a convenience text request and converts it to a `UserMessagesInputEvent`.
+If the JSON body has no `type` property and has a non-empty `text` property, hosting treats it as a convenience text request and converts it to a `UserMessagesInputEvent`. `agentId` names the agent that runs it; omit it to run the default agent. An event envelope names its agent the same way, in its `agentId` property.
 
 You can also submit an event envelope:
 
@@ -87,7 +88,7 @@ Only one execution runs per thread. A user message sent while a turn runs joins 
 Hosted clients can ask the runtime how much context the current thread is using for a candidate run configuration:
 
 ```http
-POST /agents/{agentId}/sessions/{sessionId}/threads/{threadId}/context-usage
+POST /sessions/{sessionId}/threads/{threadId}/context-usage
 Content-Type: application/json
 
 {
@@ -184,11 +185,12 @@ Workflow and subagent events may appear in the same observation stream as parent
 Hosted clients fork threads with:
 
 ```http
-POST /agents/{agentId}/sessions/{sessionId}/threads/{threadId}/fork
+POST /sessions/{sessionId}/threads/{threadId}/fork
 Content-Type: application/json
 
 {
   "newThreadId": "try-short-answer",
+  "agentId": "researcher",
   "fromMessageId": "message-id-to-fork-from",
   "name": "Short answer",
   "compaction": {
@@ -202,7 +204,7 @@ Content-Type: application/json
 }
 ```
 
-Use `$type: "inherit"` to apply configured fork compaction, `$type: "disabled"` to skip it, or `$type: "enabled"` with an explicit specification. Omitting `compaction` inherits the server-side configuration.
+`agentId` is optional and names the agent whose fork compaction defaults apply; omit it to use the default agent's. Use `$type: "inherit"` to apply configured fork compaction, `$type: "disabled"` to skip it, or `$type: "enabled"` with an explicit specification. Omitting `compaction` inherits the server-side configuration.
 
 ## Control An Active Execution
 
@@ -212,7 +214,7 @@ Cancel the active thread execution through its exact execution route:
 POST /sessions/{sessionId}/threads/{threadId}/executions/execution-123/cancel
 ```
 
-Read `/state` immediately before cancellation. The cancellation response reports the execution's terminal status and whether the cancellation applied. When the execution is no longer the thread's active one, the route returns `409 ThreadExecutionOwnershipMismatch`. Do not automatically retry against a mismatched execution; it may be newer work started by another client.
+Read `/state` immediately before cancellation. The cancellation response reports the execution's terminal status and whether the cancellation applied. When the execution is no longer the thread's active one, the route returns `409 ThreadExecutionNotActive`. Do not automatically retry against a mismatched execution; it may be newer work started by another client.
 
 Messages that joined the cancelled turn and that it had not read yet are answered in one follow-up turn, which starts on its own.
 

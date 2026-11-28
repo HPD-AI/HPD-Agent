@@ -39,7 +39,7 @@ var agent = await new AgentBuilder()
 
 The first argument is the durable child `AgentId`; the second is the model-facing tool name.
 `SubAgent.FromConfig(...)` defaults to `SubAgentContextPolicy.Handoff`. Each call
-creates a hidden child thread and passes the parent conversation as handoff
+creates a child thread and passes the parent conversation as handoff
 context unless the author selects a different context policy.
 
 `AgentBuilder` provides an in-memory session store by default. Use `WithSessionStore(...)` when subagent threads should survive process restarts or be visible to another host.
@@ -345,7 +345,6 @@ public SubAgent Reviewer() =>
         "Reviews a draft and reports actionable issues.",
         reviewerConfig,
         contextPolicy: SubAgentContextPolicy.Handoff,
-        metadata: null,
         invocationModePolicy: AgentInvocationModePolicy.ModelChoice,
         operationNotification: null);
 ```
@@ -438,13 +437,7 @@ Fixed policies do not expose the argument.
 
 ## Continue A Child Conversation
 
-Completing a delegation does not destroy the child conversation. Persist these three values from the returned thread or thread graph:
-
-```text
-subAgentId + sessionId + threadId
-```
-
-`subAgentId` is in the child thread's metadata and on its thread graph entry. Pass it as the `agentId` to continue with the same subagent, or name another agent; a run without an `agentId` uses the runtime's default agent. Subagent tool invocations always create a new child thread; `invocationId` identifies one parent-to-child delegation and is not a reusable routing identity.
+Completing a delegation does not destroy the child conversation. A child is addressed like any other conversation, by `sessionId + threadId`, and each run on it names the agent that answers. The parent's registry records which agent the delegation used, as `ChildAgentId`. Pass it as the `agentId` to continue with the same subagent, or name another agent; a run without an `agentId` uses the runtime's default agent. Subagent tool invocations always create a new child thread; `invocationId` identifies one parent-to-child delegation and is not a reusable routing identity.
 
 To find a thread's subagents, list them from the session store:
 
@@ -473,39 +466,21 @@ await agent.RunAsync(new UserMessagesInputEvent
 
 The parent is not notified of direct input; it reads its children with its own tools. The child's `Parent` tool works on every run of its thread: it reports results to, and asks questions of, the parent thread recorded when the thread was created.
 
-## Thread Metadata
+## Child Threads
 
-Subagent-created threads are hidden by default and include metadata that links them back to the parent:
+A child thread records one thing about how it was made: the thread that created it.
+`Thread.ParentSessionId` and `Thread.ParentThreadId`, and `ThreadDescriptor.Parent`, name the
+parent thread; `ThreadDto` carries `parentSessionId` and `parentThreadId`. A thread with no parent
+has none.
 
-- `kind = subagent`
-- `subAgentId`
-- `subAgentName`
-- `subAgentSourceKind`
-- `parentSessionId`
-- `parentThreadId`
-- `parentToolCallId`
-- `invocationId`
-- `contextPolicy`
-- `visibility = hidden`
-- `createdBy = subagent`
+Everything else about the delegation belongs to the parent, not the child thread: its local id,
+role, `ChildAgentId`, invocation, tool call, and context policy are in the parent's registry
+(`GetSubAgentsAsync`) and in its `SubAgentInvocation*` events. The child thread has no kind, no
+subagent name, and no visibility of its own, and HPD writes nothing into its metadata. Thread
+metadata belongs to the application.
 
-You can add custom thread metadata when creating the subagent:
-
-```csharp
-SubAgent.FromConfig(
-    "specialist.reviewer",
-    "reviewer",
-    "Reviews the draft.",
-    reviewerConfig,
-    contextPolicy: SubAgentContextPolicy.Handoff,
-    metadata: new Dictionary<string, object>
-    {
-        ["team"] = "writing",
-        ["priority"] = "normal"
-    });
-```
-
-Use metadata for UI grouping, retention policy, audit labels, or application-specific routing. Do not depend on thread names or invocation ids for identity. Use `sessionId + threadId` for the conversation and choose an `agentId` for each run; `subAgentId` records which agent the delegation used.
+To show a session's child threads, list its threads and keep those whose parent is the thread you
+are showing. To label them, join each child's thread id with the parent's registry entries.
 
 ## Events And Hierarchy
 
@@ -520,7 +495,7 @@ That lets a host render:
 - child text, tool calls, permissions, custom events, and turn events
 - the parent model continuing after the child result
 
-The parent runtime state includes answerable requests originating from descendant child threads. Post the response through the active parent coordinator route while preserving the request id and child `sessionId` and `threadId` on the response event. The thread graph exposes runtime children with their `subAgentId`, so a client can continue a child with the agent that ran it or name another.
+The parent runtime state includes answerable requests originating from descendant child threads. Post the response through the active parent coordinator route while preserving the request id and child `sessionId` and `threadId` on the response event. To continue a child with the agent that ran it, read `ChildAgentId` from the parent's registry, or name another agent.
 
 For rendering patterns, see [Event Streams And Hierarchies](../../concepts/event-streams-and-hierarchies.md), [Workflow Events](../multi-agent/workflow-events.md), and [Render An Event Stream](../sessions-and-streaming/render-an-event-stream.md).
 

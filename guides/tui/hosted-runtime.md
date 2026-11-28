@@ -82,7 +82,7 @@ or decode the server's event stream.
 
 ## Route-Base Warning
 
-`HostedAgentTuiRuntime` uses relative paths such as `sessions`, `agents`, and `agents/{agentId}/sessions/{sessionId}/threads/{threadId}/inputs`.
+`HostedAgentTuiRuntime` uses relative paths such as `sessions`, `agents`, and `sessions/{sessionId}/threads/{threadId}/inputs`.
 
 Set `HostedAgentTuiRuntimeOptions.BaseAddress` to the HPD Agent API route root, not necessarily the web host root.
 
@@ -127,7 +127,7 @@ The hosted runtime uses the hosted API for:
 
 Hosted TUI middleware responses go through hosted response endpoints. Interactive requests are canonical journal events and also appear in runtime control state while they remain answerable, so a reconnecting TUI can restore its prompt controls before transcript catch-up completes. Bot adapters use their platform-specific callback protocols.
 
-`AddSubAgentTui()` registers `/subagents`. It reads the session thread graph and switches to the selected child's agent, `sessionId`, and `threadId`, allowing the user to continue with the normal child agent after the original delegation finishes.
+`AddSubAgentTui()` registers `/subagents`. It lists the threads the current thread created, with the agent and status of each one's latest execution, and switches to the selected child's `sessionId` and `threadId` with that agent, so the user can continue the child conversation after the original delegation finishes.
 
 ## Thread Projection And Compaction
 

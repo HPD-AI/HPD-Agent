@@ -6,7 +6,7 @@ The short model is:
 
 ```text
 session: the workspace container for metadata and shared middleware state
-thread: a replayable transcript path with a default agent, thread state, tree metadata, and event history
+thread: a replayable transcript path with thread state, its relations to other threads, and event history
 event: the canonical vocabulary for rendering, replay, tools, middleware, and nested work
 ```
 
@@ -45,7 +45,7 @@ A thread is the replayable path inside a session. A thread has:
 
 - an id
 - optional name, description, tags, and metadata
-- fork metadata such as parent thread, fork point, ancestors, sibling position, and total forks
+- relations to other threads: the thread it was forked from and the fork point, ancestors, total forks, and the thread that created it, when one did
 - thread-scoped middleware state
 - a durable thread event log
 
@@ -66,7 +66,7 @@ A thread is not bound to an agent. Each run chooses its agent: a run that names 
 
 Forking creates a new thread from a message id on an existing thread. Thread-scoped persistent middleware state is copied at fork time and then diverges between threads.
 
-Threads are also how HPD keeps nested agent work understandable. A subagent's first invocation creates a hidden child thread in the parent's session. A fresh child starts with no parent history; the default handoff child starts with the parent conversation written in as text, so it has the current context without interleaving its transcript with the parent's. Like any thread, the child thread belongs to no agent. The child's metadata records the subagent's agent id, its parent session, thread, and tool call, and the delegation invocation. A later run against the completed child thread names the agent it wants through the normal thread APIs; the subagent tool itself does not target an existing thread.
+Threads are also how HPD keeps nested agent work understandable. A subagent's first invocation creates a child thread in the parent's session. A fresh child starts with no parent history; the default handoff child starts with the parent conversation written in as text, so it has the current context without interleaving its transcript with the parent's. Like any thread, the child thread belongs to no agent. It records only the thread that created it; the subagent's agent id, tool call, and delegation invocation are in the parent's registry and events. A later run against the completed child thread names the agent it wants through the normal thread APIs; the subagent tool itself does not target an existing thread.
 
 Multi-agent workflows use the same thread model, but the application chooses the policy. A workflow can write every node into one shared thread, give each node its own thread, or fork one thread per node from a root workflow thread. Thread metadata marks the workflow name, execution id, node id, agent id, and conversation mode, which gives UI and replay code something stable to group around.
 

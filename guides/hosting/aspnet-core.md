@@ -297,13 +297,13 @@ childless thread is still deleted.
 
 ## Runtime Scope
 
-Runtime routes include:
+Runtime routes name the thread:
 
 ```text
-/agents/{agentId}/sessions/{sessionId}/threads/{threadId}/...
+/sessions/{sessionId}/threads/{threadId}/...
 ```
 
-That scope is used by HTTP input, state, cancellation, resumable SSE, thread executions, and the bidirectional response route. TUI hosted runtimes and bot adapters should map their UI or platform identity into the same runtime scope before sending input or responses.
+That scope is used by HTTP input, state, cancellation, resumable SSE, thread executions, and the bidirectional response route. Input names the agent that runs it in its body. TUI hosted runtimes and bot adapters should map their UI or platform identity into the same runtime scope before sending input or responses.
 
 Each thread has one active execution at a time, owned through the session store's execution
 controller. A user message sent to a busy thread joins the running turn or starts the next one;

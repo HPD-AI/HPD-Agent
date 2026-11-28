@@ -81,7 +81,7 @@ Thread routes are scoped by `sessionId` and `threadId`; threads belong to no age
 | List threads | `GET /sessions/{sessionId}/threads` |
 | Get thread | `GET /sessions/{sessionId}/threads/{threadId}` |
 | Create thread | `POST /sessions/{sessionId}/threads` |
-| Fork thread | `POST /agents/{agentId}/sessions/{sessionId}/threads/{threadId}/fork` |
+| Fork thread | `POST /sessions/{sessionId}/threads/{threadId}/fork` |
 | Update thread | `PATCH /sessions/{sessionId}/threads/{threadId}` |
 | Delete thread | `DELETE /sessions/{sessionId}/threads/{threadId}?recursive=false` |
 | Observe thread events | `GET /sessions/{sessionId}/threads/{threadId}/events?after={appliedCursor}` |

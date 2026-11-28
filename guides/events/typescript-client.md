@@ -63,8 +63,8 @@ Session creation returns the initial `main` thread. Reopen a saved thread with
 `(await client.sessions.get(sessionId)).threads.get(threadId)`. Threads are not bound to an
 agent. A call's `agentId` option picks the agent for that call; otherwise the handle's agent
 runs it. Set the handle's agent with the `agentId` option on `sessions.create` or with
-`thread.withAgent(agentId)`. A handle without an agent uses the runtime's default agent, the
-definition that `client.agents.list()` reports with `isDefault: true`.
+`thread.withAgent(agentId)`. A handle without an agent sends no agent, and the runtime runs its
+default agent: the definition that `client.agents.list()` reports with `isDefault: true`.
 
 Observation resolves when the stream opens. Pass an `AbortSignal` to stop
 observation when the UI disconnects, and monitor `observation.done` for terminal
@@ -101,7 +101,7 @@ Thread-owned execution methods are available through `thread.executions`:
 const executions = await thread.executions.list();
 
 const graph = await thread.graph();
-const subagents = await thread.subagents();
+const children = graph.threads.filter(child => child.parentThreadId === thread.id);
 const usage = await thread.contextUsage();
 ```
 

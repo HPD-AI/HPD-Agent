@@ -80,23 +80,42 @@ Passing `expected` makes the in-process update optimistic too: it throws
 `AgentStoreConcurrencyException` when the stored definition changed after it was read. Creating,
 updating, or deleting a code-owned id throws `InvalidOperationException`.
 
+`AgentConfig` is mutable, so copy a definition before changing it. `Clone()` returns an
+independent copy of the definition's data:
+
+```csharp
+var writer = await definitions.GetAsync("writer");
+var updated = writer!.Config.Clone();
+updated.SystemInstructions = "Write clear, short drafts with a summary first.";
+await definitions.UpdateAsync("writer", updated, expected: writer);
+
+// A new agent based on an existing one.
+await definitions.CreateAsync("editor", writer.Config.Clone());
+```
+
+Members marked `[JsonIgnore]` hold runtime objects rather than definition data and are not
+copied.
+
 Core validation enforces structural validity, such as positive turn counts, nonnegative
 delays, valid URIs, and unique names. It does not impose fixed upper limits on operating
 budgets such as turns, retries, or circuit-breaker thresholds. An application that protects
-shared compute, billing, or availability can set `HPDAgentHostTransportOptions.ValidationLimits`;
-those limits apply to definitions created or updated over HTTP and to the default definition at
-startup. Omit `ValidationLimits` when the agent definition should own those choices.
+shared compute, billing, or availability sets runtime limits with
+`WithDefinitionValidationLimits(...)` in the recipe. The runtime then applies them to every
+definition it builds or writes: the default definition at startup, code-declared and stored
+definitions, and definitions created or updated over HTTP or through `agent.Definitions`. Omit
+the limits when the agent definition should own those choices.
 
 ```csharp
-builder.Services.AddHPDAgent("assistant", definition, recipe, new HPDAgentHostTransportOptions
-{
-    ValidationLimits = new AgentConfigValidationLimits
+builder.Services.AddHPDAgent("assistant", definition, agent => agent
+    .WithDefinitionValidationLimits(new AgentConfigValidationLimits
     {
         MaximumAgenticIterations = 50,
         MaximumRetries = 10
-    }
-});
+    }));
 ```
+
+A definition that breaks a limit is refused with `400` and the error list over HTTP, and with
+`ValidationException` in-process.
 
 ## Summary Versus Full Definition
 

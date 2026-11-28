@@ -60,17 +60,17 @@ The hosted `GET /sessions/{sessionId}/thread-graph` route and the TUI return the
 
 ## ASP.NET Core Hosted Routes
 
-Thread read, update, delete, content, and event-log routes are scoped by `sessionId` and `threadId`. Thread create and fork routes also include `agentId` because they need the hosted runtime configuration for that agent scope.
+Thread routes are scoped by `sessionId` and `threadId`; threads belong to no agent. Only fork names an agent in its route, because that agent's settings supply the fork's compaction defaults.
 
 | Operation | Route |
 | --- | --- |
 | List threads | `GET /sessions/{sessionId}/threads` |
 | Get thread | `GET /sessions/{sessionId}/threads/{threadId}` |
-| Create thread | `POST /agents/{agentId}/sessions/{sessionId}/threads` |
+| Create thread | `POST /sessions/{sessionId}/threads` |
 | Fork thread | `POST /agents/{agentId}/sessions/{sessionId}/threads/{threadId}/fork` |
 | Update thread | `PATCH /sessions/{sessionId}/threads/{threadId}` |
 | Delete thread | `DELETE /sessions/{sessionId}/threads/{threadId}?recursive=false` |
-| Observe thread events | `GET /agents/{agentId}/sessions/{sessionId}/threads/{threadId}/events?after={appliedCursor}` |
+| Observe thread events | `GET /sessions/{sessionId}/threads/{threadId}/events?after={appliedCursor}` |
 
 ## Hosted Create A Thread
 
@@ -113,12 +113,14 @@ Use thread metadata for UI labels, filters, annotations, and runtime hints that 
 operation. Deleting the last thread leaves the session intact with zero threads. The next
 in-process run that omits a thread ID creates a fresh `main` thread.
 
-In the hosted API, deleting a thread with children returns a validation error unless
-`recursive=true`. Recursive deletion must also be enabled by server configuration. If recursive
-deletion is disabled, the API returns a validation error even when the request includes
-`recursive=true`.
+`DeleteThreadAsync` throws `ThreadHasChildrenException`, with the `ChildThreadIds`, when the
+thread has forks and `recursive` is false. It throws `ThreadExecutionActiveException`, with the
+`ThreadExecutionId`, when the thread or a descendant has a live execution; nothing is deleted.
 
-Hosted thread deletion uses a thread operation lock. A lock conflict means another exclusive thread mutation is in progress; it does not mean an agent run is active.
+In the hosted API, deleting a thread with children returns `400 HasChildren` unless
+`recursive=true`. Recursive deletion must also be enabled by server configuration; when it is
+disabled, a recursive delete of a thread with children returns `400 RecursiveDeleteDisabled`. A
+thread with a live execution returns `409 ThreadExecutionActive`.
 
 ## Read Thread Events
 

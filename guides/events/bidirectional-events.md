@@ -249,7 +249,7 @@ Do not block inside a direct event handler while holding UI state that the respo
 Hosted runtimes expose one response route for all standardized response events:
 
 ```http
-POST /agents/{agentId}/sessions/{sessionId}/threads/{threadId}/responses
+POST /sessions/{sessionId}/threads/{threadId}/responses
 Content-Type: application/json
 
 {

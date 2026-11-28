@@ -2,13 +2,16 @@
 
 The hosted streaming API is for UI and integration clients that submit messages, work, and active controls, observe canonical thread events, and answer interactive middleware requests.
 
-All runtime routes use:
+Routes that run work name the agent that answers:
 
 ```text
-/agents/{agentId}/sessions/{sessionId}/threads/{threadId}
+/agents/{agentId}/sessions/{sessionId}/threads/{threadId}/inputs
 ```
 
-That scope identifies the hosted runtime agent and thread path.
+Routes that read a thread or control its running execution name only the thread, such as
+`/sessions/{sessionId}/threads/{threadId}/events`. Threads belong to no agent, so any agent can
+run on any thread; answers, cancels, and client tool results reach the running execution whatever
+agent the input route names.
 
 ## Submit Input
 
@@ -146,13 +149,13 @@ Submit a dedicated compaction input through the normal hosted input route:
 First load authoritative runtime control state:
 
 ```http
-GET /agents/{agentId}/sessions/{sessionId}/threads/{threadId}/state
+GET /sessions/{sessionId}/threads/{threadId}/state
 ```
 
 It returns `observedCursor`, the backend-owned `activeExecution`, and currently answerable `pendingRequests`. It does not return event history. Restore controls immediately, then connect SSE from the greatest contiguous cursor your client has successfully projected. Use sequence zero when no local projection exists:
 
 ```http
-GET /agents/{agentId}/sessions/{sessionId}/threads/{threadId}/events?after=0
+GET /sessions/{sessionId}/threads/{threadId}/events?after=0
 Accept: text/event-stream
 ```
 
@@ -206,7 +209,7 @@ Use `$type: "inherit"` to apply configured fork compaction, `$type: "disabled"` 
 Cancel the active thread execution through its exact execution route:
 
 ```http
-POST /agents/{agentId}/sessions/{sessionId}/threads/{threadId}/executions/execution-123/cancel
+POST /sessions/{sessionId}/threads/{threadId}/executions/execution-123/cancel
 ```
 
 Read `/state` immediately before cancellation. The cancellation response reports the execution's terminal status and whether the cancellation applied. When the execution is no longer the thread's active one, the route returns `409 ThreadExecutionOwnershipMismatch`. Do not automatically retry against a mismatched execution; it may be newer work started by another client.
@@ -218,7 +221,7 @@ Messages that joined the cancelled turn and that it had not read yet are answere
 HTTP clients answer bidirectional requests through one response route:
 
 ```http
-POST /agents/{agentId}/sessions/{sessionId}/threads/{threadId}/responses
+POST /sessions/{sessionId}/threads/{threadId}/responses
 Content-Type: application/json
 
 {

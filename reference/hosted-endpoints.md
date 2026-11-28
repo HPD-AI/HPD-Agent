@@ -77,7 +77,7 @@ can remain valid with zero threads after its last thread is deleted.
 | `GET` | `/sessions/{sessionId}/threads` | none | `200 List<ThreadDto>` | `404`, `400` |
 | `GET` | `/sessions/{sessionId}/thread-graph` | none | `200 ThreadGraphDto` | `404`, `400` |
 | `GET` | `/sessions/{sessionId}/threads/{threadId}` | none | `200 ThreadDto` | `404`, `400` |
-| `POST` | `/agents/{agentId}/sessions/{sessionId}/threads` | `CreateThreadRequest` | `201 ThreadDto` | `404`, `409`, `400` |
+| `POST` | `/sessions/{sessionId}/threads` | `CreateThreadRequest` | `201 ThreadDto` | `404`, `409`, `400` |
 | `POST` | `/agents/{agentId}/sessions/{sessionId}/threads/{threadId}/fork` | `ForkThreadRequest` | `201 ThreadForkResultDto` | `404`, `400` |
 | `PATCH` | `/sessions/{sessionId}/threads/{threadId}` | `UpdateThreadRequest` | `200 ThreadDto` | `404`, `400` |
 | `DELETE` | `/sessions/{sessionId}/threads/{threadId}?recursive=false` | none | `204` | `404`, `409`, `400` |
@@ -95,9 +95,9 @@ server configuration that allows it.
 
 | Method | Route | Body | Success | Common failures |
 | --- | --- | --- | --- | --- |
-| `GET` | `/agents/{agentId}/sessions/{sessionId}/threads/{threadId}/executions` | none | `200 List<ThreadExecutionDto>` | `404`, `400` |
-| `GET` | `/agents/{agentId}/sessions/{sessionId}/threads/{threadId}/executions/{threadExecutionId}` | none | `200 ThreadExecutionDto` | `404`, `400` |
-| `POST` | `/agents/{agentId}/sessions/{sessionId}/threads/{threadId}/executions/{threadExecutionId}/cancel` | none | `200` cancellation result | `404`, `409`, `400` |
+| `GET` | `/sessions/{sessionId}/threads/{threadId}/executions` | none | `200 List<ThreadExecutionDto>` | `404`, `400` |
+| `GET` | `/sessions/{sessionId}/threads/{threadId}/executions/{threadExecutionId}` | none | `200 ThreadExecutionDto` | `404`, `400` |
+| `POST` | `/sessions/{sessionId}/threads/{threadId}/executions/{threadExecutionId}/cancel` | none | `200` cancellation result | `404`, `409`, `400` |
 
 Projected execution status values are `active`, `succeeded`, `failed`, `cancelled`, and recovery-only `interrupted`.
 
@@ -121,7 +121,8 @@ fact. Messages that joined the cancelled turn before it read them are answered i
 
 `CreateAgentRequest` requires `agentId` and `config`, with optional metadata. Creating an id that
 already exists, in code or in the agent store, returns `409 AgentAlreadyExists`. Create and update
-validate `AgentConfig` against the transport `ValidationLimits`. `UpdateAgentRequest` is a patch:
+validate `AgentConfig` against the runtime's validation limits, set with
+`WithDefinitionValidationLimits(...)`, and return `400` with the errors. `UpdateAgentRequest` is a patch:
 omitted sections stay unchanged.
 
 Listing returns summaries that omit config. It includes code-owned definitions first (the default
@@ -153,10 +154,10 @@ Default hosted content storage is in-memory. Do not assume durability unless the
 | Method | Route | Body or protocol | Success | Common failures |
 | --- | --- | --- | --- | --- |
 | `POST` | `/agents/{agentId}/sessions/{sessionId}/threads/{threadId}/inputs` | `StreamTextRequest` or input event envelope | `202 InputSubmissionDto` | `400`, `404`, `409 ThreadExecutionActive` (work other than a message), `500` |
-| `GET` | `/agents/{agentId}/sessions/{sessionId}/threads/{threadId}/state` | none | `200 ThreadRuntimeStateDto` | `404` |
-| `GET` | `/agents/{agentId}/sessions/{sessionId}/threads/{threadId}/events?after={sequence}` | SSE | catch-up then live `text/event-stream` | `404` before headers, cursor conflict after headers |
+| `GET` | `/sessions/{sessionId}/threads/{threadId}/state` | none | `200 ThreadRuntimeStateDto` | `404` |
+| `GET` | `/sessions/{sessionId}/threads/{threadId}/events?after={sequence}` | SSE | catch-up then live `text/event-stream` | `404` before headers, cursor conflict after headers |
 | `POST` | `/agents/{agentId}/sessions/{sessionId}/threads/{threadId}/context-usage` | `ContextUsageRequest` | `200 ThreadContextUsage` | `404`, `400`, `500` |
-| `POST` | `/agents/{agentId}/sessions/{sessionId}/threads/{threadId}/responses` | serialized `AgentEvent` envelope implementing `IAgentResponseEvent` | `200 AgentRespondResult` | `404`, `409`, `400` |
+| `POST` | `/sessions/{sessionId}/threads/{threadId}/responses` | serialized `AgentEvent` envelope implementing `IAgentResponseEvent` | `200 AgentRespondResult` | `404`, `409`, `400` |
 
 `ThreadRuntimeStateDto` contains `observedCursor`, the backend-owned `activeExecution`, and durable answerable `pendingRequests` owned by that exact thread execution. It does not contain event history. Query a child thread directly for its pending requests. `InputSubmissionDto` contains a `disposition`, the targeted or assigned `threadExecutionId`, optional `startedAt`, and optional authoritative `activeExecution`.
 

@@ -250,7 +250,8 @@ so do not treat uploaded content as durable unless a durable content store is co
 
 Each registration hosts one `Agent`. A hosted service builds it when the host starts and disposes
 it when the host stops, so middleware start and stop hooks run once per process. Building
-validates the default definition against `ValidationLimits` from the transport options.
+validates the default definition, against the runtime's validation limits when the recipe sets
+them with `WithDefinitionValidationLimits(...)`.
 
 That one agent serves every session and thread. Different threads run concurrently; one thread
 runs one input at a time. A route `agentId` selects the answering agent on the same runtime: the
@@ -286,13 +287,13 @@ Transport behavior is set with `HPDAgentHostTransportOptions`:
 ```csharp
 builder.Services.AddHPDAgent("assistant", definition, recipe, new HPDAgentHostTransportOptions
 {
-    AllowRecursiveThreadDelete = true,
-    ValidationLimits = new AgentConfigValidationLimits { MaximumAgenticIterations = 50 }
+    AllowRecursiveThreadDelete = true
 });
 ```
 
-`AllowRecursiveThreadDelete` permits `DELETE …/threads/{id}?recursive=true`. `ValidationLimits`
-apply to definitions created or updated over HTTP and to the default definition at startup.
+`AllowRecursiveThreadDelete` permits `DELETE …/threads/{id}?recursive=true`. Without it, a
+recursive delete of a thread that has children returns `400 RecursiveDeleteDisabled`, and a
+childless thread is still deleted.
 
 ## Runtime Scope
 

@@ -312,7 +312,7 @@ If a process-local sample needs to appear in a hosted UI, summarize or convert i
 The live observer connects to:
 
 ```text
-/agents/{agentId}/sessions/{sessionId}/threads/{threadId}/events?after={sequence}
+/sessions/{sessionId}/threads/{threadId}/events?after={sequence}
 ```
 
 Inputs are posted separately. Response events are posted to the hosted `/responses` route for the current agent, session, and thread.

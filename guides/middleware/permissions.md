@@ -337,7 +337,7 @@ does not expand filesystem, network, or process capabilities.
 Hosted runtimes use one response route for all standardized response events:
 
 ```http
-POST /agents/{agentId}/sessions/{sessionId}/threads/{threadId}/responses
+POST /sessions/{sessionId}/threads/{threadId}/responses
 ```
 
 Read `PermissionRequestEvent` from the canonical event stream. Post the matching

@@ -35,7 +35,7 @@ The backend owns execution. Disconnecting an observer does not cancel the execut
 ## Read Control State
 
 ```http
-GET /agents/{agentId}/sessions/{sessionId}/threads/{threadId}/state
+GET /sessions/{sessionId}/threads/{threadId}/state
 ```
 
 Example:
@@ -67,7 +67,7 @@ Example:
 ## Catch Up And Remain Live
 
 ```http
-GET /agents/{agentId}/sessions/{sessionId}/threads/{threadId}/events?after=17
+GET /sessions/{sessionId}/threads/{threadId}/events?after=17
 Accept: text/event-stream
 ```
 
@@ -142,7 +142,7 @@ When the running turn can take it, the response is `{"disposition": "steered", "
 Read `/state`, then cancel that exact execution with its dedicated route:
 
 ```http
-POST /agents/{agentId}/sessions/{sessionId}/threads/{threadId}/executions/execution-123/cancel
+POST /sessions/{sessionId}/threads/{threadId}/executions/execution-123/cancel
 ```
 
 The successful response is a `ThreadExecutionCancellationDto` with the terminal status and whether cancellation was applied. An execution that no longer owns the thread returns `409 ThreadExecutionOwnershipMismatch`. Never automatically retry against a mismatched execution; it may be newer work started by another client.
@@ -154,7 +154,7 @@ Messages that joined the cancelled turn before it read them are answered in one 
 Pending request events are canonical journal facts and are also included in `/state` while answerable. Send the matching response envelope through:
 
 ```http
-POST /agents/{agentId}/sessions/{sessionId}/threads/{threadId}/responses
+POST /sessions/{sessionId}/threads/{threadId}/responses
 ```
 
 The request must already be answerable before its committed notification can reach observers. Reopening a client can therefore restore pending interaction UI without replaying the whole thread first.

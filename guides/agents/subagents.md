@@ -313,7 +313,7 @@ A child's settings are not frozen. Each run of a child, including a later
 composition, the child's own `AgentConfig`, and the parent's current subagent
 run configuration. A middleware the child's definition declares replaces the
 runtime's middleware of the same type for that child. Input sent directly to a
-controlled child uses its definition and the runtime only. After a restart or a
+child's thread uses its definition and the runtime only. After a restart or a
 configuration change, a continued child runs with the current settings.
 
 Stored definitions change through `agent.Definitions`:
@@ -324,7 +324,9 @@ await agent.Definitions.UpdateAsync("specialist.reviewer", updatedConfig);
 
 - An execution already running keeps the agent it started with and finishes consistently.
 - The next execution builds from the updated definition.
-- `CreateAsync`, `UpdateAsync`, and `DeleteAsync` reject an id that code owns (`definition_id_reserved`).
+- `CreateAsync`, `UpdateAsync`, and `DeleteAsync` throw `AgentDefinitionReadOnlyException` for an id that code owns; its `Owner` names what declares it.
+- `CreateAsync` throws `AgentDefinitionExistsException` when the store already has the id. The check and the write are one atomic store operation.
+- `CreateAsync` and `UpdateAsync` validate the definition and throw `ValidationException` with its `Errors`. `agent.Definitions.Validate(config)` returns the same errors without writing.
 
 Code-owned definitions (`FromConfig`, `FromParent`) are never written to the agent store. Change them in code; the next build uses the new definition.
 
@@ -444,6 +446,33 @@ subAgentId + sessionId + threadId
 ```
 
 `subAgentId` is in the child thread's metadata and on its thread graph entry. Pass it as the `agentId` to continue with the same subagent, or name another agent; a run without an `agentId` uses the runtime's default agent. Subagent tool invocations always create a new child thread; `invocationId` identifies one parent-to-child delegation and is not a reusable routing identity.
+
+To find a thread's subagents, list them from the session store:
+
+```csharp
+var parent = new ThreadKey(sessionId, "main");
+var children = await agent.SessionStore.GetSubAgentsAsync(parent) ?? [];
+
+foreach (var child in children)
+{
+    var activity = await agent.Executions.GetActivityAsync(child.ChildThread);
+    Console.WriteLine($"{child.LocalId} {child.ChildAgentId} {child.ChildThread.ThreadId}: {activity.Status}");
+}
+```
+
+`GetSubAgentsAsync` returns the subagents the thread's history names, in order of their parent-local id, or null when the parent thread does not exist. Each carries its `ChildThread` and `ChildAgentId`. A fork of the parent copies that history, so the fork names the same children created before the fork point.
+
+A subagent's thread is an ordinary thread. Send it a message with any agent, or run the subagent's agent on any other thread:
+
+```csharp
+await agent.RunAsync(new UserMessagesInputEvent
+{
+    AgentId = child.ChildAgentId, SessionId = child.ChildThread.SessionId, ThreadId = child.ChildThread.ThreadId,
+    Messages = [new ChatMessage(ChatRole.User, "Check the tests too.")]
+});
+```
+
+The parent is not notified of direct input; it reads its children with its own tools. The child's `Parent` tool works on every run of its thread: it reports results to, and asks questions of, the parent thread recorded when the thread was created.
 
 ## Thread Metadata
 

@@ -37,6 +37,27 @@ ambiguous. `ForkThreadAsync(...)` returns a `ThreadForkResult`; use
 `fork.Target.ThreadId` for the new thread id. It can also accept
 `ThreadForkOptions` for programmatic fork behavior such as fork compaction.
 
+## Branch Navigation
+
+`GetThreadGraphAsync(sessionId)` returns a `ThreadGraph`: the session's thread descriptors and its
+fork groups. A fork group is one branch choice. It gathers a source thread and the forks that
+diverge from the same message, so a UI can show "‹ 2 / 3 ›" on that message:
+
+```csharp
+var graph = await agent.GetThreadGraphAsync(sessionId);
+foreach (var group in graph?.ForkGroups ?? [])
+{
+    foreach (var member in group.Members)
+        Console.WriteLine($"{group.Id}: {member.Thread.Key.ThreadId} at message {member.ChoiceMessageIndex}");
+}
+```
+
+A fork of a fork that branches at a message both share is grouped under the thread that first
+held that message, so every branch at one point of the conversation appears together. Each
+member's `ChoiceMessageId` and `ChoiceMessageIndex` name the message in that branch where the
+control belongs. The graph covers one session and reads only forks and their lineage in full.
+The hosted `GET /sessions/{sessionId}/thread-graph` route and the TUI return the same groups.
+
 ## ASP.NET Core Hosted Routes
 
 Thread read, update, delete, content, and event-log routes are scoped by `sessionId` and `threadId`. Thread create and fork routes also include `agentId` because they need the hosted runtime configuration for that agent scope.

@@ -35,9 +35,9 @@ The lower-level session store can also create a session without any threads. Ses
 updates are merge patches: new keys are added, existing keys are overwritten, and null values
 remove keys.
 
-Use sessions for identity, grouping, UI lists, and state that should be shared across threads. For example, permission choices that apply across a user's thread tree are session-scoped middleware state.
+A session is the shared context of a set of related threads. Its threads fork from and create one another only inside it, its session-scoped middleware state is shared by all of them, and it is created, deleted, and expired as one unit. For example, permission choices that apply across a user's thread tree, and the coding harness's view of one workspace, are session-scoped middleware state.
 
-A session can also represent a product workspace. Bots may map a platform thread to one session. A multi-agent workflow can stamp session metadata such as `workspaceKind`, `workflowName`, `workflowExecutionId`, and `conversationMode` so a UI can list the whole workflow run without loading every thread. A normal single-agent chat might use simpler metadata such as customer id, project id, or platform key.
+A session can represent a product workspace or conversation. Bots may map a platform thread to one session, and a multi-agent workflow run uses one session. Session metadata belongs to the application, such as a customer id, project id, or platform key; HPD writes none.
 
 ## Threads
 
@@ -68,7 +68,7 @@ Forking creates a new thread from a message id on an existing thread. Thread-sco
 
 Threads are also how HPD keeps nested agent work understandable. A subagent's first invocation creates a child thread in the parent's session. A fresh child starts with no parent history; the default handoff child starts with the parent conversation written in as text, so it has the current context without interleaving its transcript with the parent's. Like any thread, the child thread belongs to no agent. It records only the thread that created it; the subagent's agent id, tool call, and delegation invocation are in the parent's registry and events. A later run against the completed child thread names the agent it wants through the normal thread APIs; the subagent tool itself does not target an existing thread.
 
-Multi-agent workflows use the same thread model, but the application chooses the policy. A workflow can write every node into one shared thread, give each node its own thread, or fork one thread per node from a root workflow thread. Thread metadata marks the workflow name, execution id, node id, agent id, and conversation mode, which gives UI and replay code something stable to group around.
+Multi-agent workflows use the same thread model, but the application chooses the policy. A workflow can write every node into one shared thread, give each node its own thread, or fork one thread per node from a root workflow thread. Node thread ids are derived from the workflow execution id and the node id, and each node's turns record the agent that ran them; the workflow writes nothing into session or thread metadata.
 
 Media-heavy features make this thread scope visible. For example, audio transcript projection, content uploads, and assistant audio artifacts use the active `sessionId + threadId` so replay and forks can keep durable text, media references, and artifacts attached to the correct path. See [Content Upload And Resolution](../guides/content/content-upload-and-resolution.md) for the upload and resolver flow.
 

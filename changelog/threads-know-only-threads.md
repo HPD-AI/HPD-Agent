@@ -27,7 +27,8 @@ var agentId = children.Single(c => c.ChildThread == childThread).ChildAgentId;
 | Metadata keys such as `kind`, `visibility`, `subAgentName`, and `parentThreadId` changed what a thread was | Thread metadata is application data; HPD reads and writes none of it |
 | Subagent creation wrote `kind`, `subAgentId`, `subAgentName`, `visibility`, `createdBy`, and other keys into the child thread's metadata | The child thread records only its parent |
 | `SubAgent.Metadata` and the `metadata` parameter of `SubAgent.FromConfig`, `FromAgentId`, and `FromParent` | Removed |
-| Multi-agent conversations wrote `kind`, `nodeId`, `agentId`, `agentName`, `workflowName`, and `createdBy` into thread metadata | Removed. Session metadata still describes the workflow run |
+| Multi-agent conversations wrote `kind`, `nodeId`, `agentId`, `agentName`, `workflowName`, and `createdBy` into thread metadata | Removed |
+| Multi-agent conversations wrote `kind`, `workspaceKind`, `workflowName`, `workflowExecutionId`, `conversationMode`, `rootThreadId`, `threadPrefix`, and `createdBy` into session metadata | Removed. Session metadata belongs to the application |
 | A fork wrote `forkOperationId`, `forkSourceSessionId`, `forkSourceThreadId`, and `forkRequestFingerprint` into the target's metadata and refused application metadata with those names (`thread_fork_reserved_metadata_key`) | Removed. The fork operation is recorded in the creation event's typed `Preparation`, which the thread keeps after the fork commits |
 | `SubAgentParentOperationEvent.ParentAgentId` | Removed. The `Parent` tool reads the parent's agent from the parent's operation record |
 | The fork graph grouped only visible main-agent threads | Every forked thread is a branch, including a child thread |

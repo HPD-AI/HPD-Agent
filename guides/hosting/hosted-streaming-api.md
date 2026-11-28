@@ -132,15 +132,14 @@ Submit a dedicated compaction input through the normal hosted input route:
     "compaction": {
       "point": { "$type": "currentHead" },
       "preservation": { "$type": "previousTurns", "count": 5 },
-      "strategy": { "$type": "summarizing" },
-      "commitMode": 0
+      "strategy": { "$type": "summarizing" }
     },
     "continuation": 1
   }
 }
 ```
 
-`continuation: 1` is `CompactionContinuation.StopAfterCompaction`; `commitMode: 0` is soft and `1` is hard. Hosting gives explicit compaction normal run ownership and interruption semantics without creating a user message or entering a model turn.
+`continuation: 1` is `CompactionContinuation.StopAfterCompaction`. The compaction appends a `THREAD_HISTORY_COMPACTION_CHECKPOINT` to the thread journal. Hosting gives explicit compaction normal run ownership and interruption semantics without creating a user message or entering a model turn.
 
 ## Read State Then Observe With SSE
 
@@ -150,26 +149,24 @@ First load authoritative runtime control state:
 GET /agents/{agentId}/sessions/{sessionId}/threads/{threadId}/state
 ```
 
-It returns `observedCursor`, the backend-owned `activeExecution`, and currently answerable `pendingRequests`. It does not return event history. Restore controls immediately, then connect SSE from the greatest contiguous cursor your client has successfully projected. Use sequence zero in the observed generation when no local projection exists:
+It returns `observedCursor`, the backend-owned `activeExecution`, and currently answerable `pendingRequests`. It does not return event history. Restore controls immediately, then connect SSE from the greatest contiguous cursor your client has successfully projected. Use sequence zero when no local projection exists:
 
 ```http
-GET /agents/{agentId}/sessions/{sessionId}/threads/{threadId}/events?after=3:0
+GET /agents/{agentId}/sessions/{sessionId}/threads/{threadId}/events?after=0
 Accept: text/event-stream
 ```
 
-The same stream catches up every committed event after the cursor and then remains attached for future commits. Each event includes its committed thread position as the SSE id:
+The same stream catches up every committed event after the cursor and then remains attached for future commits. Each event includes its journal sequence number as the SSE id:
 
 ```text
-id: 3:43
+id: 43
 event: agent-event
 data: {"event":{"version":"1.0","type":"TEXT_DELTA","threadSequenceNumber":43,"text":"hello","messageId":"message-1"},"route":{"origin":{"sessionId":"session-1","threadId":"main"},"path":[{"sessionId":"session-1","threadId":"main"}],"threadExecutionId":"execution-123"}}
 ```
 
 Historical catch-up uses `agent-event`; live deliveries use `live-agent-event`. In both cases the data is the delivery envelope: read `event` as the domain event and `route` as its immutable origin/path attribution.
 
-Process events serially and advance the applied cursor only after the consumer applies `event` successfully. `observedCursor` classifies the initial catch-up boundary; it must never overwrite the applied cursor. On EOF or a connection error, reconnect with the last applied `generation:sequence` cursor. The server also accepts `Last-Event-ID` when `after` is absent. Comment heartbeats can be ignored. If observation fails after SSE headers are committed, the server closes the stream; it never fabricates an uncommitted error `AgentEvent`.
-
-Hard compaction sends `event: thread-journal-rebased` with the previous and current generations, then ends observation. Clear the old projection, reload state, and reconnect at sequence zero of the current generation.
+Process events serially and advance the applied cursor only after the consumer applies `event` successfully. `observedCursor` classifies the initial catch-up boundary; it must never overwrite the applied cursor. On EOF or a connection error, reconnect with the last applied sequence number. The server also accepts `Last-Event-ID` when `after` is absent. Comment heartbeats can be ignored. If observation fails after SSE headers are committed, the server closes the stream; it never fabricates an uncommitted error `AgentEvent`.
 
 Semantic inputs use `/inputs`, interactive responses use `/responses`, and committed thread observation uses SSE. See [Hosted Lifecycle And Recovery](hosted-lifecycle-and-recovery.md) for the complete recovery contract.
 
@@ -196,8 +193,7 @@ Content-Type: application/json
     "compaction": {
       "point": { "$type": "currentHead" },
       "preservation": { "$type": "previousTurns", "count": 3 },
-      "strategy": { "$type": "summarizing" },
-      "commitMode": 1
+      "strategy": { "$type": "summarizing" }
     }
   }
 }

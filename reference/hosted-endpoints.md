@@ -156,13 +156,13 @@ Default hosted content storage is in-memory. Do not assume durability unless the
 | --- | --- | --- | --- | --- |
 | `POST` | `/agents/{agentId}/sessions/{sessionId}/threads/{threadId}/inputs` | `StreamTextRequest` or input event envelope | `202 InputSubmissionDto` | `400`, `404`, `409 ThreadExecutionActive`, `500` |
 | `GET` | `/agents/{agentId}/sessions/{sessionId}/threads/{threadId}/state` | none | `200 ThreadRuntimeStateDto` | `404` |
-| `GET` | `/agents/{agentId}/sessions/{sessionId}/threads/{threadId}/events?after={generation}:{sequence}` | SSE | catch-up then live `text/event-stream` | `404` before headers, cursor conflict or journal rebase after headers |
+| `GET` | `/agents/{agentId}/sessions/{sessionId}/threads/{threadId}/events?after={sequence}` | SSE | catch-up then live `text/event-stream` | `404` before headers, cursor conflict after headers |
 | `POST` | `/agents/{agentId}/sessions/{sessionId}/threads/{threadId}/context-usage` | `ContextUsageRequest` | `200 ThreadContextUsage` | `404`, `400`, `500` |
 | `POST` | `/agents/{agentId}/sessions/{sessionId}/threads/{threadId}/responses` | serialized `AgentEvent` envelope implementing `IAgentResponseEvent` | `200 AgentRespondResult` | `404`, `409`, `400` |
 
 `ThreadRuntimeStateDto` contains `observedCursor`, the backend-owned `activeExecution`, and durable answerable `pendingRequests` owned by that exact thread execution. It does not contain event history. Query a child thread directly for its pending requests. `InputSubmissionDto` contains a `disposition`, the targeted or assigned `threadExecutionId`, optional `startedAt`, and optional authoritative `activeExecution`.
 
-SSE sends committed events after the requested applied cursor, catches up to the current head, and remains open for future commits. Every canonical frame has `id: {Generation}:{ThreadSequenceNumber}`, `event: agent-event`, and the exact serialized event in `data:`. Hard replacement sends a `thread-journal-rebased` control frame and ends the old-generation stream. The server accepts `Last-Event-ID` when `after` is absent; comment heartbeats keep quiet streams alive. HTTP clients post any serialized `AgentEvent` envelope implementing `IAgentResponseEvent` to the single `/responses` route. Ordinary response races are typed `200` results rather than HTTP conflicts.
+SSE sends committed events after the requested applied cursor, catches up to the current head, and remains open for future commits. Every canonical frame has `id: {ThreadSequenceNumber}` as a plain integer, `event: agent-event` for catch-up or `event: live-agent-event` for live deliveries, and the exact serialized event in `data:`. The server accepts `Last-Event-ID` when `after` is absent; comment heartbeats keep quiet streams alive. HTTP clients post any serialized `AgentEvent` envelope implementing `IAgentResponseEvent` to the single `/responses` route. Ordinary response races are typed `200` results rather than HTTP conflicts.
 
 `/inputs` is the only semantic-input mutation route. The route `agentId` selects the answering
 agent on the hosted runtime: the default agent, a code-owned subagent, or a stored definition. An

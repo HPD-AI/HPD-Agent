@@ -135,7 +135,7 @@ The hosted TUI observes the server's session, thread, and compaction behavior. I
 carries the same metadata-oriented fork request supported by the TUI runtime; it does not expose a
 compaction toggle. Configure fork-target compaction through the backend agent.
 
-After hard compaction, hosted observation reports the journal rebase. The runtime clears transcript state derived from the old generation, hydrates the replacement generation, and resumes from its new cursor. `CompactionEvent` remains lifecycle information; the checkpoint defines the semantic change.
+Compaction arrives on the same observation stream as an appended `THREAD_HISTORY_COMPACTION_CHECKPOINT`, which the transcript projection applies. `CompactionEvent` is lifecycle information; the checkpoint defines the semantic change.
 
 ## Scope Defaults
 
@@ -153,9 +153,9 @@ For most hosted apps, pass the scope explicitly so the TUI starts on the intende
 
 ## Recovery, Active Executions, And Hydration Errors
 
-The hosted runtime opens a thread by reading `/state`, restoring `activeExecution` and `pendingRequests`, and capturing `observedCursor`. It then opens `/events?after={generation}:{sequence}`, applies catch-up events in bounded batches, and stays on that stream for future commits. If the stream ends after minutes or hours, it reconnects after the last event the TUI fully applied. Backend work continues independently of the observer connection.
+The hosted runtime opens a thread by reading `/state`, restoring `activeExecution` and `pendingRequests`, and capturing `observedCursor`. It then opens `/events?after={sequence}`, applies catch-up events in bounded batches, and stays on that stream for future commits. If the stream ends after minutes or hours, it reconnects after the last event the TUI fully applied. Backend work continues independently of the observer connection.
 
-`observedCursor` describes the coherent server boundary captured with control state. The TUI advances its applied cursor only after the corresponding event handlers complete successfully. Historical, catch-up, and live batches use the same handlers; batching changes redraw cadence, not projection semantics. A hard journal rebase clears the obsolete transcript projection and hydrates the new generation from sequence zero.
+`observedCursor` describes the coherent server boundary captured with control state. The TUI advances its applied cursor only after the corresponding event handlers complete successfully. Historical, catch-up, and live batches use the same handlers; batching changes redraw cadence, not projection semantics.
 
 Submission returns the authoritative `threadExecutionId`. The hosted backend remains authoritative if another client starts work.
 

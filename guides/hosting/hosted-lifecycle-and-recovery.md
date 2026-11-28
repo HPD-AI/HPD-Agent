@@ -15,7 +15,7 @@ Opening or recovering a thread uses two independent reads:
 ```text
 GET /state
   -> restore activeExecution and pendingRequests immediately
-  -> capture observedCursor = Generation:N
+  -> capture observedCursor = N
 
 GET /events?after={appliedCursor}
   -> catch up canonical events after the client's cursor
@@ -43,7 +43,6 @@ Example:
 ```json
 {
   "observedCursor": {
-    "generation": 3,
     "sequenceNumber": 42
   },
   "activeExecution": {
@@ -68,14 +67,14 @@ Example:
 ## Catch Up And Remain Live
 
 ```http
-GET /agents/{agentId}/sessions/{sessionId}/threads/{threadId}/events?after=3:17
+GET /agents/{agentId}/sessions/{sessionId}/threads/{threadId}/events?after=17
 Accept: text/event-stream
 ```
 
 The stream sends committed catch-up events and then waits for new commits on the same connection.
 
 ```text
-id: 3:18
+id: 18
 event: agent-event
 data: {"event":{"version":"1.0","type":"TEXT_DELTA","threadSequenceNumber":18,"text":"hello","messageId":"message-1"},"route":{"origin":{"sessionId":"session-1","threadId":"main"},"path":[{"sessionId":"session-1","threadId":"main"}],"threadExecutionId":"execution-123"}}
 
@@ -93,23 +92,12 @@ The server also accepts `Last-Event-ID` when the `after` query parameter is abse
 Clients must maintain separate notions of received and applied progress. Reconnect only from the greatest contiguous `ThreadJournalCursor` whose handlers completed successfully.
 
 1. Decode events in order.
-2. Parse the SSE id as `generation:sequence` and verify its sequence equals `threadSequenceNumber`.
+2. Parse the SSE id as the journal sequence number and verify it equals `threadSequenceNumber`.
 3. Apply the event through the same handler used for live delivery.
 4. Advance the applied cursor only after successful application.
 5. On EOF or transport failure, reconnect from the applied cursor.
 
 If projection fails, stop applying later events. Reconnection redelivers the failing canonical fact.
-
-## Hard Journal Replacement
-
-Hard compaction replaces the active journal and increments its generation. An observer attached to the previous generation receives a control frame and the stream ends:
-
-```text
-event: thread-journal-rebased
-data: {"previousGeneration":3,"currentGeneration":4}
-```
-
-The client must not continue its old projection with generation 4 events. Reload `/state`, clear semantic state derived from generation 3, and connect with `after=4:0`. Active-execution and pending-interaction facts are reseeded into the replacement generation, so controls remain recoverable while the transcript rehydrates.
 
 ## Submit And Track An Execution
 
@@ -174,12 +162,12 @@ The request must already be answerable before its committed notification can rea
 For a laptop sleep, proxy timeout, or UI closed for hours:
 
 1. Preserve the last successfully applied cursor when possible.
-2. Read `/state` to restore control state and capture the current generation boundary.
-3. Open `/events?after={generation}:{sequence}`.
+2. Read `/state` to restore control state and capture the current journal boundary.
+3. Open `/events?after={sequence}`.
 4. Apply catch-up events through the same projector.
 5. Continue on the same stream as commits become live.
 
-A client with no local projection starts at sequence zero of the observed generation, such as `after=4:0`, and reconstructs the complete conversation incrementally. It retains semantic UI state, not the raw event graph.
+A client with no local projection starts at sequence zero, `after=0`, and reconstructs the complete conversation incrementally. It retains semantic UI state, not the raw event graph.
 
 ## Transport Responsibilities
 

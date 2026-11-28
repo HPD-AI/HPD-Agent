@@ -131,7 +131,7 @@ payload.
 | Interactive middleware | request events implementing `IAgentRequestEvent<TResponse>` and response events implementing `IAgentResponseEvent` | interactive | canonical in thread scope; answerable requests also appear in runtime state |
 | Retry and error policy | `FunctionRetryEvent`, `ModelCallRetryEvent`, middleware error events | diagnostic/default | follows publication scope |
 | Compaction observability | `CompactionEvent` | default/diagnostic | follows publication scope |
-| Thread-history compaction | `ThreadHistoryCompactionCheckpointEvent` | thread history | canonical checkpoint; soft appends and hard replaces the journal generation |
+| Thread-history compaction | `ThreadHistoryCompactionCheckpointEvent` | thread history | canonical checkpoint appended to the journal |
 | Content and references | upload/reference events | default/diagnostic | event publication and content storage are separate policies |
 | Audio transcripts | `UserAudioTranscriptDeltaEvent`, `UserAudioTranscriptCompletedEvent`, `UserAudioTranscriptFailedEvent` | streaming/default | follows publication scope; raw audio uses content/audio storage policy |
 | Assistant audio output | assistant audio output, stream, artifact, failure, and playback events | default/diagnostic | follows publication scope |
@@ -259,7 +259,7 @@ Use thread-execution start/finish events to project historical hosted work. Use 
 
 For subagents, project `SUBAGENT_INVOCATION_STARTED` and its completed, failed, or cancelled terminal event by `invocationId`. The started event provides `childAgentId`, `childSessionId`, and `childThreadId`, which are the continuation route. The invocation id correlates one delegation and is not a replacement for the child `AgentId` or thread id.
 
-For compaction, distinguish lifecycle facts from the projection checkpoint. `CompactionEvent` records start and terminal status. `ThreadHistoryCompactionCheckpointEvent` records the compaction point and semantic result. Soft mode appends it while preserving source events. Hard mode replaces the complete journal with a new generation containing the checkpoint and configured result.
+For compaction, distinguish lifecycle facts from the projection checkpoint. `CompactionEvent` records start and terminal status. `ThreadHistoryCompactionCheckpointEvent` records the compaction point and semantic result. Every compaction appends it while preserving source events, and the history projection applies it.
 
 For workflows, render workflow lifecycle, layer, node, edge, and diagnostic events as a timeline or graph projection. Child agent, tool, and permission events may also appear in the same live stream when the workflow or subagent execution bubbles events through a parent coordinator.
 

@@ -101,9 +101,9 @@ Hosted thread deletion uses a thread operation lock. A lock conflict means anoth
 
 ## Read Thread Events
 
-Hosted clients open the thread observation route with their last successfully applied position. The SSE stream first yields canonical catch-up events and then remains attached for future commits. The cursor is `generation:sequence`; for example, `after=2:41` continues generation 2 after sequence 41. Omitting `after` starts at sequence zero of the current generation, where complete reconstruction begins.
+Hosted clients open the thread observation route with their last successfully applied position. The SSE stream first yields canonical catch-up events and then remains attached for future commits. The cursor is the journal sequence number; for example, `after=41` continues after sequence 41. Omitting `after` starts at sequence zero, where complete reconstruction begins.
 
-In-process consumers use `ISessionStore.ReadThreadEventsAsync(...)` for finite, bounded cursor reads or `ObserveThreadEventsAsync(...)` for catch-up plus future commits. Both surfaces decode the same canonical `AgentEvent` values in ascending order within one journal generation.
+In-process consumers use `ISessionStore.ReadThreadEventsAsync(...)` for finite, bounded cursor reads or `ObserveThreadEventsAsync(...)` for catch-up plus future commits. Both surfaces decode the same canonical `AgentEvent` values in ascending sequence order.
 
 Thread descriptors, lists, and existence checks use storage-native metadata and do not project the complete journal. Full semantic reconstruction is an explicit projection operation.
 
@@ -111,17 +111,13 @@ For UI projection guidance, see [Render An Event Stream](render-an-event-stream.
 
 ## Thread History Compaction
 
-Hard thread-history compaction atomically replaces the complete journal. Its new generation contains `THREAD_HISTORY_COMPACTION_CHECKPOINT`, the configured semantic result, and any authoritative runtime facts that must survive the replacement.
-
-Soft compaction appends the same checkpoint without deleting source events, so clients can retain, collapse, or mark compacted ranges during hydration.
+Thread-history compaction appends `THREAD_HISTORY_COMPACTION_CHECKPOINT` to the journal. The journal keeps every source event, and the history projection applies the checkpoint, so clients can retain, collapse, or mark compacted ranges during hydration.
 
 For the full model, see [Compaction](compaction.md).
 
 ## Forking After Compaction
 
-Forking uses a message id in the current journal generation. A hard replacement permanently removes older message ids. A stale message or turn selection should include its expected generation and fails with a cursor conflict instead of targeting a coincidentally similar replacement.
-
-Use projected thread messages as the source of forkable message ids.
+Forking uses a message id from the thread. Use projected thread messages as the source of forkable message ids.
 
 ## Fork And Compact
 

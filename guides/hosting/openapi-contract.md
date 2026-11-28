@@ -134,7 +134,7 @@ for the canonical hosted contract when the client needs:
 
 Generic OpenAPI 3.1-capable generators such as Kiota or OpenAPI Generator can
 consume the contract, but they do not automatically reproduce HPD's cursor,
-rebase, event-union, or client-tool runtime behavior.
+event-union, or client-tool runtime behavior.
 
 ## Operational Notes
 

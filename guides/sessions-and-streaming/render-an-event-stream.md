@@ -108,7 +108,7 @@ Examples:
 
 ## Hosted Streams
 
-Hosted SSE sends committed event envelopes in sequence order as described in [Hosted Streaming API](../hosting/hosted-streaming-api.md). Resume with `after=generation:sequence` or the standard `Last-Event-ID` header. A sequence number without its journal generation is not a valid cursor. The projection rules are the same once the client has parsed each event.
+Hosted SSE sends committed event envelopes in sequence order as described in [Hosted Streaming API](../hosting/hosted-streaming-api.md). Each event's SSE `id` is its journal sequence number. Resume with `after={sequence}` or the standard `Last-Event-ID` header. The projection rules are the same once the client has parsed each event.
 
 Use HTTP command routes to submit input or respond to bidirectional events such as permissions. Keep commands separate from observation so reconnecting the SSE stream cannot duplicate them.
 
@@ -124,7 +124,7 @@ For full replay, consume bounded canonical batches from position zero and retain
 
 Render durable thread projection, not raw event count.
 
-When thread history contains `THREAD_HISTORY_COMPACTION_CHECKPOINT`, apply its semantic result. Soft checkpoints coexist with source events, so a transcript may retain, collapse, or hide the compacted range. A hard checkpoint arrives only in a replacement journal generation: discard projection state from the previous generation and rebuild from the replacement stream. An event-log or audit view can show the checkpoint, compacted ids, summary text, and timestamp.
+When thread history contains `THREAD_HISTORY_COMPACTION_CHECKPOINT`, apply its semantic result. The checkpoint is appended after the source events, which stay in the journal, so a transcript may retain, collapse, or hide the compacted range. An event-log or audit view can show the checkpoint, compacted ids, summary text, and timestamp.
 
 Live `CompactionEvent` belongs in a diagnostic lane. It is not the durable thread-history projection instruction.
 

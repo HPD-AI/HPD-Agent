@@ -80,7 +80,7 @@ Media-heavy features make this thread scope visible. For example, audio transcri
 | Forking | Keeps alternatives grouped together | Creates a new path from a message id |
 | Subagents | Parent session for fresh/fork; new session for isolated | A newly created agent-owned fresh, forked, or isolated child thread |
 | Multi-agent workflows | Workflow/workspace container with run metadata | Shared, per-agent, or forked node transcripts |
-| Compaction | Shared policy can remain stable | Model-visible history or a fork target can be reduced; hard compaction replaces the journal generation |
+| Compaction | Shared policy can remain stable | Model-visible history or a fork target can be reduced; the journal keeps every source event |
 | Content and audio | Groups durable references by workspace/session | Attaches uploads, artifacts, transcript projection, and replay to one path |
 | Hosted runtimes | `agentId + sessionId` selects the runtime scope | `threadId` selects the active path and thread execution |
 
@@ -88,7 +88,7 @@ Media-heavy features make this thread scope visible. For example, audio transcri
 
 Threads load as projections from durable thread events. The thread event log is the ordered record; the projected thread is the current messages, thread state, and metadata rebuilt from that record.
 
-Thread-history compaction is one canonical lifecycle. Soft compaction appends a checkpoint while preserving the source journal. Hard compaction atomically replaces the complete journal with a new generation containing the checkpoint, configured semantic result, and authoritative runtime seeds. Replacement messages may contain a summary, or removal compaction may contribute no replacement.
+Thread-history compaction is one canonical lifecycle. Every compaction appends a checkpoint to the append-only journal, which preserves the source events; the history projection applies the checkpoint. Replacement messages may contain a summary, or removal compaction may contribute no replacement.
 
 Fork compaction is especially important for nested work. A subagent or multi-agent node can fork from a rich parent/root thread while starting from a smaller model-visible history. That lets a child or node inherit the useful context without copying every durable message into its prompt.
 

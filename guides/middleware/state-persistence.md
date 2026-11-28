@@ -94,7 +94,7 @@ Built-in examples follow the same split:
 - `PlanModePersistentStateData` is persistent and thread-scoped because `Scope` is omitted and thread is the default.
 - `BatchPermissionStateData`, continuation permission state, error tracking state, total error threshold state, and circuit breaker state are transient unless their attribute says otherwise.
 
-`ThreadHistoryCompactionCheckpointEvent` records successful soft and hard compaction. There is no parallel compaction state record to reconcile with the journal. See [Compaction](../sessions-and-streaming/compaction.md).
+`ThreadHistoryCompactionCheckpointEvent` records each successful compaction. There is no parallel compaction state record to reconcile with the journal. See [Compaction](../sessions-and-streaming/compaction.md).
 
 ## Session Or Thread
 

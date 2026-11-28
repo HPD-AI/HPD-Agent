@@ -66,7 +66,7 @@ The runtime also exposes session, thread, and agent-store operations when the wr
 
 ## Thread Projection And Compaction
 
-The local runtime uses the same generation-aware thread journal and projection model as other HPD runtime surfaces. After hard compaction, clear state derived from the old generation and hydrate the replacement generation as canonical.
+The local runtime uses the same append-only thread journal and projection model as other HPD runtime surfaces. Compaction appends a `THREAD_HISTORY_COMPACTION_CHECKPOINT`, and the transcript projection applies it like any other committed event.
 
 Current local TUI thread-fork APIs mirror metadata-only fork requests. Do not document a TUI-level fork-compaction toggle unless the runtime API adds one; configure compaction through the wrapped agent and middleware pipeline.
 

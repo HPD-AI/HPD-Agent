@@ -49,7 +49,6 @@ const observation = await thread.observe({
       transcript.append(route.origin, event.messageId, event.text);
     },
   },
-  onRebase: () => transcript.clear(),
 });
 
 try {
@@ -290,13 +289,9 @@ harness definitions in `runConfig.tools.clientInput` when submitting a message.
 ## Recover a thread and control an execution
 
 Use `thread.observe({ after: appliedCursor })` to resume a saved projection.
-When the app has no projection, omit `after` to replay from sequence zero in
-the current journal generation. Keep `state.observedCursor` distinct from the
+When the app has no projection, omit `after` to replay from `{ sequence: 0 }`. Keep `state.observedCursor` distinct from the
 projection's applied cursor. The SDK reconnects after the last applied event and
 suppresses duplicates.
-
-Hard compaction replaces the journal. Supply `onRebase` to clear projection
-state before the SDK resumes from zero in the replacement generation.
 
 An admitted `send()` returns an execution handle. Call `execution.steer()` or
 `execution.cancel()` to target that exact execution. Closing observation and
@@ -318,7 +313,7 @@ If a process-local sample needs to appear in a hosted UI, summarize or convert i
 The live observer connects to:
 
 ```text
-/agents/{agentId}/sessions/{sessionId}/threads/{threadId}/events?after={generation}:{sequenceNumber}
+/agents/{agentId}/sessions/{sessionId}/threads/{threadId}/events?after={sequence}
 ```
 
 Inputs are posted separately. Response events are posted to the hosted `/responses` route for the current agent, session, and thread.

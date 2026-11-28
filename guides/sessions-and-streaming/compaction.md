@@ -6,7 +6,6 @@ Compaction creates a smaller semantic thread from an existing conversation. One 
 point         where compaction stops
 preservation  what history immediately before that point remains verbatim
 strategy      whether selected history is removed or summarized
-commit mode   whether the checkpoint is appended or the journal is replaced
 ```
 
 Automatic, explicit, and fork compaction use the same `IThreadCompactionEngine`. `CompactionMiddleware` adapts that engine to iteration and fork lifecycle hooks; `Agent` does not contain compaction-specific execution logic.
@@ -27,8 +26,7 @@ builder.WithCompaction(config =>
         {
             Point = new CompactAtCurrentHead(),
             Preservation = new PreservePreviousTurns(5),
-            Strategy = new SummarizingCompaction(),
-            CommitMode = CompactionCommitMode.Soft
+            Strategy = new SummarizingCompaction()
         }
     };
 
@@ -36,8 +34,7 @@ builder.WithCompaction(config =>
     {
         Point = new CompactAtCurrentHead(),
         Preservation = new PreservePreviousTurns(3),
-        Strategy = new SummarizingCompaction(),
-        CommitMode = CompactionCommitMode.Hard
+        Strategy = new SummarizingCompaction()
     };
 });
 ```
@@ -71,10 +68,8 @@ The point is the exclusive end of the history being considered for compaction:
 | Point | Meaning |
 | --- | --- |
 | `CompactAtCurrentHead` | Compact history before the current thread head. |
-| `CompactAtMessage(MessageId, ExpectedJournalGeneration)` | Compact history before the selected message. |
-| `CompactAtTurn(TurnId, ExpectedJournalGeneration)` | Compact history before the selected turn. |
-
-Message and turn points may carry the journal generation from which the user selected them. The engine rejects the request if hard compaction has since replaced that generation. This prevents a stale UI selection from targeting a different message with a coincidentally reused sequence.
+| `CompactAtMessage(MessageId)` | Compact history before the selected message. |
+| `CompactAtTurn(TurnId)` | Compact history before the selected turn. |
 
 The engine expands a message point to the start of its turn when turn metadata is available, so compaction does not split that turn accidentally.
 
@@ -129,44 +124,18 @@ When `Summarizer` is absent, compaction inherits the invocation's effective chat
 client. The built-in instructions produce a continuation handoff rather than a
 conversational answer.
 
-## Soft And Hard Commit Modes
+## Checkpoints
 
-Both modes produce a `ThreadHistoryCompactionCheckpointEvent`. They differ in what happens to the canonical journal.
-
-### Soft
-
-Soft compaction appends the checkpoint to the current generation:
+Every compaction appends a `ThreadHistoryCompactionCheckpointEvent` to the canonical journal:
 
 ```text
-generation N:
+thread journal:
   original events
-  checkpoint
+  THREAD_HISTORY_COMPACTION_CHECKPOINT
   future events
 ```
 
-The canonical source events remain readable. Model projection applies the checkpoint and uses the compacted semantic result. Transcript products may retain, collapse, or hide the compacted range according to their display policy.
-
-Use soft mode when full source history must remain available.
-
-### Hard
-
-Hard compaction atomically replaces the complete canonical journal:
-
-```text
-generation N                         generation N + 1
-  complete original journal    ->     thread seed
-                                      checkpoint
-                                      authoritative runtime seeds
-                                      resulting semantic messages
-```
-
-Every event in the previous generation is removed from the active journal. The replacement journal contains only the semantic result required by the specification, plus canonical facts needed to keep the thread operable.
-
-Hosting reseeds an active run and answerable pending interactions during replacement. Escape, interruption, and interactive responses therefore continue to target authoritative runtime state after hard compaction.
-
-Hard compaction resets sequence numbering inside a new generation. Consumers must track `ThreadJournalCursor`, not a sequence number alone.
-
-Use hard mode when the old journal must be permanently replaced and the compacted semantic result should become the complete canonical history.
+The journal is append-only, so the canonical source events remain readable. Model projection applies the checkpoint and uses the compacted semantic result. Transcript products may retain, collapse, or hide the compacted range according to their display policy.
 
 ## Explicit Compaction
 
@@ -181,12 +150,9 @@ await agent.RunAsync(new CompactThreadInputEvent
     {
         Compaction = new CompactionSpecification
         {
-            Point = new CompactAtMessage(
-                selectedMessageId,
-                ExpectedJournalGeneration: selectedGeneration),
+            Point = new CompactAtMessage(selectedMessageId),
             Preservation = new PreservePreviousTurns(2),
-            Strategy = new SummarizingCompaction(),
-            CommitMode = CompactionCommitMode.Hard
+            Strategy = new SummarizingCompaction()
         },
         Continuation = CompactionContinuation.StopAfterCompaction
     }
@@ -224,8 +190,7 @@ await agent.ForkThreadAsync(
             {
                 Point = new CompactAtCurrentHead(),
                 Preservation = new PreservePreviousTurns(3),
-                Strategy = new SummarizingCompaction(),
-                CommitMode = CompactionCommitMode.Hard
+                Strategy = new SummarizingCompaction()
             })
     },
     cancellationToken);
@@ -244,31 +209,16 @@ Compaction publishes two event categories:
 
 The checkpoint records:
 
-- compaction point and expected generation;
+- compaction point;
 - preservation policy;
 - compacted and preserved message identities;
 - carried user-message source identities;
 - messages after the point;
 - replacement messages;
 - strategy descriptor;
-- soft or hard commit mode;
 - compaction timestamp.
 
 There is no persistent compaction middleware state. Trigger decisions derive from the actual model input, and successful projection derives from canonical checkpoints.
-
-## Client Recovery After Hard Compaction
-
-A hard replacement invalidates every cursor from the previous generation. Hosted observation reports a typed journal-rebase condition containing the old and current generations.
-
-Clients then:
-
-1. Stop observation of the old generation.
-2. Reload runtime control state.
-3. Clear the projection built from the old journal.
-4. Observe the new generation from sequence zero.
-5. Continue from the new applied cursor.
-
-The HPD TypeScript headless controller and hosted .NET TUI perform this rehydration automatically.
 
 ## Related Pages
 

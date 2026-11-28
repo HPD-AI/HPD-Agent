@@ -509,8 +509,7 @@ var childRun = new SubAgentRunConfig
     {
         Point = new CompactAtCurrentHead(),
         Preservation = new PreservePreviousTurns(3),
-        Strategy = new SummarizingCompaction(),
-        CommitMode = CompactionCommitMode.Hard
+        Strategy = new SummarizingCompaction()
     }
 };
 ```

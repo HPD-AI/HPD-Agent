@@ -307,7 +307,7 @@ That scope is used by HTTP input, state, cancellation, resumable SSE, thread exe
 Each thread has one active execution at a time, owned through the session store's execution
 controller. A second work input to a busy thread returns `409 ThreadExecutionActive`.
 
-Hosted clients should load `/state` to restore `activeExecution` and `pendingRequests`, then open `/events?after={generation}:{sequence}`. A client without local projection starts at sequence zero of the observed generation and rebuilds the complete conversation incrementally. See [Hosted Lifecycle And Recovery](hosted-lifecycle-and-recovery.md).
+Hosted clients should load `/state` to restore `activeExecution` and `pendingRequests`, then open `/events?after={sequence}`. A client without local projection starts at sequence zero and rebuilds the complete conversation incrementally. See [Hosted Lifecycle And Recovery](hosted-lifecycle-and-recovery.md).
 
 ## Related Pages
 

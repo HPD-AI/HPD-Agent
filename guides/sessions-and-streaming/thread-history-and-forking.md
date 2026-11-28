@@ -26,12 +26,26 @@ var fork = await agent.ForkThreadAsync(
     sessionId,
     sourceThreadId: "main",
     newThreadId: "short-answer",
-    fromMessageId: messageId);
+    fromMessageId: messageId,
+    new ThreadForkOptions { Name = "Short answer", Tags = ["draft"] });
 var forkId = fork.Target.ThreadId;
+
+await agent.CreateThreadAsync(
+    sessionId,
+    threadId: "notes",
+    name: "Notes",
+    description: "Scratch thread",
+    tags: ["scratch"],
+    metadata: new Dictionary<string, object?> { ["owner"] = "u-1" });
 ```
 
 Direct APIs use the builder's in-memory session store by default. `CreateSessionAsync(...)` creates an initial
-`main` thread for convenience. When `RunAsync(...)` omits `threadId`, a one-thread session uses
+thread named `main` for convenience. `CreateThreadAsync(...)` and `ForkThreadAsync(...)` write the name,
+description, tags, and metadata with the new thread, so it is never visible without them.
+`CreateThreadAsync(...)` throws `ThreadExistsException` when the session already has that thread id, and
+`SessionNotFoundException` when the session does not exist. Retrying a fork with the same
+`ThreadForkOptions.OperationId` returns the same fork; retrying it with a different name, description, tags,
+metadata, or compaction throws `thread_fork_operation_payload_conflict`. When `RunAsync(...)` omits `threadId`, a one-thread session uses
 its sole thread, while an empty session creates `main`. Multiple threads make the omitted ID
 ambiguous. `ForkThreadAsync(...)` returns a `ThreadForkResult`; use
 `fork.Target.ThreadId` for the new thread id. It can also accept

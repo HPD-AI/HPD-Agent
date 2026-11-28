@@ -430,11 +430,10 @@ The context policy directly decides how the child conversation begins.
 | --- | --- | --- | --- |
 | `SubAgentContextPolicy.Handoff` | Parent session | Parent conversation rendered as text | Default. The child needs the current conversation. |
 | `SubAgentContextPolicy.Fresh` | Parent session | Starts empty | The delegated input is self-contained. |
-| `SubAgentContextPolicy.Isolated` | New session | Starts empty | The child should be isolated from the parent session. |
-| `SubAgentContextPolicy.ModelChoice` | Parent session unless isolated | Model chooses `handoff`, `fresh`, or `isolated` | Different calls need different amounts of context. |
+| `SubAgentContextPolicy.ModelChoice` | Parent session | Model chooses `handoff` or `fresh` | Different calls need different amounts of context. |
 
-When `ModelChoice` is enabled, the tool schema exposes
-`context: "handoff" | "fresh" | "isolated"`. Omitting it defaults to `fresh`.
+The child's thread is always created in the parent's session. When `ModelChoice` is enabled, the
+tool schema exposes `context: "handoff" | "fresh"`. Omitting it defaults to `fresh`.
 Fixed policies do not expose the argument.
 
 ## Continue A Child Conversation

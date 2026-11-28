@@ -66,7 +66,7 @@ A thread is not bound to an agent. Each run chooses its agent: a run that names 
 
 Forking creates a new thread from a message id on an existing thread. Thread-scoped persistent middleware state is copied at fork time and then diverges between threads.
 
-Threads are also how HPD keeps nested agent work understandable. Every subagent tool invocation creates a new agent-owned child thread. A fresh child starts with no parent history, a forked child inherits the parent thread, and an isolated child starts empty in a new session. The default policy forks into a hidden child thread in the parent session, so the child gets the current context without interleaving its transcript with the parent. The child's metadata records the subagent's agent id, its parent session, thread, and tool call, and the delegation invocation. A later run against the completed child thread names the agent it wants through the normal thread APIs; the subagent tool itself does not target an existing thread.
+Threads are also how HPD keeps nested agent work understandable. A subagent's first invocation creates a hidden child thread in the parent's session. A fresh child starts with no parent history; the default handoff child starts with the parent conversation written in as text, so it has the current context without interleaving its transcript with the parent's. Like any thread, the child thread belongs to no agent. The child's metadata records the subagent's agent id, its parent session, thread, and tool call, and the delegation invocation. A later run against the completed child thread names the agent it wants through the normal thread APIs; the subagent tool itself does not target an existing thread.
 
 Multi-agent workflows use the same thread model, but the application chooses the policy. A workflow can write every node into one shared thread, give each node its own thread, or fork one thread per node from a root workflow thread. Thread metadata marks the workflow name, execution id, node id, agent id, and conversation mode, which gives UI and replay code something stable to group around.
 
@@ -78,7 +78,7 @@ Media-heavy features make this thread scope visible. For example, audio transcri
 |---------|-------------|------------|
 | Normal chat | User, case, project, or platform thread container | Active transcript and thread-scoped middleware state |
 | Forking | Keeps alternatives grouped together | Creates a new path from a message id |
-| Subagents | Parent session for fresh/fork; new session for isolated | A newly created agent-owned fresh, forked, or isolated child thread |
+| Subagents | The parent's session | A newly created fresh or handoff child thread |
 | Multi-agent workflows | Workflow/workspace container with run metadata | Shared, per-agent, or forked node transcripts |
 | Compaction | Shared policy can remain stable | Model-visible history or a fork target can be reduced; the journal keeps every source event |
 | Content and audio | Groups durable references by workspace/session | Attaches uploads, artifacts, transcript projection, and replay to one path |
@@ -110,7 +110,7 @@ The same model applies across runtime surfaces:
 - hosted APIs expose sessions, threads, thread executions, authoritative runtime state, inputs, resumable SSE, interruption, and the bidirectional response route
 - TUI runtimes bind UI state to a runtime scope
 - bot adapters map platform conversation identity to a session and thread before invoking an agent
-- subagents create a new agent-owned child thread using fresh, fork, or isolated context policy
+- subagents create a child thread in the parent's session using the fresh or handoff context policy
 - multi-agent workflows use conversation policy to decide where node-agent transcripts are written
 
 This means UI and integration code should treat events as the common rendering and coordination language, while treating hosting routes and local subscriptions as transport choices.

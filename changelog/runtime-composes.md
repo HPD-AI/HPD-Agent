@@ -33,3 +33,5 @@ Declaring subagents in a harness does not change.
 | `ThreadForkResult.SubAgentPolicy` and `Children`; fork statuses `ChildrenPreparing` and `ParentPreparing` | Removed |
 | Hosted answers, cancels, and client tool results refused with `409 ActiveExecutionAgentMismatch` or `ActiveRuntimeUnavailable` when the route named another agent | The runtime sends control input to the agent running the named execution |
 | `POST /agents/{agentId}/sessions/{sessionId}/threads` | `POST /sessions/{sessionId}/threads`. TypeScript `threads.create(input)` and the TUI's `CreateThreadAsync(sessionId, …)` take no agent |
+| `SubAgentContextPolicy.Isolated` and the model-facing `context: "isolated"`, which put a child thread in a new session | Removed. A child thread is always created in its parent's session, as `Fresh` or `Handoff` |
+| `ISessionStore.TryPrepareSessionAsync`, `Session.Preparation`, `SessionPreparationDescriptor`, and `SessionPreparationResult`, used only to stage forked children's sessions | Removed |

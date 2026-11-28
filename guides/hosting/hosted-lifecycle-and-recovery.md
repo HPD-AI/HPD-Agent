@@ -27,7 +27,7 @@ Submitting work remains a separate command:
 
 ```text
 POST /inputs
-  -> 202 { disposition, threadExecutionId, startedAt?, activeExecution? }
+  -> 202 { disposition, threadExecutionId?, startedAt?, result? }
 ```
 
 The backend owns execution. Disconnecting an observer does not cancel the execution.

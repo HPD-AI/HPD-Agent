@@ -573,7 +573,7 @@ export function createDemoAgentClient(): DemoAgentClient {
       },
       agentRuntime: {
         getAgentThreadRuntimeState: async () => ({
-          observedCursor: { generation: 1, sequenceNumber: 0 },
+          observedCursor: { sequenceNumber: 0 },
           activeExecution: null,
           pendingRequests: [],
         }),
@@ -589,7 +589,7 @@ export function createDemoAgentClient(): DemoAgentClient {
             .trim() || 'Tell me what this interface is doing.';
           globalThis.setTimeout(() => void answerPrompt(prompt), 120);
           return {
-            disposition: 'queued',
+            disposition: 'started',
             threadExecutionId: `pending-execution-${runId + 1}`,
             activeExecution: null,
           };

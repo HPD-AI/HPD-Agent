@@ -540,9 +540,7 @@ function renderNow(): void {
   composerHint.textContent =
     submission.reason === 'runtime-request'
       ? 'Answer the request first'
-      : submission.reason === 'busy'
-        ? 'Agent is working'
-        : submission.reason === 'error'
+      : submission.reason === 'error'
           ? 'Clear the error first'
           : 'Enter to send';
   composer.classList.toggle('ring-1', submission.reason === 'runtime-request');

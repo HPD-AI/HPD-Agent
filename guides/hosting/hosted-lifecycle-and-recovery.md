@@ -105,32 +105,22 @@ Accepted input returns:
 
 ```json
 {
-  "disposition": "queued",
+  "disposition": "started",
   "threadExecutionId": "execution-123",
   "startedAt": "2026-07-15T10:15:30Z"
 }
 ```
 
-Only one execution can own a thread at a time. Hosting reserves ownership, commits `THREAD_EXECUTION_STARTED`, exposes `activeExecution`, executes the input, commits `THREAD_EXECUTION_FINISHED`, and only then clears active ownership. A conflicting submission returns `409` with the `ThreadExecutionActive` error.
+Only one execution can own a thread at a time. Hosting reserves ownership, commits `THREAD_EXECUTION_STARTED`, exposes `activeExecution`, executes the input, commits `THREAD_EXECUTION_FINISHED`, and only then clears active ownership. A conflicting work submission, such as compaction, returns `409` with the `ThreadExecutionActive` error.
 
-## Steer Or Interrupt Safely
+## Send While A Turn Runs
 
-Read `/state`, then cancel that exact execution with its dedicated route:
-
-```http
-POST /agents/{agentId}/sessions/{sessionId}/threads/{threadId}/executions/execution-123/cancel
-```
-
-The successful response is a `ThreadExecutionCancellationDto` with the terminal status, whether cancellation was applied, and the queue-promotion state. When queue promotion is reported as `pausedAfterCancellation`, call `POST /agents/{agentId}/sessions/{sessionId}/threads/{threadId}/queue/start` when the application is ready to resume queued work.
-
-Steering still uses the normal `/inputs` route, but it is a `USER_MESSAGES_INPUT` envelope with `delivery: "Steer"` and the active execution id:
+A user message is never refused because the thread is busy. Send it to `/inputs` as usual, with no `threadExecutionId`:
 
 ```json
 {
   "version": "1.0",
   "type": "USER_MESSAGES_INPUT",
-  "delivery": "Steer",
-  "threadExecutionId": "execution-123",
   "messages": [
     {
       "role": "user",
@@ -145,7 +135,19 @@ Steering still uses the normal `/inputs` route, but it is a `USER_MESSAGES_INPUT
 }
 ```
 
-Possible submission dispositions include `accepted`, `no_active_execution`, `active_execution_mismatch`, `active_input_not_steerable`, and `execution_finishing`. Never automatically retry against a mismatched execution; it may be newer work started by another client.
+When the running turn can take it, the response is `{"disposition": "steered", "threadExecutionId": "execution-123"}` and the turn reads the message before its next model request. Otherwise the message starts the next turn as soon as the running work finishes, and the response is `started`.
+
+## Interrupt Safely
+
+Read `/state`, then cancel that exact execution with its dedicated route:
+
+```http
+POST /agents/{agentId}/sessions/{sessionId}/threads/{threadId}/executions/execution-123/cancel
+```
+
+The successful response is a `ThreadExecutionCancellationDto` with the terminal status and whether cancellation was applied. An execution that no longer owns the thread returns `409 ThreadExecutionOwnershipMismatch`. Never automatically retry against a mismatched execution; it may be newer work started by another client.
+
+Messages that joined the cancelled turn before it read them are answered in one follow-up turn, which starts on its own.
 
 ## Interactive Responses
 

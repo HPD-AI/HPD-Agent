@@ -98,18 +98,16 @@ server configuration that allows it.
 | `GET` | `/agents/{agentId}/sessions/{sessionId}/threads/{threadId}/executions` | none | `200 List<ThreadExecutionDto>` | `404`, `400` |
 | `GET` | `/agents/{agentId}/sessions/{sessionId}/threads/{threadId}/executions/{threadExecutionId}` | none | `200 ThreadExecutionDto` | `404`, `400` |
 | `POST` | `/agents/{agentId}/sessions/{sessionId}/threads/{threadId}/executions/{threadExecutionId}/cancel` | none | `200` cancellation result | `404`, `409`, `400` |
-| `POST` | `/agents/{agentId}/sessions/{sessionId}/threads/{threadId}/queue/start` | none | `200` queue-promotion result | `404`, `409`, `400` |
 
 Projected execution status values are `active`, `succeeded`, `failed`, `cancelled`, and recovery-only `interrupted`.
 
 Only one active hosted thread execution is allowed for a given `sessionId + threadId`. The session
-store's execution controller owns it, so a second work input to a busy thread returns
-`409 ThreadExecutionActive`.
+store's execution controller owns it. A `UserMessagesInputEvent` sent to a busy thread joins the
+running turn (`steered`, with the running `threadExecutionId`) or starts the next turn (`started`);
+it never names a `threadExecutionId`. Other work on a busy thread returns `409 ThreadExecutionActive`.
 
 The dedicated `cancel` route targets one exact runtime-owned execution and waits for its terminal
-fact. Steering uses `/inputs` with a `UserMessagesInputEvent` whose `delivery` is `Steer` and whose
-`threadExecutionId` matches the active execution observed from `/state`. `queue/start` resumes
-queue promotion after an accepted hosted cancellation.
+fact. Messages that joined the cancelled turn before it read them are answered in one follow-up turn.
 
 ## Agent Definitions
 
@@ -154,7 +152,7 @@ Default hosted content storage is in-memory. Do not assume durability unless the
 
 | Method | Route | Body or protocol | Success | Common failures |
 | --- | --- | --- | --- | --- |
-| `POST` | `/agents/{agentId}/sessions/{sessionId}/threads/{threadId}/inputs` | `StreamTextRequest` or input event envelope | `202 InputSubmissionDto` | `400`, `404`, `409 ThreadExecutionActive`, `500` |
+| `POST` | `/agents/{agentId}/sessions/{sessionId}/threads/{threadId}/inputs` | `StreamTextRequest` or input event envelope | `202 InputSubmissionDto` | `400`, `404`, `409 ThreadExecutionActive` (work other than a message), `500` |
 | `GET` | `/agents/{agentId}/sessions/{sessionId}/threads/{threadId}/state` | none | `200 ThreadRuntimeStateDto` | `404` |
 | `GET` | `/agents/{agentId}/sessions/{sessionId}/threads/{threadId}/events?after={sequence}` | SSE | catch-up then live `text/event-stream` | `404` before headers, cursor conflict after headers |
 | `POST` | `/agents/{agentId}/sessions/{sessionId}/threads/{threadId}/context-usage` | `ContextUsageRequest` | `200 ThreadContextUsage` | `404`, `400`, `500` |
@@ -166,11 +164,10 @@ SSE sends committed events after the requested applied cursor, catches up to the
 
 `/inputs` is the only semantic-input mutation route. The route `agentId` selects the answering
 agent on the hosted runtime: the default agent, a code-owned subagent, or a stored definition. An
-unknown `agentId` returns `404`. An ordinary `UserMessagesInputEvent` with
-`delivery: "Queue"` returns `queued` with a newly assigned execution id. A steering
-`UserMessagesInputEvent` carries `delivery: "Steer"` and the observed `threadExecutionId`; it
-returns `accepted`, `no_active_execution`, `active_execution_mismatch`,
-`active_input_not_steerable`, or `execution_finishing` as applicable. Cancellation uses the
+unknown `agentId` returns `404`. A `UserMessagesInputEvent` returns `started` with a newly
+assigned execution id, or `steered` with the running execution id when it joined the running turn.
+A message that names a `threadExecutionId` returns `400 ThreadExecutionIdNotAllowed`. Other work
+returns `started`, or `409 ThreadExecutionActive` on a busy thread. Cancellation uses the
 dedicated execution `cancel` route. See [Hosted Lifecycle And Recovery](../guides/hosting/hosted-lifecycle-and-recovery.md).
 
 `context-usage` estimates the scoped thread's current input-token pressure against the supplied `runConfig`, including model context-window metadata when the client has it. It does not start a thread execution and does not compact history.

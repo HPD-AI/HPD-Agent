@@ -1,6 +1,6 @@
 # Hosted Streaming API
 
-The hosted streaming API is for UI and integration clients that submit queued work and active controls, observe canonical thread events, and answer interactive middleware requests.
+The hosted streaming API is for UI and integration clients that submit messages, work, and active controls, observe canonical thread events, and answer interactive middleware requests.
 
 All runtime routes use:
 
@@ -69,15 +69,15 @@ Accepted input returns `202 Accepted` with the backend-owned run identity:
 
 ```json
 {
-  "disposition": "queued",
+  "disposition": "started",
   "threadExecutionId": "execution-123",
   "startedAt": "2026-07-15T10:15:30Z"
 }
 ```
 
-Observe committed SSE events to render output, completion, errors, and interactive requests. Keep the returned `threadExecutionId` for lifecycle correlation, steering, and interruption.
+Observe committed SSE events to render output, completion, errors, and interactive requests. Keep the returned `threadExecutionId` for lifecycle correlation and interruption.
 
-Only one active hosted run is allowed per thread. A second queued input submitted to the same `sessionId + threadId` while a run is active returns `409` with the `ThreadExecutionActive` error.
+Only one execution runs per thread. A user message sent while a turn runs joins that turn: the response's `disposition` is `steered` and `threadExecutionId` is the running execution. When the running work cannot take the message, it starts the next turn as soon as that work finishes. A message never names a `threadExecutionId`; one that does returns `400 ThreadExecutionIdNotAllowed`. Other work, such as compaction, on a busy thread returns `409` with the `ThreadExecutionActive` error.
 
 ## Estimate Context Usage
 
@@ -209,19 +209,9 @@ Cancel the active thread execution through its exact execution route:
 POST /agents/{agentId}/sessions/{sessionId}/threads/{threadId}/executions/execution-123/cancel
 ```
 
-Read `/state` immediately before cancellation. The cancellation response reports the terminal status and whether queue promotion is paused. Resume queued work with `POST .../queue/start` when the application is ready.
+Read `/state` immediately before cancellation. The cancellation response reports the execution's terminal status and whether the cancellation applied. When the execution is no longer the thread's active one, the route returns `409 ThreadExecutionOwnershipMismatch`. Do not automatically retry against a mismatched execution; it may be newer work started by another client.
 
-Steering uses `/inputs` with a `USER_MESSAGES_INPUT` envelope, `delivery: "Steer"`, the active `threadExecutionId`, and the same serialized `messages` shape shown above.
-
-The `202` response has a `disposition`:
-
-- `accepted`: the matching active execution owns the control
-- `no_active_execution`: there is no current execution
-- `active_execution_mismatch`: another execution is active; the response includes that `activeExecution`
-- `active_input_not_steerable`: steering targeted active work that is not a message execution
-- `execution_finishing`: steering acceptance has already closed
-
-Do not automatically retry against a mismatched execution. It may be newer work started by another client.
+Messages that joined the cancelled turn and that it had not read yet are answered in one follow-up turn, which starts on its own.
 
 ## Answer Interactive Middleware
 

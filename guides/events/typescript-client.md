@@ -53,9 +53,7 @@ const observation = await thread.observe({
 
 try {
   const submission = await thread.send('Summarize this thread.');
-  if (submission.status === 'queued') {
-    console.log(await submission.execution.wait());
-  }
+  console.log(await submission.execution.wait());
 } finally {
   await observation.close();
 }
@@ -101,7 +99,6 @@ Thread-owned execution methods are available through `thread.executions`:
 
 ```typescript
 const executions = await thread.executions.list();
-await thread.executions.startQueuedWork();
 
 const graph = await thread.graph();
 const subagents = await thread.subagents();
@@ -293,9 +290,11 @@ When the app has no projection, omit `after` to replay from `{ sequence: 0 }`. K
 projection's applied cursor. The SDK reconnects after the last applied event and
 suppresses duplicates.
 
-An admitted `send()` returns an execution handle. Call `execution.steer()` or
-`execution.cancel()` to target that exact execution. Closing observation and
-aborting a wait leave the server execution running.
+`send()` is never refused because the thread is busy. Its `status` is `steered`
+when the message joined the running turn and `started` when it started a turn;
+either way `execution` is the turn that answers it. Call `execution.cancel()` to
+target that exact execution. Closing observation and aborting a wait leave the
+server execution running.
 
 ## What Does Not Reach TypeScript
 

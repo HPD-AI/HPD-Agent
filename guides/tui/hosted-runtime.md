@@ -159,16 +159,12 @@ The hosted runtime opens a thread by reading `/state`, restoring `activeExecutio
 
 Submission returns the authoritative `threadExecutionId`. The hosted backend remains authoritative if another client starts work.
 
-While idle, Enter submits a `UserMessagesInputEvent`. While an execution is active, Enter retains
-a TUI-local follow-up and submits nothing yet. The preview above the editor shows these follow-ups;
-`Alt+Up` removes the newest one from the queue and restores it to the composer for editing or
-deletion. Escape promotes the oldest follow-up by submitting a `UserMessagesInputEvent` with
-`Delivery = AgentInputDelivery.Steer` and the observed `threadExecutionId`. If the execution
-finishes first, the TUI submits it normally as the next input. Without a pending follow-up, double
-Escape calls `IHpdAgentTuiRuntime.CancelExecutionAsync(scope, threadExecutionId, ...)`, which uses
-the hosted execution cancellation route. Pending follow-ups are isolated per runtime scope,
-remain local until submitted, and are removed only after the hosted runtime accepts them. A
-rejected or failed ordinary submission is restored to the composer, and a stale TUI never
+Enter always submits a `UserMessagesInputEvent`. While an execution is active, the message joins
+the running turn, which reads it before its next model request; when the running work cannot take
+it, it starts the next turn. Double Escape calls
+`IHpdAgentTuiRuntime.CancelExecutionAsync(scope, threadExecutionId, ...)`, which uses the hosted
+execution cancellation route; messages the cancelled turn had not read yet are answered in one
+follow-up turn. A rejected or failed submission is restored to the composer, and a stale TUI never
 retargets a newer execution automatically.
 
 If an event schema cannot be decoded or projected, hydration stops at the last successfully applied thread position. Register every application-owned event codec in the host and client projection before opening journals that contain that event type.

@@ -61,7 +61,7 @@ Pages render alternate terminal surfaces. Slash commands let users invoke shell 
 
 The shell separates agent runtime state from application-owned status:
 
-- `PromptStatusText` and the prompt-status component describe the current agent interaction: submitting, running, steering, awaiting permission, cancelling, failure, and context usage.
+- `PromptStatusText` and the prompt-status component describe the current agent interaction: submitting, running, awaiting permission, cancelling, failure, and context usage.
 - Footer components and footer items describe the application or domain: background commands, changed files, diagnostics, external connections, or custom harness state.
 - Widgets attach interactive or contextual UI to the explicit `AboveEditor` and `BelowEditor` slots.
 

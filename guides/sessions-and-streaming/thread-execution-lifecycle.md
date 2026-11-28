@@ -17,7 +17,7 @@ submit input
   -> release the thread
 ```
 
-One thread runs one execution at a time. By default a run on a busy thread waits for it; a run with `WhenBusy = AgentBusyBehavior.Reject` is refused instead. Active controls target the active execution immediately and never create another thread execution. Different threads can execute concurrently.
+One thread runs one execution at a time. A user message sent while a turn runs joins that turn instead of starting another execution. Other work on a busy thread waits for it by default; a run with `WhenBusy = AgentBusyBehavior.Reject` is refused instead. Active controls target the active execution immediately and never create another thread execution. Different threads can execute concurrently.
 
 ## Start A Run
 
@@ -43,9 +43,28 @@ var result = await run;
 | --- | --- | --- |
 | `AgentRunStart.Started` | The run owns the thread as this execution. | The run's result. |
 | `AgentRunStart.Busy` | The thread was busy and the run asked to be rejected. | `AgentInputResult.Rejected` with the active execution id. |
-| `AgentRunStart.NoExecution` | The input is a control, such as a response or a cancel. | The control's result. |
+| `AgentRunStart.NoExecution` | The input started no execution: a control, such as a response or a cancel, or a user message that joined the running turn. | The control's result, or `AgentInputResult.Steered` with the running execution id. |
 
-`Started` faults or cancels when the run ends before it starts. `run.Completion` is the result as a `Task<AgentInputResult>` for APIs that take a task. Hosted input submission uses `Reject`, which is why a busy thread returns `409 ThreadExecutionActive`.
+`Started` faults or cancels when the run ends before it starts. `run.Completion` is the result as a `Task<AgentInputResult>` for APIs that take a task. Hosted input submission runs other work with `Reject`, which is why a second compaction on a busy thread returns `409 ThreadExecutionActive`; a user message never does.
+
+## Send A Message While A Turn Runs
+
+A `UserMessagesInputEvent` names no execution. When the thread's running turn is a message turn that still accepts input, the message joins it: the run completes with `AgentInputResult.Steered` and the running execution id, and the turn reads the message before its next model request. Otherwise the message starts the next turn, after any work that is finishing.
+
+```csharp
+var run = agent.RunAsync(new UserMessagesInputEvent
+{
+    SessionId = sessionId,
+    ThreadId = "main",
+    Messages = [new ChatMessage(ChatRole.User, "Also check the tests")]
+});
+
+if (await run.Started is AgentRunStart.NoExecution &&
+    await run is AgentInputResult.Steered steered)
+    Console.WriteLine($"Joined {steered.ThreadExecutionId}");
+```
+
+A joined message is committed as an ordinary thread-history message with `AgentMessageSource.Steering`. It does not emit another execution start or finish. When the turn is cancelled or fails before reading joined messages, the agent answers all of them in one follow-up turn.
 
 The finish event has exactly one terminal outcome:
 
@@ -69,12 +88,12 @@ This separation matters for clients:
 
 - use execution events to render history;
 - use `activeExecution` to decide whether the thread is busy;
-- use the live active execution id as steering and interruption authority;
+- use the live active execution id as interruption authority;
 - never infer present ownership from journal replay alone.
 
 ## Control An Active Execution Safely
 
-Steering is a `UserMessagesInputEvent` with `Delivery = AgentInputDelivery.Steer` and the active `ThreadExecutionId`. Exact-execution cancellation is a `CancelInputEvent` with the same session, thread, and execution id:
+Exact-execution cancellation is a `CancelInputEvent` with the session, thread, and active execution id:
 
 ```csharp
 var result = await agent.RunAsync(new CancelInputEvent
@@ -88,19 +107,15 @@ var result = await agent.RunAsync(new CancelInputEvent
 
 The result is `AgentInputResult.Control` carrying the disposition. A `CancelInputEvent` targets exactly one thing: an execution (`SessionId`, `ThreadId`, `ThreadExecutionId`) or a runtime-owned operation (`OperationId`). Naming both, or neither, is rejected with `ArgumentException`. The awaited run that was cancelled observes `OperationCanceledException`.
 
-Steering and execution cancellation both compare the requested id with the current live execution before dispatching:
+Cancellation compares the requested id with the current live execution before dispatching:
 
 | `AgentInputDisposition` | Meaning |
 | --- | --- |
 | `Accepted` | The matching active execution owns the control. |
 | `NoActiveExecution` | The thread has no active execution. |
 | `ActiveExecutionMismatch` | A different execution currently owns the thread. |
-| `ActiveInputNotSteerable` | Steering targeted an active input that is not a message execution. |
-| `ExecutionFinishing` | The active execution has closed steering acceptance. |
 
 Do not automatically retry a mismatch. The reported active execution may be newer work started by another client.
-
-Accepted steering is committed as ordinary thread-history messages with `AgentMessageSource.Steering`, then becomes visible to the same execution before its next model request. It does not emit another execution start or finish.
 
 ## Background Correlation
 

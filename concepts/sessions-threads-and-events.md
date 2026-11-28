@@ -56,9 +56,9 @@ session and its session-scoped state intact.
 
 When an in-process `RunAsync(...)` omits `threadId`:
 
-- a session with one thread uses that thread, regardless of its ID;
+- a session with a `main` thread uses it, however many other threads it has;
 - a session with no threads creates and uses `main`;
-- a session with multiple threads raises `AmbiguousThreadException`.
+- a session with threads but no `main`, for example after `main` was deleted, raises `AmbiguousThreadException`, which lists the threads to choose from.
 
 An explicitly supplied missing thread ID still fails rather than creating a replacement.
 

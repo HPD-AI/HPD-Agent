@@ -1,0 +1,196 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "agent-docs",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        ".claude/serve-nocache.py",
+        "8091",
+        ".site-dist"
+      ],
+      "port": 8091
+    },
+    {
+      "name": "hpd-ai-site",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        ".claude/serve-nocache.py",
+        "8092",
+        "/Users/localdmluser/Desktop/hpd-ai-complete"
+      ],
+      "port": 8092
+    },
+    {
+      "name": "agent-studio",
+      "runtimeExecutable": "/Users/localdmluser/.dotnet/dotnet",
+      "runtimeArgs": [
+        "/private/tmp/claude-502/-Users-localdmluser-Desktop-HPD-Agent/53fdaf3e-6a7a-4256-be3b-5a874480ece1/scratchpad/StudioDevHost/bin/Debug/net10.0/StudioDevHost.dll",
+        "--urls",
+        "http://localhost:5080"
+      ],
+      "port": 5080
+    },
+    {
+      "name": "webrtc-harness",
+      "runtimeExecutable": "/Users/localdmluser/.dotnet/dotnet",
+      "runtimeArgs": [
+        "/Users/localdmluser/Desktop/HPD-Agent/vendor/HPD-AI-Framework/dotnet/shared/test/HPD-RealtimeMedia/HPD.Media.WebRTC.BrowserHarness/bin/Debug/net10.0/HPD.Media.WebRTC.BrowserHarness.dll",
+        "--port",
+        "5199"
+      ],
+      "port": 5199
+    },
+    {
+      "name": "realtime-docs",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev",
+        "--prefix",
+        "/Users/localdmluser/Desktop/HPD-RealtimeMedia",
+        "--",
+        "--port",
+        "8093",
+        "--strictPort"
+      ],
+      "port": 8093
+    },
+    {
+      "name": "quickstart-check",
+      "runtimeExecutable": "/Users/localdmluser/.dotnet/dotnet",
+      "runtimeArgs": [
+        "/private/tmp/claude-502/-Users-localdmluser--claude-spares-spare-y5IVlJ/a416245e-90ff-4fe4-b9ee-067d7c14bf6c/scratchpad/validate/quickstart/bin/Debug/net10.0/quickstart.dll",
+        "--urls",
+        "http://localhost:5299",
+        "--contentRoot",
+        "/private/tmp/claude-502/-Users-localdmluser--claude-spares-spare-y5IVlJ/a416245e-90ff-4fe4-b9ee-067d7c14bf6c/scratchpad/validate/quickstart"
+      ],
+      "port": 5299
+    },
+    {
+      "name": "quickstart-defaults-check",
+      "runtimeExecutable": "/Users/localdmluser/.dotnet/dotnet",
+      "runtimeArgs": [
+        "/private/tmp/claude-502/-Users-localdmluser--claude-spares-spare-y5IVlJ/a416245e-90ff-4fe4-b9ee-067d7c14bf6c/scratchpad/validate/quickstart-defaults/bin/Debug/net10.0/quickstartdefaults.dll",
+        "--urls",
+        "http://localhost:5298",
+        "--contentRoot",
+        "/private/tmp/claude-502/-Users-localdmluser--claude-spares-spare-y5IVlJ/a416245e-90ff-4fe4-b9ee-067d7c14bf6c/scratchpad/validate/quickstart-defaults"
+      ],
+      "port": 5298
+    },
+    {
+      "name": "tone-check",
+      "runtimeExecutable": "/Users/localdmluser/.dotnet/dotnet",
+      "runtimeArgs": [
+        "/private/tmp/claude-502/-Users-localdmluser--claude-spares-spare-y5IVlJ/a416245e-90ff-4fe4-b9ee-067d7c14bf6c/scratchpad/validate/tone/bin/Debug/net10.0/tone.dll",
+        "--urls",
+        "http://localhost:5297",
+        "--contentRoot",
+        "/private/tmp/claude-502/-Users-localdmluser--claude-spares-spare-y5IVlJ/a416245e-90ff-4fe4-b9ee-067d7c14bf6c/scratchpad/validate/tone"
+      ],
+      "port": 5297
+    },
+    {
+      "name": "ex-echo-call",
+      "runtimeExecutable": "/Users/localdmluser/.dotnet/dotnet",
+      "runtimeArgs": [
+        "run",
+        "/Users/localdmluser/Desktop/HPD-Agent/vendor/HPD-AI-Framework/dotnet/shared/src/HPD-RealtimeMedia/examples/echo-call.cs"
+      ],
+      "port": 5201,
+      "autoPort": false
+    },
+    {
+      "name": "ex-tone-call",
+      "runtimeExecutable": "/Users/localdmluser/.dotnet/dotnet",
+      "runtimeArgs": [
+        "run",
+        "/Users/localdmluser/Desktop/HPD-Agent/vendor/HPD-AI-Framework/dotnet/shared/src/HPD-RealtimeMedia/examples/tone-call.cs"
+      ],
+      "port": 5202,
+      "autoPort": false
+    },
+    {
+      "name": "ex-record-call",
+      "runtimeExecutable": "/Users/localdmluser/.dotnet/dotnet",
+      "runtimeArgs": [
+        "run",
+        "/Users/localdmluser/Desktop/HPD-Agent/vendor/HPD-AI-Framework/dotnet/shared/src/HPD-RealtimeMedia/examples/record-call.cs"
+      ],
+      "port": 5203,
+      "autoPort": false
+    },
+    {
+      "name": "ex-play-file",
+      "runtimeExecutable": "/Users/localdmluser/.dotnet/dotnet",
+      "runtimeArgs": [
+        "run",
+        "/Users/localdmluser/Desktop/HPD-Agent/vendor/HPD-AI-Framework/dotnet/shared/src/HPD-RealtimeMedia/examples/play-file.cs"
+      ],
+      "port": 5204,
+      "autoPort": false
+    },
+    {
+      "name": "ex-bridge-call",
+      "runtimeExecutable": "/Users/localdmluser/.dotnet/dotnet",
+      "runtimeArgs": [
+        "run",
+        "/Users/localdmluser/Desktop/HPD-Agent/vendor/HPD-AI-Framework/dotnet/shared/src/HPD-RealtimeMedia/examples/bridge-call.cs"
+      ],
+      "port": 5206,
+      "autoPort": false
+    },
+    {
+      "name": "ex-own-signaling",
+      "runtimeExecutable": "/Users/localdmluser/.dotnet/dotnet",
+      "runtimeArgs": [
+        "run",
+        "/Users/localdmluser/Desktop/HPD-Agent/vendor/HPD-AI-Framework/dotnet/shared/src/HPD-RealtimeMedia/examples/own-signaling.cs"
+      ],
+      "port": 5207,
+      "autoPort": false
+    },
+    {
+      "name": "ex-browser-client",
+      "runtimeExecutable": "/Users/localdmluser/.dotnet/dotnet",
+      "runtimeArgs": [
+        "run",
+        "/Users/localdmluser/Desktop/HPD-Agent/vendor/HPD-AI-Framework/dotnet/shared/src/HPD-RealtimeMedia/examples/browser-client.cs"
+      ],
+      "port": 5208,
+      "autoPort": false
+    },
+    {
+      "name": "ex-native-aot",
+      "runtimeExecutable": "/Users/localdmluser/.dotnet/dotnet",
+      "runtimeArgs": [
+        "run",
+        "/Users/localdmluser/Desktop/HPD-Agent/vendor/HPD-AI-Framework/dotnet/shared/src/HPD-RealtimeMedia/examples/native-aot.cs"
+      ],
+      "port": 5210,
+      "autoPort": false
+    },
+    {
+      "name": "ex-dtmf-ivr",
+      "runtimeExecutable": "/Users/localdmluser/.dotnet/dotnet",
+      "runtimeArgs": [
+        "run",
+        "/Users/localdmluser/Desktop/HPD-Agent/vendor/HPD-AI-Framework/dotnet/shared/src/HPD-RealtimeMedia/examples/dtmf-ivr.cs"
+      ],
+      "port": 5212,
+      "autoPort": false
+    },
+    {
+      "name": "ex-sip-browser-bridge",
+      "runtimeExecutable": "/Users/localdmluser/.dotnet/dotnet",
+      "runtimeArgs": [
+        "run",
+        "/Users/localdmluser/Desktop/HPD-Agent/vendor/HPD-AI-Framework/dotnet/shared/src/HPD-RealtimeMedia/examples/sip-browser-bridge.cs"
+      ],
+      "port": 5215,
+      "autoPort": false
+    }
+  ]
+}

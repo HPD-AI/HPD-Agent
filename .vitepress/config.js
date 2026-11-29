@@ -27,7 +27,7 @@ const sidebar = [
     items: [
       link('Agent Runtime And Capabilities', '/concepts/agent-runtime-and-capabilities'),
       link('The Runtime And Its Agents', '/concepts/runtime-and-agents'),
-      link('Host Profiles And Agents', '/concepts/host-profiles-and-agents'),
+      link('Hosted Runtimes And Agents', '/concepts/hosted-runtimes-and-agents'),
       link('Agent Operations And Background Work', '/concepts/background-tasks-and-notifications'),
       link('Providers, Clients, And Secrets', '/concepts/providers-clients-and-secrets'),
       link('Tools, Functions, And Harnesses', '/concepts/tools-functions-and-harnesses'),

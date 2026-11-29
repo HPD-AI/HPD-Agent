@@ -5,7 +5,7 @@ HPD Agent hosting exposes sessions, threads, stored agent definitions, authorita
 The core hosting model is:
 
 ```text
-AddHPDAgent(...) registers a host profile: one AgentRuntime, its default agent, and a runtime recipe
+AddHPDAgentRuntime(...) hosts one AgentRuntime, built from a runtime recipe that registers its agents
 MapHPDAgent(...) maps the complete HTTP surface for that runtime
 MapHPDAgentRuntimeApi(...) maps the application runtime surface
 MapHPDAgentClientToolProvidersApi(...) maps client-tool attachment routes
@@ -13,15 +13,20 @@ MapHPDAgentAdministrationApi(...) maps stored definitions and administration
 agentId + sessionId + threadId selects the agent and thread an input runs on
 ```
 
-`AddHPDAgent(definition, configure)` takes two things. `definition` is an `AgentConfig`: the
-runtime's default agent, registered under the profile name. `configure` is an
-`Action<AgentRuntimeBuilder>`: the same runtime recipe a console app writes for stores, secrets,
-permissions, sandbox, shared middleware, and more agents with `AddAgent(...)`. Hosting applies the
-recipe once and calls `BuildAsync()` to build one `AgentRuntime`, which serves every session and
-thread of that registration. Agent settings such as the provider, instructions, and harnesses
-belong on the `AgentConfig`. Stored agents are created through the administration API.
+`AddHPDAgentRuntime(name, configure)` takes a name and a runtime recipe. `configure` is an
+`Action<AgentRuntimeBuilder>`: the same recipe a console app writes, with the runtime's agents
+(`AddAgent(id, config)`) and its stores, secrets, permissions, sandbox, and shared middleware.
+Hosting applies the application's generated provider, event, and input composition and its service
+provider to the builder, runs the recipe once, and calls `BuildAsync()` to build one
+`AgentRuntime`, which serves every session and thread of that registration. Agent settings such as
+the provider, instructions, and harnesses belong on each agent's `AgentConfig`. Stored agents are
+created through the administration API.
 
-Use [Host Profiles And Agents](../../concepts/host-profiles-and-agents.md) for the lifecycle
+The name selects the runtime when its endpoints are mapped and keys its services. It is not an
+agent id: agents are only the ones the recipe registers and the ones stored in the runtime's agent
+store.
+
+Use [Hosted Runtimes And Agents](../../concepts/hosted-runtimes-and-agents.md) for the lifecycle
 difference between the runtime, an agent definition, a session, and a thread, and
 [The Runtime And Its Agents](../../concepts/runtime-and-agents.md) for code and stored agents.
 
@@ -38,7 +43,8 @@ var assistant = new AgentConfig()
     .WithOpenAI(model: "gpt-5-mini")
     .WithInstructions("You are a concise helpful assistant.");
 
-builder.Services.AddHPDAgent("assistant", assistant);
+builder.Services.AddHPDAgentRuntime("assistant", runtime => runtime
+    .AddAgent("assistant", assistant));
 
 var app = builder.Build();
 
@@ -47,27 +53,67 @@ app.MapGroup("/hpd").MapHPDAgentRuntimeApi("assistant");
 app.Run();
 ```
 
-When the host starts, hosting builds the `assistant` profile's runtime with the definition
-registered as its default agent under the id `assistant`. `MapHPDAgentRuntimeApi` maps the
-application-facing session, thread, execution, capability, composition, content, streaming,
-runtime-state, and middleware-response routes.
+When the host starts, hosting builds the `assistant` runtime. Its one code agent, `assistant`, is
+its default agent. `MapHPDAgentRuntimeApi` maps the application-facing session, thread, execution,
+capability, composition, content, streaming, runtime-state, and middleware-response routes.
 
-The default agent can also come from a file or from configuration:
+## Agents And The Default Agent
+
+The recipe registers the runtime's code agents. One registered code agent is the default agent, the
+one that runs inputs that name no agent. With several, mark exactly one `isDefault: true`:
 
 ```csharp
-// JSON or YAML, read at startup.
-builder.Services.AddHPDAgentFromFile("assistant", "agents/assistant.yaml",
-    runtime => runtime.WithFileSessionStore("App_Data/assistant/sessions"));
+builder.Services.AddHPDAgentRuntime("support", runtime => runtime
+    .WithFileSessionStore("App_Data/support/sessions")
+    .AddAgent("assistant", assistant, isDefault: true)
+    .AddAgent("planner", planner));
+```
 
-// Bound from an IConfiguration section.
-builder.Services.AddHPDAgentFromConfiguration("assistant",
-    builder.Configuration.GetSection("Agent"));
+A recipe that registers no code agent hosts a runtime that serves only stored agents:
+
+```csharp
+builder.Services.AddHPDAgentRuntime("studio", runtime => runtime
+    .WithFileSessionStore("App_Data/studio/sessions")
+    .WithAgentStore(new JsonAgentStore("App_Data/studio/agents")));
+```
+
+That runtime has no default agent, so every input names its agent. An input or fork that names none
+returns `400` with the validation code `AgentIdRequired`.
+
+## Definitions From Files And Configuration
+
+A definition read from JSON or YAML, or bound from an `IConfiguration` section, is registered like
+any other code agent. The recipe overload that takes the application's `IServiceProvider` reaches
+the generated `ProviderComposition`, which binds provider-specific payloads in the definition:
+
+```csharp
+using HPD.Agent.Providers;
+using HPD.Agent.Serialization;
+
+builder.Services.AddHPDAgentRuntime("assistant", (services, runtime) =>
+{
+    var providers = services.GetRequiredService<ProviderComposition>();
+    runtime
+        .WithFileSessionStore("App_Data/assistant/sessions")
+        // JSON or YAML, read when the host starts. Relative paths in it resolve against its directory.
+        .AddAgent(
+            "assistant",
+            HpdAgentConfigSerializer.ReadFileWithSource("agents/assistant.yaml", providers)!,
+            isDefault: true)
+        // Bound from an IConfiguration section.
+        .AddAgent("reviewer", HpdAgentConfigSerializer.Deserialize(
+            builder.Configuration.GetSection("Agents:Reviewer"), providers)!);
+});
 ```
 
 The file or section holds the whole definition, including its `clients.Chat` provider and model.
+A file without provider-specific payloads can also be read with
+`HpdAgentConfigSerializer.ReadFileWithSource(path)` in the plain recipe.
 
-Each registration method has an unnamed overload. The unnamed registration's agent id is
-`default`, and `MapHPDAgent()` maps it.
+## The Unnamed Runtime
+
+Each registration has an unnamed overload, `AddHPDAgentRuntime(runtime => ...)`. `MapHPDAgent()`
+and the other mapping methods without a name map it.
 
 ## Route Prefix
 
@@ -132,44 +178,47 @@ require an `IClientToolProviderConnectionAuthorizer`. Production application-gat
 should map `MapAuthorizedHPDClientToolProviderConnection(...)` instead.
 
 
-## Named Host Profiles
+## Named Runtimes
 
 Use named registrations when one ASP.NET Core app needs independent storage, policies, or API
 boundaries:
 
 ```csharp
-builder.Services.AddHPDAgent("support", new AgentConfig()
-    .WithOpenAI(model: "gpt-5-mini")
-    .WithInstructions("You help with support requests."));
+builder.Services.AddHPDAgentRuntime("support", runtime => runtime
+    .AddAgent("assistant", new AgentConfig()
+        .WithOpenAI(model: "gpt-5-mini")
+        .WithInstructions("You help with support requests.")));
 
-builder.Services.AddHPDAgent("research", new AgentConfig()
-    .WithOpenAI(model: "gpt-5-mini")
-    .WithInstructions("You help with research tasks."));
+builder.Services.AddHPDAgentRuntime("research", runtime => runtime
+    .AddAgent("researcher", new AgentConfig()
+        .WithOpenAI(model: "gpt-5-mini")
+        .WithInstructions("You help with research tasks.")));
 
 app.MapGroup("/support-agent").MapHPDAgentRuntimeApi("support");
 app.MapGroup("/research-agent").MapHPDAgentRuntimeApi("research");
 ```
 
-The registration name selects the server-side profile. The URL prefix is whatever you configure.
-Each profile's default agent id is its registration name. When the definition has no `Name`, its
-name is the agent id. The recipe can register more code agents with
-`AddAgent(id, config)`; stored agents are created through that profile's `POST /agents` route.
+The registration name selects the server-side runtime. The URL prefix is whatever you configure.
+Agent ids come from the recipe, and the same agent id can appear in several runtimes. When a
+definition has no `Name`, its name is its agent id. Stored agents are created through that
+runtime's `POST /agents` route.
 
-## Host Profile Contents
+## Hosted Runtime Contents
 
 Each registration builds one `AgentRuntime` from its own recipe. That runtime owns:
 
 - the session store
 - the agent store
 - the content store
-- its code agents: the default agent, agents the recipe adds with `AddAgent(...)`, and harness
-  subagents declared in code
+- its code agents: the agents the recipe adds with `AddAgent(...)`, one of which is the default
+  agent, and harness subagents declared in code
 - the stored agents in its agent store
 
 Configure stores in the recipe, exactly as a console app does:
 
 ```csharp
-builder.Services.AddHPDAgent("assistant", definition, runtime => runtime
+builder.Services.AddHPDAgentRuntime("assistant", runtime => runtime
+    .AddAgent("assistant", definition)
     .WithFileSessionStore("App_Data/assistant/sessions")
     .WithAgentStore(new JsonAgentStore("App_Data/assistant/agents")));
 ```
@@ -183,7 +232,7 @@ store; it holds only stored agents.
 In-memory is a valid implementation, not an error; deployment policy decides whether an ephemeral
 store is acceptable.
 
-To use the same store objects across profiles, pass the same instances to each recipe.
+To use the same store objects across runtimes, pass the same instances to each recipe.
 
 ### HPD Base-Backed Stores
 
@@ -210,16 +259,14 @@ builder.Services.AddHPDBase(hpd => hpd
 builder.Services.AddHpdBaseAgentStore();
 builder.Services.AddHpdBaseSessionStore(events.Codec);
 
-WebApplication? app = null;
-builder.Services.AddHPDAgent("assistant", definition, runtime => runtime
-    .WithSessionStore(app!.Services.GetRequiredService<ISessionStore>())
-    .WithAgentStore(app.Services.GetRequiredService<IAgentStore>()));
+builder.Services.AddHPDAgentRuntime("assistant", runtime => runtime
+    .AddAgent("assistant", definition));
 
-app = builder.Build();
+var app = builder.Build();
 ```
 
-The recipe runs when the host starts, after the application is built, so it resolves the stores
-registered in dependency injection from the application's services.
+A runtime uses the session and agent stores registered in the application's services unless its
+recipe names others with `WithSessionStore` or `WithAgentStore`.
 
 HPD Base is the storage layer; SQLite is the concrete provider selected here. HPD Agent's
 adapter translates its session and agent-store contracts into HPD Base collections, while
@@ -263,9 +310,11 @@ harness function, or middleware the composition does not have fails the host's s
 is inspected, then cached.
 
 That one runtime serves every session and thread. Different threads run concurrently; one thread
-runs one input at a time. An input's `agentId` selects the answering agent on the same runtime: the
-default agent, another code agent, a harness subagent declared in code, or a stored agent. An
-unknown `agentId` returns `404`. Runtime requests never synthesize or persist a definition.
+runs one input at a time. An input's `agentId` selects the answering agent on the same runtime: a
+code agent the recipe registered, a harness subagent declared in code, or a stored agent. An input
+that names no agent runs on the default agent; in a runtime without one it returns
+`400 AgentIdRequired`. An unknown `agentId`, including the runtime's own name, returns `404`.
+Runtime requests never synthesize or persist a definition.
 
 The recipe is applied once, to the runtime, and is not stored in `/agents`. Shared middleware,
 stores, secrets, and provider authentication registered in the recipe belong to the runtime and
@@ -287,12 +336,12 @@ app.MapPost("/summarize", async (HPDAgentHost host, string text) =>
 });
 ```
 
-`host.Runtime` is the profile's `AgentRuntime`, `host.Store` its session store, `host.Options` its
+`host.Runtime` is the registration's `AgentRuntime`, `host.Store` its session store, `host.Options` its
 transport options, and `host.IsStarted` reports whether the hosted service has built the runtime.
-Reading `host.Runtime` before the host starts throws `InvalidOperationException`. Named profiles
-resolve with `[FromKeyedServices("research")] HPDAgentHost host`.
+`host.Name` is the registration name. Reading `host.Runtime` before the host starts throws
+`InvalidOperationException`. Named runtimes resolve with `[FromKeyedServices("research")] HPDAgentHost host`.
 
-Adapters that host a runtime without `AddHPDAgent(...)`, such as bots and the TUI, construct the
+Adapters that host a runtime without `AddHPDAgentRuntime(...)`, such as bots and the TUI, construct the
 handle directly. `new HPDAgentHost(runtime)` hosts a runtime that is already built;
 `new HPDAgentHost(name, build)` takes a `Func<CancellationToken, Task<AgentRuntime>>` and builds the
 runtime when `StartAsync()` is called. Either way the host disposes the runtime when it is disposed:
@@ -309,10 +358,10 @@ await host.StartAsync();
 Transport behavior is set with `HPDAgentHostTransportOptions`:
 
 ```csharp
-builder.Services.AddHPDAgent("assistant", definition, transport: new HPDAgentHostTransportOptions
-{
-    AllowRecursiveThreadDelete = true
-});
+builder.Services.AddHPDAgentRuntime(
+    "assistant",
+    runtime => runtime.AddAgent("assistant", definition),
+    new HPDAgentHostTransportOptions { AllowRecursiveThreadDelete = true });
 ```
 
 `AllowRecursiveThreadDelete` permits `DELETE …/threads/{id}?recursive=true`. Without it, a
@@ -337,7 +386,7 @@ Hosted clients should load `/state` to restore `activeExecution` and `pendingReq
 
 ## Related Pages
 
-- [Host Profiles And Agents](../../concepts/host-profiles-and-agents.md)
+- [Hosted Runtimes And Agents](../../concepts/hosted-runtimes-and-agents.md)
 - [Stored Agent Definitions](stored-agent-definitions.md)
 - [Hosted Streaming API](hosted-streaming-api.md)
 - [ASP.NET OpenAPI Contracts](openapi-contract.md)

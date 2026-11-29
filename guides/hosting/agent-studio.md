@@ -18,7 +18,8 @@ var assistant = new AgentConfig()
     .WithOpenAI(model: "gpt-5-mini")
     .WithInstructions("You are a concise helpful assistant.");
 
-builder.Services.AddHPDAgent(assistant, runtime => runtime
+builder.Services.AddHPDAgentRuntime(runtime => runtime
+    .AddAgent("assistant", assistant)
     .WithFileSessionStore("App_Data/sessions")
     .WithAgentStore("App_Data/agents")
     .WithTracing());
@@ -47,8 +48,8 @@ durable home; without it, agents created in Studio live in memory until the host
 
 ## Code And Stored Agents
 
-A code agent is registered by the application, with `AddHPDAgent(...)` or `AddAgent(...)` in the
-runtime recipe, and is read-only. Its page shows its portable settings and lists each
+A code agent is registered by the application with `AddAgent(...)` in the runtime recipe, and is
+read-only. Its page shows its portable settings and lists each
 process-local part (kind, path, description, and details), such as a chat client instance or a
 native function. It has no edit or delete, and says why.
 

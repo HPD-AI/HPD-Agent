@@ -23,9 +23,10 @@ using HPD.Agent.AspNetCore;
 using HPD.Agent.AspNetCore.OpenApi;
 using HPD.Agent.Providers.OpenAI;
 
-builder.Services.AddHPDAgent("assistant", new AgentConfig()
-    .WithOpenAI(model: "gpt-5-mini")
-    .WithInstructions("You are a helpful assistant."));
+builder.Services.AddHPDAgentRuntime("assistant", runtime => runtime
+    .AddAgent("assistant", new AgentConfig()
+        .WithOpenAI(model: "gpt-5-mini")
+        .WithInstructions("You are a helpful assistant.")));
 builder.Services.AddHPDAgentOpenApi();
 
 var app = builder.Build();

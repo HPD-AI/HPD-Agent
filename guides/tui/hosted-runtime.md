@@ -19,17 +19,18 @@ var agent = new AgentConfig { Name = "Hosted TUI Agent" }
     .WithOpenAI(model: "gpt-5-mini")
     .WithInstructions("You are concise and helpful.");
 
-builder.Services.AddHPDAgent("tui-agent", agent, runtime => runtime
+builder.Services.AddHPDAgentRuntime("tui", runtime => runtime
+    .AddAgent("tui-agent", agent)
     .WithFileSessionStore(Path.Combine(dataRoot, "sessions"))
     .WithAgentStore(new JsonAgentStore(Path.Combine(dataRoot, "agents"))));
 
 var app = builder.Build();
-app.MapGroup("/hpd").MapHPDAgent("tui-agent");
+app.MapGroup("/hpd").MapHPDAgent("tui");
 await app.RunAsync();
 ```
 
-The server hosts one `AgentRuntime` for `tui-agent`, built from the recipe when the server starts,
-with the definition as its default agent under the id `tui-agent`. The recipe's stores keep
+The server hosts one `AgentRuntime` named `tui`, built from the recipe when the server starts. Its
+one code agent, `tui-agent`, is its default agent; the TUI names it in its runtime scope. The recipe's stores keep
 sessions, thread journals, and stored agents on disk across restarts.
 
 The TUI's hosted runtime does not call an in-process `AgentRuntime`. It sends HTTP requests to the mapped HPD Agent API.
@@ -87,7 +88,7 @@ Set `HostedAgentTuiRuntimeOptions.BaseAddress` to the HPD Agent API route root, 
 If your server maps the API at root:
 
 ```csharp
-app.MapHPDAgent("tui-agent");
+app.MapHPDAgent("tui");
 ```
 
 use:
@@ -99,7 +100,7 @@ BaseAddress = new Uri("http://127.0.0.1:5057/")
 If your server maps the API under a group:
 
 ```csharp
-app.MapGroup("/hpd").MapHPDAgent("tui-agent");
+app.MapGroup("/hpd").MapHPDAgent("tui");
 ```
 
 use:
@@ -137,15 +138,11 @@ Compaction arrives on the same observation stream as an appended `THREAD_HISTORY
 
 ## Scope Defaults
 
-If `DefaultScope` is not supplied, `HostedAgentTuiRuntime` defaults to:
-
-```text
-agentId: default
-sessionId: local-session
-threadId: main
-```
-
-For most hosted apps, pass the scope explicitly so the TUI starts on the intended agent, session, and thread.
+If `DefaultScope` is not supplied, `HostedAgentTuiRuntime` reads `GET /agents` and starts on the
+runtime's default agent, or on its only agent when it has one, in session `local-session` and thread
+`main`. A runtime with several agents and no default has no starting agent: resolving the initial
+target fails and names the agents, so pass a scope that names one. The runtime's registration name
+is not an agent id.
 
 `AgentTuiRuntimeScope` requires non-empty agent, session, and thread identifiers. The hosted runtime also rejects malformed endpoint payloads whose required identifier fields are missing or blank; it does not silently construct scopes with empty ids.
 

@@ -1,6 +1,6 @@
 # The runtime and its agents
 
-This pre-1.0 change separates the runtime from its agents. The runtime runs agents; an agent is a definition. `AgentRuntime`, built by `AgentRuntimeBuilder`, is one per application or host profile and answers every runtime-wide question. An agent is an `AgentConfig`, configured with its own `With...` methods and registered with `AddAgent(id, config)`. `AgentBuilder` is removed, and `Agent` is internal. It is breaking; there are no aliases.
+This pre-1.0 change separates the runtime from its agents. The runtime runs agents; an agent is a definition. `AgentRuntime`, built by `AgentRuntimeBuilder`, is one per application or hosted runtime and answers every runtime-wide question. An agent is an `AgentConfig`, configured with its own `With...` methods and registered with `AddAgent(id, config)`. `AgentBuilder` is removed, and `Agent` is internal. It is breaking; there are no aliases.
 
 Before:
 
@@ -137,13 +137,41 @@ Each method sets members of the definition and returns the same `AgentConfig`.
 | Before | After |
 | --- | --- |
 | `HPDAgentHost(Agent ...)`, `HPDAgentHost.Agent` | `HPDAgentHost(AgentRuntime runtime, ...)` or `HPDAgentHost(name, Func<CancellationToken, Task<AgentRuntime>> build, ...)`; `HPDAgentHost.Runtime` |
-| `AddHPDAgent(name, definition, Action<AgentBuilder>)` | `AddHPDAgent(name, definition, Action<AgentRuntimeBuilder>)`. The definition is the default agent, registered under the profile name (`default` for the unnamed profile); agent settings go on the definition, runtime settings in the recipe |
-| `AddHPDAgentFromFile`, `AddHPDAgentFromConfiguration` with `Action<AgentBuilder>` | Same, with `Action<AgentRuntimeBuilder>` |
+| `AddHPDAgent`, `AddHPDAgentFromFile`, `AddHPDAgentFromConfiguration` | `AddHPDAgentRuntime(name, Action<AgentRuntimeBuilder>)`; see [`AddHPDAgent` to `AddHPDAgentRuntime`](#addhpdagent-to-addhpdagentruntime) |
 | `WorkflowHostBinding.ConfigureAgent(identity, AgentBuilder)` | `ConfigureAgent(WorkflowNodeIdentity, AgentConfig)` and `ConfigureRuntime(string workflowName, AgentRuntimeBuilder)` |
 | `MultiAgent.AddAgent(id, Agent, ...)` with a prebuilt agent | Removed. `MultiAgent.AddAgent(id, AgentConfig, ...)` |
 | `MultiAgent.AddAgent(id, Action<AgentBuilder>, ...)` | `MultiAgent.AddAgent(id, Action<AgentConfig>, ...)` |
 | The TUI's `InMemoryAgentTuiRuntime(Agent, ...)` | `InMemoryAgentTuiRuntime(AgentRuntime, ...)`; it lists and changes agents through `runtime.Agents`. `AgentTuiAgentInfo` gains `Source` |
 | `RunEvals` and `RedTeamRunner` taking an `Agent` | They take an `AgentRuntime` |
+
+### `AddHPDAgent` to `AddHPDAgentRuntime`
+
+`AddHPDAgent` hosted one runtime per name but had an agent's shape: the name was both the runtime's key and its default agent's id, and a code agent was required. `AddHPDAgentRuntime` takes the runtime recipe only. Agents come from the recipe's `AddAgent(...)` calls under the usual default-agent rule, and the name is only the key `MapHPDAgent(name)` and keyed services select the runtime by.
+
+```csharp
+// Before
+builder.Services.AddHPDAgent("support", assistant, runtime => runtime
+    .WithFileSessionStore("./data")
+    .AddAgent("planner", planner));
+
+// After
+builder.Services.AddHPDAgentRuntime("support", runtime => runtime
+    .WithFileSessionStore("./data")
+    .AddAgent("assistant", assistant, isDefault: true)
+    .AddAgent("planner", planner));
+```
+
+| Before | After |
+| --- | --- |
+| `AddHPDAgent(name, definition, configure?, transport?)` | `AddHPDAgentRuntime(name, runtime => runtime.AddAgent(id, definition)..., transport?)`. The recipe is required |
+| `AddHPDAgent(definition, configure?, transport?)` (unnamed; agent id `default`) | `AddHPDAgentRuntime(runtime => runtime.AddAgent(id, definition)..., transport?)`. The agent id is the one you register |
+| `AddHPDAgentFromFile(name, path, configure?, transport?)` | `AddHPDAgentRuntime(name, (services, runtime) => runtime.AddAgent(id, HpdAgentConfigSerializer.ReadFileWithSource(path, services.GetRequiredService<ProviderComposition>())!))`; a file without provider-specific payloads can use `ReadFileWithSource(path)` in the plain recipe |
+| `AddHPDAgentFromConfiguration(name, section, configure?, transport?)` | `AddHPDAgentRuntime(name, (services, runtime) => runtime.AddAgent(id, HpdAgentConfigSerializer.Deserialize(section, services.GetRequiredService<ProviderComposition>())!))` |
+| The registration name was the default agent's id (`default` for the unnamed registration) | The name is not an agent id. An input naming it returns `404` unless an agent has that id |
+| A hosted runtime always had a code agent | A recipe can register none. That runtime serves only stored agents, has no default agent, and an input or fork that names no agent returns `400 AgentIdRequired` |
+| | Added: `AddHPDAgentRuntime(name, Action<IServiceProvider, AgentRuntimeBuilder>, transport?)` and its unnamed overload, for recipes that read application services |
+| | Added: `HpdAgentConfigSerializer.Deserialize(IConfiguration, ProviderComposition)` |
+| An input that named no agent in a runtime without a default threw `InvalidOperationException` | It throws `NoDefaultAgentException`, an `InvalidOperationException` |
 
 ## HTTP and clients
 
@@ -174,7 +202,8 @@ Studio reads agents, harnesses, and providers through the public client. Code an
 - **Code agents are never stored.** Building no longer writes the root definition to the agent store, with or without a configured store.
 - **One agent's settings stay with that agent.** Retry, circuit breaker, timeouts, error formatting and tracking, PII protection, image handling, and permission overrides configured on one definition no longer run for every agent of the runtime. A stored agent with the same settings gets the same parts as a code agent.
 - **The default agent is explicit.** The only code agent is the default; with several, exactly one is registered with `isDefault: true`. A runtime with no code agents has no default, and every input names its agent.
+- **A hosted runtime's name is not an agent id.** `AddHPDAgentRuntime` registers no agent of its own, so a hosted client that named the registration name as its agent, or relied on the unnamed registration's `default` agent, names the id its recipe registers. Without a configured scope, the hosted TUI starts on the runtime's default agent, read from `GET /agents`.
 - **A definition without a name takes its id.** An agent whose `Name` is unset carries its agent id as its name.
 - **Workflow node ids are agent ids.** A workflow builds one runtime on its first execution and registers every node definition under its node id; the first node is the default.
-- **Subagents run on the parent's runtime.** `SubAgent.FromConfig` registers its definition as a code agent; `SubAgent.FromAgentId` names a stored agent, checked when the parent agent is built.
+- **Subagents run on the parent's runtime.** `SubAgent.FromConfig` registers its definition as a code agent; `SubAgent.FromAgentId` names any agent the runtime knows, a code agent or a stored agent, checked when the parent agent is built.
 - **Smaller changes.** Strategies set with `WithFunctionRetryStrategy` and the others take effect when their section is enabled. `WithRetry` can be called more than once. `WithDefaultWebSearchProvider` must name a configured provider. Duplicate harness middleware overrides are refused when they are registered. Override clients of families other than chat follow their `ClientOverride` ownership.

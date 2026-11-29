@@ -17,7 +17,8 @@ var support = new AgentConfig { SystemInstructions = "You help with support requ
         model: builder.Configuration["Agent:Model"]!,
         apiKey: builder.Configuration["OpenAI:ApiKey"]);
 
-builder.Services.AddHPDAgent("support-agent", support);
+builder.Services.AddHPDAgentRuntime("support", runtime => runtime
+    .AddAgent("support-agent", support));
 
 builder.AddTeamsBot(options =>
 {

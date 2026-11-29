@@ -381,11 +381,11 @@ A subagent has three configuration sources. Every source still requires a stable
 | --- | --- | --- |
 | `SubAgent.FromConfig(...)` | The specialist is defined next to the parent harness. | HPD builds a child agent from the inline `AgentConfig`. Missing client families use ordinary immediate-parent inheritance, including configured families not yet constructed. |
 | `SubAgent.FromParent(...)` | The specialist should use the effective parent configuration. | HPD takes an immutable snapshot of the parent configuration as the child definition. Child harnesses can still extend it. |
-| `SubAgent.FromAgentId(...)` | The specialist is stored, managed, or reused outside this harness. | Names an agent in the runtime's agent store. The runtime builds and caches it like any other agent it runs, then runs it with the selected context, availability, and run-configuration policies. |
+| `SubAgent.FromAgentId(...)` | The specialist is an agent the runtime already runs, or is stored and managed outside this harness. | Names a code agent registered on the runtime or a stored agent in its agent store. The runtime builds and caches it like any other agent it runs, then runs it with the selected context, availability, and run-configuration policies. |
 
 `FromConfig` and `FromParent` definitions are code-owned. When the runtime builds the parent agent, it registers each harness subagent's definition under its `AgentId`, owned by the harness capability that declares it, and builds the child from it the first time it is needed. Nothing is written to the agent store, and the ids are reserved. `runtime.Agents.ListAsync()` shows them with `Source = Code`, `IsEditable = false`, and `Owner` naming the declaring capability, next to stored definitions.
 
-A `FromAgentId` subagent is checked when the parent agent is built: if the agent store has no definition with that id, building the parent fails. Create the stored definition first with `runtime.Agents.CreateAsync(...)`.
+A `FromAgentId` subagent is checked when the parent agent is built: if the id names neither a code agent of the runtime nor a stored agent, building the parent fails. Register the agent with `AddAgent`, or create the stored definition first with `runtime.Agents.CreateAsync(...)`.
 
 Inline config is best for local specialists that belong to one product surface.
 Stored agents are better when specialists are user-created, versioned,

@@ -3,7 +3,7 @@
 `HPD-Agent.MultiAgent.AspNetCore` projects installed multi-agent graph definitions into an ASP.NET
 Core surface for workflow discovery and durable run activation.
 
-This is separate from the single-agent hosted runtime. A normal host profile uses sessions,
+This is separate from the hosted runtime of `AddHPDAgentRuntime(...)`. A hosted runtime uses sessions,
 threads, inputs, and SSE. A multi-agent graph run uses HPD.Base durable activations.
 
 ## Current Surface
@@ -186,8 +186,8 @@ nodeId           one agent node inside the graph; also the agent id the workflow
 
 ## Application UI Versus Workflow UI
 
-Use a normal host profile plus its code and stored agents when the UI should show several independent
-agent chats side by side. Each chat runs one agent of the profile's runtime, addressed by
+Use a hosted runtime plus its code and stored agents when the UI should show several independent
+agent chats side by side. Each chat runs one agent of that runtime, addressed by
 `agentId + sessionId + threadId`, with its own SSE stream.
 
 Use the multi-agent activation surface when the application starts a graph run and the UI needs to
@@ -197,7 +197,7 @@ inspection and event delivery over the durable Graph/Base infrastructure because
 
 ## Related Pages
 
-- [Host Profiles And Agents](../../concepts/host-profiles-and-agents.md)
+- [Hosted Runtimes And Agents](../../concepts/hosted-runtimes-and-agents.md)
 - [Multi-Agent Overview](../multi-agent/overview.md)
 - [Workflow Events](../multi-agent/workflow-events.md)
 - [ASP.NET Core Hosting](aspnet-core.md)

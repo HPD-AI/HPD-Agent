@@ -16,15 +16,16 @@ var support = new AgentConfig { SystemInstructions = "You help with support requ
         model: builder.Configuration["Agent:Model"]!,
         apiKey: builder.Configuration["OpenAI:ApiKey"]);
 
-builder.Services.AddHPDAgent("support-agent", support, runtime => runtime
+builder.Services.AddHPDAgentRuntime("support", runtime => runtime
+    .AddAgent("support-agent", support)
     .WithFileSessionStore("./sessions"));
 
 var agentId = builder.Configuration["Agent:Id"] ?? "support-agent";
 ```
 
-`AddHPDAgent(...)` hosts one `AgentRuntime`. The definition is the runtime's default agent, registered under the profile name `support-agent`; the `runtime => ...` callback configures the runtime itself (stores, secrets, permissions, more agents with `AddAgent`). Adapters resolve that host's `HPDAgentHost` from dependency injection and run every platform conversation through `host.Runtime`.
+`AddHPDAgentRuntime(...)` hosts one `AgentRuntime`. The `runtime => ...` recipe registers its agents (here the code agent `support-agent`, its default) and configures the runtime itself (stores, secrets, permissions). Adapters resolve the unkeyed `HPDAgentHost`, which is the first registered runtime, from dependency injection and run every platform conversation through `host.Runtime`.
 
-Then add one or more platform adapters. The adapter `AgentId` names the agent that answers inbound platform messages. It must be the hosted default agent's id or a definition the runtime knows, such as a stored definition.
+Then add one or more platform adapters. The adapter `AgentId` names the agent that answers inbound platform messages. It must be an agent the runtime knows: a code agent the recipe registers or a stored definition. The runtime's registration name (`support`) is not an agent id.
 
 ## Platform Matrix
 

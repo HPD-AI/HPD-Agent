@@ -26,7 +26,7 @@ platform event, update, interaction, or activity
 
 The platform adapter owns incoming transport details. HPD owns the agent run, session, thread, event stream, tools, and middleware behavior.
 
-Adapters run on the hosted runtime registered with `AddHPDAgent(...)`. They resolve `HPDAgentHost` from dependency injection and use its one `AgentRuntime` (`host.Runtime`) for every platform conversation, so bot traffic shares stores, middleware, and agent definitions with the HTTP and UI surfaces. See [The Runtime And Its Agents](../../concepts/runtime-and-agents.md).
+Adapters run on the hosted runtime registered with `AddHPDAgentRuntime(...)`. They resolve the unkeyed `HPDAgentHost` (the first registered runtime) from dependency injection and use its one `AgentRuntime` (`host.Runtime`) for every platform conversation, so bot traffic shares stores, middleware, and agent definitions with the HTTP and UI surfaces. See [The Runtime And Its Agents](../../concepts/runtime-and-agents.md).
 
 Most hosted examples use ASP.NET because webhooks are the common deployment shape. The adapter core is transport-neutral: generated adapters implement `IBotAdapter.HandleAsync(BotInboundEnvelope, ...)`, and the ASP.NET route is a generated bridge that converts `HttpContext` into that envelope. Polling, socket, worker, or custom hosts can dispatch the same adapter without making the bot logic depend on ASP.NET.
 

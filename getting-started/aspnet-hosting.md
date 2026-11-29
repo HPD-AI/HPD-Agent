@@ -6,25 +6,24 @@ Use hosting when a web app, TypeScript client, TUI, or another process needs to 
 
 ## What You Are Creating
 
-`AddHPDAgent("getting-started-agent", definition, recipe)` creates one **host profile**. The
-definition is the runtime's default agent; the recipe is the same `AgentRuntimeBuilder` chain a
-console app uses, including its stores. Hosting builds one `AgentRuntime` from them when the app
-starts, and that runtime serves every session and thread. It can also run stored agent definitions
-created over HTTP; this first sample uses only the default agent, whose id is
-`getting-started-agent`.
+`AddHPDAgentRuntime("getting-started", recipe)` creates one **hosted runtime**. The recipe is the
+same `AgentRuntimeBuilder` chain a console app uses, including its agents and stores. Hosting builds
+one `AgentRuntime` from it when the app starts, and that runtime serves every session and thread.
+It can also run stored agent definitions created over HTTP; this first sample uses only the one code
+agent the recipe registers, `assistant`, which is the runtime's default agent.
 
 The resulting identities form a hierarchy:
 
 ```text
 ASP.NET application
-└── host profile: getting-started-agent
+└── hosted runtime: getting-started
     ├── AgentRuntime
-    ├── default and stored agent definitions
+    ├── code agent assistant (default) and stored agent definitions
     ├── sessions
     └── threads
 ```
 
-See [Host Profiles And Agents](../concepts/host-profiles-and-agents.md) for the full model.
+See [Hosted Runtimes And Agents](../concepts/hosted-runtimes-and-agents.md) for the full model.
 
 ## Create A Web App
 
@@ -56,7 +55,8 @@ var definition = new AgentConfig { Name = "Getting Started Agent" }
     .WithOpenAI(model: "gpt-5-mini")
     .WithInstructions("You are a hosted HPD Agent. Be concise and helpful.");
 
-builder.Services.AddHPDAgent("getting-started-agent", definition, runtime => runtime
+builder.Services.AddHPDAgentRuntime("getting-started", runtime => runtime
+    .AddAgent("assistant", definition)
     .WithFileSessionStore(Path.Combine(dataRoot, "sessions"))
     .WithAgentStore(new JsonAgentStore(Path.Combine(dataRoot, "agents"))));
 
@@ -64,7 +64,7 @@ var app = builder.Build();
 
 app.MapGet("/", () => "HPD Agent is hosted.");
 
-app.MapGroup("/hpd").MapHPDAgent("getting-started-agent");
+app.MapGroup("/hpd").MapHPDAgent("getting-started");
 
 app.Run();
 ```
@@ -109,7 +109,7 @@ curl http://localhost:5000/hpd/sessions/{sessionId}/threads
 ```
 
 Copy the thread `id` from the returned `main` thread and submit a message. The input names no
-agent, so the runtime's default agent, `getting-started-agent`, answers; add `"agentId"` to the body
+agent, so the runtime's default agent, `assistant`, answers; add `"agentId"` to the body
 to run another agent of the runtime:
 
 ```bash
@@ -137,15 +137,17 @@ You have now exercised the hosted path end to end. The deeper [Hosted Streaming 
 
 ## What Happens
 
-`AddHPDAgent(...)` registers a named host profile and installs the immutable provider composition
-generated from the provider packages referenced by this application. A hosted service calls
-`BuildAsync()` on the runtime when the app starts and disposes the runtime when the app stops.
-`BuildAsync()` validates the default agent against that composition, so a definition that names a
+`AddHPDAgentRuntime(...)` registers a named hosted runtime and installs the immutable provider
+composition generated from the provider packages referenced by this application. A hosted service
+runs the recipe and calls `BuildAsync()` on the runtime when the app starts, and disposes the runtime
+when the app stops. `BuildAsync()` validates each code agent against that composition, so a definition that names a
 provider the application does not reference stops the app at startup. The agent itself is built
 the first time it runs.
 
-The `AgentConfig` is the default agent. Its id is the registration name, `getting-started-agent`.
-It is a code agent: read-only over HTTP and never written to the agent store. `WithOpenAI(...)`
+`AddAgent("assistant", definition)` registers the `AgentConfig` as a code agent with the id
+`assistant`. As the only code agent, it is the default agent. The registration name,
+`getting-started`, selects the runtime in `MapHPDAgent(...)` and is not an agent id. A code agent is
+read-only over HTTP and never written to the agent store. `WithOpenAI(...)`
 selects its chat provider; agent settings belong on the definition.
 
 The recipe is applied once to build the runtime. `WithFileSessionStore(...)` creates a segmented `FileSessionStore` for hosted sessions
@@ -170,7 +172,7 @@ Choose a next track:
 | Track | Start Here |
 | --- | --- |
 | Build a web client | [Hosted Streaming API](../guides/hosting/hosted-streaming-api.md) and [TypeScript Client Events](../guides/events/typescript-client.md) |
-| Host multiple agents | [Host Profiles And Agents](../concepts/host-profiles-and-agents.md) and [Stored Agent Definitions](../guides/hosting/stored-agent-definitions.md) |
+| Host multiple agents | [Hosted Runtimes And Agents](../concepts/hosted-runtimes-and-agents.md) and [Stored Agent Definitions](../guides/hosting/stored-agent-definitions.md) |
 | Expose a workflow over HTTP | [ASP.NET Multi-Agent Workflows](../guides/hosting/multiagent-aspnet.md) |
 | Add real tool surfaces | [Author A Tool Harness](../guides/tools/author-a-tool-harness.md), [MCP Servers](../guides/tools/mcp-servers.md), and [OpenAPI Tools](../guides/tools/openapi-tools.md) |
 | Publish a contract or client | [ASP.NET OpenAPI Contracts](../guides/hosting/openapi-contract.md) |

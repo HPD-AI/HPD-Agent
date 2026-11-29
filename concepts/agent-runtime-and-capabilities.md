@@ -37,7 +37,7 @@ user input
 
 ## The Runtime And Its Agents
 
-An agent is an `AgentConfig`: a definition. The `AgentRuntime` runs agents. It is one per application or host profile and holds what every agent shares: the session, agent, and content stores, providers and secrets, host services, the event composition, shared middleware, and the execution owner of each thread. See [The Runtime And Its Agents](runtime-and-agents.md) for the full model.
+An agent is an `AgentConfig`: a definition. The `AgentRuntime` runs agents. It is one per application or hosted runtime and holds what every agent shares: the session, agent, and content stores, providers and secrets, host services, the event composition, shared middleware, and the execution owner of each thread. See [The Runtime And Its Agents](runtime-and-agents.md) for the full model.
 
 ```csharp
 var assistant = new AgentConfig()

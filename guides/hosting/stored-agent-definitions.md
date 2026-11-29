@@ -1,39 +1,45 @@
 # Stored Agent Definitions
 
 Stored agent definitions are agents a hosted application creates while it runs, beside the code
-agents registered on the runtime. A runtime route `agentId` must resolve to a code agent (the
-default agent, an agent the recipe adds with `AddAgent(...)`, or a harness subagent declared in
-code) or a stored agent; an unknown id returns `404`.
+agents registered on the runtime. A runtime route `agentId` must resolve to a code agent (an agent
+the recipe adds with `AddAgent(...)` or a harness subagent declared in code) or a stored agent; an
+unknown id returns `404`.
 
 The stored definition is not the running conversation. It tells the runtime how the agent with that
 id answers. Session and thread routes then select the durable conversation path, and input routes
 run that agent on the same runtime in the `agentId + sessionId + threadId` scope.
 
-## Host Profiles And Definitions
+## Hosted Runtimes And Definitions
 
-A **host profile** is one `AddHPDAgent(...)` registration. It hosts one `AgentRuntime`, built from
-the profile's default definition and runtime recipe, with the session store, agent store, and
-content store the recipe configures. That runtime knows its code agents and every definition in its
-agent store:
+A **hosted runtime** is one `AddHPDAgentRuntime(...)` registration. It hosts one `AgentRuntime`,
+built from its runtime recipe, with the code agents, session store, agent store, and content store
+the recipe configures. That runtime knows its code agents and every definition in its agent store:
 
 ```text
-host profile: assistant
-├── default agent: assistant (code)
+hosted runtime: support
+├── agent: assistant (code, default)
 ├── agent definition: researcher (stored)
 ├── agent definition: writer (stored)
 └── agent definition: reviewer (stored)
 ```
 
-- the `AddHPDAgent(...)` registration name selects the host profile
-- the `AgentConfig` passed to `AddHPDAgent(...)` is the default agent, registered under the
-  registration name (`default` for the unnamed registration)
-- the recipe's `AddAgent(id, config)` calls register more code agents
+- the `AddHPDAgentRuntime(...)` registration name selects the hosted runtime; it is not an agent id
+- the recipe's `AddAgent(id, config)` calls register the code agents; one of them is the default agent
 - the recipe's `WithAgentStore(...)` selects where stored definitions live; without it they are in memory
 - stored definitions are created through `POST /agents`
 
+A recipe can register no code agent at all. That runtime serves only stored agents, has no default
+agent, and refuses an input that names no agent with `400 AgentIdRequired`:
+
+```csharp
+builder.Services.AddHPDAgentRuntime("studio", runtime => runtime
+    .WithFileSessionStore("App_Data/studio/sessions")
+    .WithAgentStore("App_Data/studio/agents"));
+```
+
 Code agents are read-only and are never written to the agent store. Use
-[Host Profiles And Agents](../../concepts/host-profiles-and-agents.md) when deciding whether a new
-requirement needs another agent definition or another isolated profile, and
+[Hosted Runtimes And Agents](../../concepts/hosted-runtimes-and-agents.md) when deciding whether a new
+requirement needs another agent definition or another isolated runtime, and
 [The Runtime And Its Agents](../../concepts/runtime-and-agents.md) for code and stored agents.
 
 ## Definition Routes
@@ -180,7 +186,8 @@ over HTTP or through `runtime.Agents`. Omit the limits when the agent definition
 choices.
 
 ```csharp
-builder.Services.AddHPDAgent("assistant", definition, runtime => runtime
+builder.Services.AddHPDAgentRuntime("assistant", runtime => runtime
+    .AddAgent("assistant", definition)
     .WithDefinitionValidationLimits(new AgentConfigValidationLimits
     {
         MaximumAgenticIterations = 50,
@@ -236,11 +243,12 @@ Keep provider setup aligned with the provider docs. Chat model configuration liv
 
 ## Shared Runtime Customization
 
-The runtime recipe passed to `AddHPDAgent(...)` is not part of a stored definition. Hosting applies
-it once to build the profile's runtime:
+The runtime recipe passed to `AddHPDAgentRuntime(...)` is not part of a stored definition. Hosting
+applies it once to build the runtime:
 
 ```csharp
-builder.Services.AddHPDAgent("assistant", definition, runtime => runtime
+builder.Services.AddHPDAgentRuntime("assistant", runtime => runtime
+    .AddAgent("assistant", definition)
     .WithFileSessionStore("App_Data/assistant/sessions")
     .WithAgentStore("App_Data/assistant/agents"));
 ```
@@ -259,6 +267,6 @@ This is important for hosted UIs: a successful update does not mutate an already
 ## Related Pages
 
 - [The Runtime And Its Agents](../../concepts/runtime-and-agents.md)
-- [Host Profiles And Agents](../../concepts/host-profiles-and-agents.md)
+- [Hosted Runtimes And Agents](../../concepts/hosted-runtimes-and-agents.md)
 - [Agent Studio](agent-studio.md)
 - [Hosted Endpoints Reference](../../reference/hosted-endpoints.md)

@@ -4,7 +4,7 @@
 
 An agent is an `AgentConfig`: its name, instructions, model, tools, and policies. It is the same type whether it is written in code, read from a JSON or YAML file, kept in the agent store, or edited in Studio. You never build or hold an agent object.
 
-The `AgentRuntime` runs agents. There is one per application or host profile. It holds what every agent shares (the session, agent, and content stores, providers and secrets, host services, the event composition, shared middleware, and the execution owner of each thread) and answers every runtime-wide question.
+The `AgentRuntime` runs agents. There is one per application or hosted runtime. It holds what every agent shares (the session, agent, and content stores, providers and secrets, host services, the event composition, shared middleware, and the execution owner of each thread) and answers every runtime-wide question.
 
 ```text
 AgentConfig            one agent's definition: data, plus process-local parts only code can supply
@@ -138,9 +138,9 @@ The default agent runs inputs that name no agent:
 
 - When one code agent is registered, it is the default.
 - When several code agents are registered, exactly one must be registered with `isDefault: true`. None marked, or more than one, and `BuildAsync()` throws `InvalidOperationException`.
-- A runtime with no code agents has no default agent. Every input names its agent; an input that names none throws `InvalidOperationException`.
+- A runtime with no code agents has no default agent. Every input names its agent; an input that names none throws `NoDefaultAgentException` (an `InvalidOperationException`), and the hosted input route returns `400 AgentIdRequired`.
 
-A hosted profile's definition (`AddHPDAgent(definition, ...)`) is its runtime's default agent, registered under the profile name, or `default` for the unnamed profile. A multi-agent workflow's first node is the default agent of the workflow's runtime.
+A hosted runtime follows the same rule: its default agent is one of the code agents its `AddHPDAgentRuntime(...)` recipe registers, and the runtime's name is not an agent id. A multi-agent workflow's first node is the default agent of the workflow's runtime.
 
 An input that names an agent runs that agent, whichever agent ran the thread before: a thread keeps one history, and any agent can answer a turn. Control input aimed at a running execution, such as a permission response, reaches the agent that runs that execution.
 
@@ -228,8 +228,8 @@ foreach (var run in runs)
 ## Where Runtimes Come From
 
 - **Console and services:** `new AgentRuntimeBuilder()...BuildAsync()`, as above.
-- **ASP.NET Core:** `AddHPDAgent(definition, runtime => ...)` registers the definition as the default agent and applies the recipe to the profile's `AgentRuntimeBuilder`. `HPDAgentHost.Runtime` is the profile's runtime. See [Host Profiles And Agents](host-profiles-and-agents.md).
-- **Subagents:** a harness subagent runs on its parent's runtime. `SubAgent.FromConfig(...)` registers its definition as a code agent; `SubAgent.FromAgentId(...)` names a stored agent. See [Subagents](../guides/agents/subagents.md).
+- **ASP.NET Core:** `AddHPDAgentRuntime(name, runtime => ...)` applies the recipe, agents included, to the registration's `AgentRuntimeBuilder`. `HPDAgentHost.Runtime` is that runtime. See [Hosted Runtimes And Agents](hosted-runtimes-and-agents.md).
+- **Subagents:** a harness subagent runs on its parent's runtime. `SubAgent.FromConfig(...)` registers its definition as a code agent; `SubAgent.FromAgentId(...)` names any agent the runtime knows: a code agent or a stored agent. See [Subagents](../guides/agents/subagents.md).
 - **Multi-agent workflows:** each workflow builds one runtime on its first execution and registers every node definition under its node id, so node ids are agent ids. A `WorkflowHostBinding` adjusts each node definition with `ConfigureAgent(identity, definition)` and the workflow's runtime with `ConfigureRuntime(workflowName, builder)`. See [Build A Workflow](../guides/multi-agent/build-a-workflow.md).
 
 ## Related Pages

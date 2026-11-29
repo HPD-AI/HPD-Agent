@@ -77,7 +77,7 @@ can remain valid with zero threads after its last thread is deleted.
 | `PATCH` | `/sessions/{sessionId}/threads/{threadId}` | `UpdateThreadRequest` | `200 ThreadDto` | `404`, `400` |
 | `DELETE` | `/sessions/{sessionId}/threads/{threadId}?recursive=false` | none | `204` | `404`, `409`, `400` |
 
-`ForkThreadRequest` has `newThreadId`, `fromMessageId`, optional display metadata, tags, metadata, and an optional polymorphic `compaction` override. The override may inherit configured fork compaction, disable it, or apply an explicit `CompactionSpecification`.
+`ForkThreadRequest` has `newThreadId`, `fromMessageId`, optional display metadata, tags, metadata, and an optional polymorphic `compaction` override. The override may inherit configured fork compaction, disable it, or apply an explicit `CompactionSpecification`. Its `agentId` names the agent whose fork defaults apply; omitted, the default agent's apply, and a runtime without a default agent returns `400 AgentIdRequired`.
 
 `fromMessageId` is optional. A string forks through that committed message; `null` creates a root
 fork before any messages. `main` is deletable like any other thread. Deleting a thread with
@@ -165,9 +165,10 @@ Conflicts return `409` problems with a `code` extension:
 
 An updated stored agent takes effect on its next run.
 
-Each `AddHPDAgent(...)` registration hosts one runtime with one agent store. Its default agent is
-the `AgentConfig` passed at registration, with the registration name as its id (`default` for the
-unnamed registration). Code agents are never written to the agent store. Runtime requests resolve
+Each `AddHPDAgentRuntime(...)` registration hosts one runtime with one agent store. Its code agents
+are the ones its recipe registers with `AddAgent(...)`, and its default agent is one of them; the
+registration name is not an agent id. A runtime whose recipe registers no code agent lists only its
+stored agents and has no default agent. Code agents are never written to the agent store. Runtime requests resolve
 code and stored agents only and never synthesize, persist, or recreate one.
 
 ## Composition
@@ -194,7 +195,7 @@ Reading it builds no agent and reads no storage. The routes carry the OpenAPI ta
 
 A provider's `models` is empty unless the runtime was built with a model catalog
 (`WithProviderModelCatalog(...)` or `WithModelsDev(...)`). The event and input catalogs are the
-runtime's own composition, so a profile with its own event composition reports its own. Clients
+runtime's own composition, so a runtime with its own event composition reports its own. Clients
 compare `digest` with the digest they were generated against before decoding events.
 
 ## Content
@@ -225,8 +226,9 @@ SSE sends committed events after the requested applied cursor, catches up to the
 `/inputs` is the only semantic-input mutation route. Every input gets the same checks: an input
 type reserved for the runtime returns `400 InternalInput`, and a missing session, thread, or named
 agent returns `404`. The input's `agentId` selects the answering
-agent on the hosted runtime: the default agent, a code-owned subagent, or a stored definition. An
-unknown `agentId` returns `404`. A `UserMessagesInputEvent` returns `started` with a newly
+agent on the hosted runtime: a code agent, a code-owned subagent, or a stored definition. An input
+that names no agent runs on the default agent; a runtime without one returns `400 AgentIdRequired`.
+An unknown `agentId` returns `404`. A `UserMessagesInputEvent` returns `started` with a newly
 assigned execution id, or `steered` with the running execution id when it joined the running turn.
 A message that names a `threadExecutionId` returns `400 ThreadExecutionIdNotAllowed`. Other work
 returns `started`, or `409 ThreadExecutionActive` on a busy thread. A client tool result returns

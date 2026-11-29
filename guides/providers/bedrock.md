@@ -19,27 +19,28 @@ using HPD.Agent;
 using HPD.Agent.Providers.Bedrock;
 using Amazon.Runtime;
 
-var agent = await new AgentBuilder()
-    .WithBedrock(model: "anthropic.claude-3-5-sonnet-20240620-v1:0", region: "us-east-1")
+var assistant = new AgentConfig()
+    .WithBedrock(model: "anthropic.claude-3-5-sonnet-20240620-v1:0", region: "us-east-1");
+
+await using var runtime = await new AgentRuntimeBuilder()
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 
-var result = await agent.RunAsync("Write one sentence about Bedrock setup.");
+var result = await runtime.RunAsync("Write one sentence about Bedrock setup.");
 Console.WriteLine(result.Text);
 ```
 
 Runtime chat behavior such as model selection overrides, temperature, top-p, max output tokens, stop sequences, tools, structured output, and reasoning belongs in `Clients.Chat` or per-run `AgentRunConfig.Clients.Chat`:
 
 ```csharp
-var agent = await new AgentBuilder()
-    .WithBedrock(model: "anthropic.claude-3-5-sonnet-20240620-v1:0", region: "us-east-1")
-
-    .BuildAsync();
+var assistant = new AgentConfig()
+    .WithBedrock(model: "anthropic.claude-3-5-sonnet-20240620-v1:0", region: "us-east-1");
 ```
 
 `BedrockProviderConfig` is for AWS-native client construction:
 
 ```csharp
-var agent = await new AgentBuilder()
+var assistant = new AgentConfig()
     .WithBedrock(
         model: "anthropic.claude-3-5-sonnet-20240620-v1:0",
         region: "us-east-1",
@@ -56,8 +57,7 @@ var agent = await new AgentBuilder()
             bedrock.MaxRetryAttempts = 4;
             bedrock.RetryMode = RequestRetryMode.Adaptive;
             bedrock.DefaultConfigurationMode = DefaultConfigurationMode.CrossRegion;
-        })
-    .BuildAsync();
+        });
 ```
 
 The equivalent `Clients.Chat` shape is:

@@ -129,6 +129,6 @@ process.StandardInput.Close();
 This writes the effective canonical JSON exactly. Do not interpolate model
 arguments into an executable name, command line, or shell fragment.
 
-Exactly one registered runner must accept each visible script. Zero or multiple matches cause agent construction or reload validation to fail.
+Exactly one registered runner must accept each visible script. Zero or multiple matches cause building the agent or reload validation to fail.
 
 Scripts require permission by default. Activating a skill does not run its scripts. The runner always receives validated, detached effective JSON with declared defaults materialized. Generated contracts also expose their typed CLR value through `TryGet<T>` or `GetRequired<T>`. Ambient execution context, artifacts, package content, and injected services remain available.

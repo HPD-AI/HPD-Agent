@@ -1,11 +1,11 @@
 # Providers, Clients, And Secrets
 
-Providers connect an HPD agent to model clients. A provider package registers a provider key, such as `openai`, `anthropic`, or `ollama`. The agent configuration chooses a client family, usually `Clients.Chat`, and points that family at a provider key plus a model name.
+Providers connect an HPD agent to model clients. A provider package registers a provider key, such as `openai`, `anthropic`, or `ollama`, and the application's generated provider composition collects the providers of every referenced provider package. The agent configuration chooses a client family, usually `Clients.Chat`, and points that family at a provider key plus a model name.
 
 The same resolution model applies across providers:
 
-1. A fluent `AgentBuilder` helper writes a `ChatClientConfig` into `AgentConfig.Clients.Chat`.
-2. `BuildAsync()` records that configuration as the default and creates the secret-resolver chain. It does not create the chat client or resolve its credential.
+1. A fluent `AgentConfig` helper such as `WithOpenAI(...)` writes a `ChatClientConfig` into `AgentConfig.Clients.Chat`.
+2. `AgentRuntimeBuilder.BuildAsync()` checks that each code agent names a provider of the composition and creates the secret-resolver chain. It does not create the chat client or resolve its credential.
 3. Each `RunAsync(...)` resolves an effective provider, model, endpoint, construction options, request options, and authentication selection.
 4. The runtime lazily acquires and leases the matching chat client. Equivalent runs reuse a cached client; different construction identities acquire different clients.
 
@@ -15,12 +15,15 @@ For most applications, prefer fluent setup:
 using HPD.Agent;
 using HPD.Agent.Providers.OpenAI;
 
-var agent = await new AgentBuilder()
+var assistant = new AgentConfig()
     .WithOpenAI(model: "gpt-5-mini")
-    .WithInstructions("You are a concise helpful assistant.")
+    .WithInstructions("You are a concise helpful assistant.");
+
+await using var runtime = await new AgentRuntimeBuilder()
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 
-var result = await agent.RunAsync("Say hello in one sentence.");
+var result = await runtime.RunAsync("Say hello in one sentence.");
 Console.WriteLine(result.Text);
 ```
 
@@ -41,6 +44,14 @@ Configuration-based setup uses the same model, but writes the client selection d
 
 Current configuration belongs under `Clients`, with `Clients.Chat` for the primary chat model.
 
+## The Provider Composition
+
+The providers a runtime can use are the providers of the application's generated provider composition: one per referenced provider package. `runtime.Composition.Providers` lists them as `ProviderDescriptor` values (key, display name, aliases, client families, documentation link, secret names, and models), without building an agent or reading storage.
+
+A definition whose `clients.{family}.provider.key` names no provider of the composition (matched by key or alias, ignoring case) is refused with `agent_provider_unknown`: at `BuildAsync()` for a code agent, and when a stored definition is created or updated. A provider that does not implement the family is refused with `agent_provider_family_unsupported`. Reference the provider package to add a provider.
+
+`WithChatClient(client)` puts an existing `IChatClient` on the definition instead. It is a process-local part of the definition: every agent the runtime builds from that definition uses it, and the definition cannot be stored.
+
 ## Client Families
 
 `AgentConfig.Clients` has separate slots for different model client families:
@@ -59,11 +70,11 @@ Provider setup pages focus first on `Clients.Chat`. Some provider packages expos
 
 The family slot matters as much as the provider key. `openai` can mean chat, text-to-speech, speech-to-text, realtime, image generation, embeddings, or hosted files depending on the slot and referenced provider packages. `elevenlabs` can mean speech-to-text or text-to-speech, but not chat. A provider key is not a promise that every family exists.
 
-Provider selection does not replace the HPD runtime. The same `Agent` runtime still owns `RunAsync(...)`, tools, middleware, sessions, threads, events, permissions, compaction, hosting, and stored definitions.
+Provider selection does not replace the HPD runtime. The same `AgentRuntime` still owns `RunAsync(...)`, tools, middleware, sessions, threads, events, permissions, compaction, hosting, and stored definitions.
 
 ## Selection, Construction, And Request Options
 
-Provider selection identifies the provider, model, endpoint, and optional named authentication registration. Builder configuration supplies defaults; `AgentRunConfig` can replace them for one invocation.
+Provider selection identifies the provider, model, endpoint, and optional named authentication registration. The agent definition supplies defaults; `AgentRunConfig` can replace them for one invocation.
 
 Construction configuration is for values bound when a client is created, such as deployments, regions, API versions, SDK connection settings, and other provider-native constructor inputs. It is stored in the typed `ProviderConfig` payload on the selected family. Credentials are not provider configuration and are never serialized there.
 
@@ -93,10 +104,10 @@ provider settings belong under the typed `providerOptions` payload.
 
 ## Runtime Provider And Model Selection
 
-One built agent can use different chat providers and models on consecutive or concurrent runs:
+One agent can use different chat providers and models on consecutive or concurrent runs:
 
 ```csharp
-await agent.RunAsync("Use OpenAI", runConfig: new AgentRunConfig
+await runtime.RunAsync("Use OpenAI", runConfig: new AgentRunConfig
 {
     Clients = new AgentClientsConfig
     {
@@ -108,7 +119,7 @@ await agent.RunAsync("Use OpenAI", runConfig: new AgentRunConfig
     }
 });
 
-await agent.RunAsync("Use Anthropic", runConfig: new AgentRunConfig
+await runtime.RunAsync("Use Anthropic", runConfig: new AgentRunConfig
 {
     Clients = new AgentClientsConfig
     {
@@ -130,13 +141,15 @@ ignores the mismatch.
 
 ## Secret Resolution
 
-`BuildAsync()` creates and retains the default secret resolver chain:
+A literal key passed to a provider method, such as `WithOpenAI(model, apiKey)` or `WithProvider(key, model, apiKey)`, is used for that definition's client. Every other secret is read through the resolver chain that `BuildAsync()` creates and retains:
 
-1. explicit values registered by fluent provider helpers or `AddExplicitSecret(...)`
-2. a resolver supplied with `WithSecretResolver(...)`, or the normal environment and additional resolver sources
-3. configuration, when an `IConfiguration` is available
+1. environment variables, including each provider's documented aliases
+2. resolvers added with `AddSecretResolver(...)`, in order
+3. the application configuration: `appsettings.json`, the entry assembly's user secrets, and environment variables
 
-Explicit values passed to fluent setup remain runtime-only. Portable authentication
+`WithSecretResolver(...)` replaces the whole chain with one custom resolver. To resolve from an `IConfiguration` the application already has, add `AddSecretResolver(new ConfigurationSecretResolver(configuration))`.
+
+A literal key is a process-local part of the definition (`ExplicitApiKeyProviderAuthentication.FromLiteral`): HPD copies it, registers it in the runtime's secret registry when an agent with the definition is built, and clears it when the runtime is disposed. It is never stored or serialized, so a definition carrying one cannot be saved to the agent store. Portable authentication
 publishes only a secret key, account reference, or external-identity name; credential
 material is never serialized. Do not put credentials in `ProviderConfig` or custom
 headers.
@@ -150,7 +163,7 @@ Providers:openai:ApiKey
 
 Configuration capitalization is mechanical. Prefer the exact provider key in docs and examples unless a provider page lists a specific alias.
 
-Secret resolution happens when a run first needs a provider client, not while the agent is built. This means an application can build an agent without a provider or credential, and a configured default that is never selected never contacts its provider.
+Secret resolution happens when a run first needs a provider client, not during `BuildAsync()` or while the agent is built. This means an application can build a runtime without a credential, and a configured default that is never selected never contacts its provider.
 
 ## Setup Failures
 
@@ -165,7 +178,7 @@ using HPD.Agent.Providers;
 
 try
 {
-    await agent.RunAsync("Say hello.");
+    await runtime.RunAsync("Say hello.");
 }
 catch (Exception exception) when (exception is IClientSetupFailure setupFailure)
 {
@@ -186,7 +199,7 @@ Use the portable authentication union on `ProviderReference` when a host has ind
 using HPD.Agent;
 using HPD.Agent.Providers;
 
-await agent.RunAsync("Use the work credential", runConfig: new AgentRunConfig
+await runtime.RunAsync("Use the work credential", runConfig: new AgentRunConfig
 {
     Clients = new AgentClientsConfig
     {

@@ -47,7 +47,7 @@ using HPD.Agent.Providers.Audio.OpenAI;
 ```
 
 ```csharp
-var agent = await new AgentBuilder()
+var assistant = new AgentConfig()
     .WithOpenAITextToSpeech(
         model: "tts-1",
         voice: "nova",
@@ -56,8 +56,7 @@ var agent = await new AgentBuilder()
     .WithAudioRuntimeAttachment(audio =>
     {
         audio.AssistantOutputSynthesisMode = AssistantOutputSynthesisMode.FinalText;
-    })
-    .BuildAsync();
+    });
 ```
 
 Source defaults include:
@@ -110,11 +109,10 @@ using HPD.Agent.Providers.Audio.OpenAI;
 ```
 
 ```csharp
-var agent = await new AgentBuilder()
+var assistant = new AgentConfig()
     .WithOpenAISpeechToText(
         model: "whisper-1",
-        configure: options => options.Prompt = "Technical support call")
-    .BuildAsync();
+        configure: options => options.Prompt = "Technical support call");
 ```
 
 The helper only selects the speech-to-text client family. The audio runtime attachment still decides when finite audio input is transcribed and how committed transcripts are projected into the turn.
@@ -173,9 +171,8 @@ using HPD.Agent.Providers.Audio.OpenAI;
 ```
 
 ```csharp
-var agent = await new AgentBuilder()
-    .WithOpenAIRealtime(model: "gpt-realtime")
-    .BuildAsync();
+var assistant = new AgentConfig()
+    .WithOpenAIRealtime(model: "gpt-realtime");
 ```
 
 | Option | Default |

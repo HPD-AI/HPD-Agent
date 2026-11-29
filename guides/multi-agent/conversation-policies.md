@@ -24,7 +24,7 @@ if (!AgentEventCompositionHost.TryGetDefaultApplication(out var events))
 var sessionStore = new FileSessionStore("App_Data/sessions", events.Codec);
 ```
 
-Use the same store instance for the workflow and every prebuilt node agent.
+Pass this store to the workflow with `WithSessionStore(...)`. The workflow's runtime uses it for every node agent.
 
 ## Default
 
@@ -98,10 +98,9 @@ The workflow still creates threads according to the selected policy, but those t
 
 Conversation policies other than `None` require `WithSessionStore(...)`.
 
-Config-backed and inline-built node agents receive the workflow session store
-automatically. Prebuilt agents must already use that exact same store instance, otherwise
-the workflow fails early. This prevents one workflow run from scattering threads across
-multiple stores.
+A workflow is one runtime, and the workflow session store is that runtime's session
+store, so every node agent writes into it. One workflow run never scatters threads across
+multiple stores. When the workflow is hosted, the store comes from the host binding.
 
 The store must also use the same application event codec as the workflow. Do not manually
 pair a store created with a different or core-only codec.

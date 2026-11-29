@@ -55,15 +55,14 @@ using HPD.Agent.Providers.Audio.ElevenLabs;
 ```
 
 ```csharp
-var agent = await new AgentBuilder()
+var assistant = new AgentConfig()
     .WithElevenLabsSpeechToText(
         model: "scribe_v2",
         language: "en",
         configureOptions: options =>
         {
             options.Diarize = true;
-        })
-    .BuildAsync();
+        });
 ```
 
 The helper selects the speech-to-text client family. Audio runtime attachment still decides when finite audio input is transcribed and how committed transcripts are projected into the turn.
@@ -130,7 +129,7 @@ using HPD.Agent.Providers.Audio.ElevenLabs;
 ```
 
 ```csharp
-var agent = await new AgentBuilder()
+var assistant = new AgentConfig()
     .WithElevenLabsTextToSpeech(
         model: "eleven_turbo_v2_5",
         voice: "21m00Tcm4TlvDq8ikWAM",
@@ -143,8 +142,7 @@ var agent = await new AgentBuilder()
     .WithAudioRuntimeAttachment(audio =>
     {
         audio.AssistantOutputSynthesisMode = AssistantOutputSynthesisMode.FinalText;
-    })
-    .BuildAsync();
+    });
 ```
 
 ```json

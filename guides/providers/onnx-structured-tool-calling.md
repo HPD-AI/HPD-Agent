@@ -41,7 +41,7 @@ using HPD.Agent.Providers.OnnxRuntime;
 var modelPath = Environment.GetEnvironmentVariable("ONNX_MODEL_PATH")
     ?? "/absolute/path/to/onnx-genai-model";
 
-var agent = await new AgentBuilder()
+var assistant = new AgentConfig()
     .WithName("local-tool-agent")
     .WithInstructions("Use tools when the user asks for arithmetic.")
     .WithOnnxRuntime(
@@ -49,9 +49,7 @@ var agent = await new AgentBuilder()
         options =>
         {
             options.EnableStructuredToolCalling = true;
-        })
-
-    .BuildAsync();
+        });
 ```
 
 When disabled, the ONNX provider behaves like normal local text generation.
@@ -70,12 +68,11 @@ public sealed class MathTools
     public int Add(int a, int b) => a + b;
 }
 
-var agent = await new AgentBuilder()
+var assistant = new AgentConfig()
     .WithOnnxRuntime(modelPath, options =>
     {
         options.EnableStructuredToolCalling = true;
     })
-
     .WithToolHarness<MathTools>()
     .WithOptionsConfiguration(options =>
     {
@@ -83,8 +80,7 @@ var agent = await new AgentBuilder()
         options.ToolMode = ChatToolMode.RequireSpecific("Add");
         options.Temperature = 0;
         options.MaxOutputTokens = 96;
-    })
-    .BuildAsync();
+    });
 ```
 
 Native functions, selected harness functions, MCP tools, OpenAPI tools, subagent tools, multi-agent tools, and collapsed harness containers use the same rule: if HPD registers them into `ChatOptions.Tools` as function declarations, the ONNX adapter can describe them to the local model.

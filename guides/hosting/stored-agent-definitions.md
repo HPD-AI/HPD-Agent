@@ -1,18 +1,20 @@
 # Stored Agent Definitions
 
-Stored agent definitions are agent identities a hosted application creates at runtime, beside the
-definitions declared in code. A runtime route `agentId` must resolve to the default agent, a
-harness subagent declared in code, or a stored definition; an unknown id returns `404`.
+Stored agent definitions are agents a hosted application creates while it runs, beside the code
+agents registered on the runtime. A runtime route `agentId` must resolve to a code agent (the
+default agent, an agent the recipe adds with `AddAgent(...)`, or a harness subagent declared in
+code) or a stored agent; an unknown id returns `404`.
 
-The stored definition is not the running conversation. It tells the hosted runtime how the agent
-with that id answers. Session and thread routes then select the durable conversation path, and
-input routes run that agent on the same runtime in the `agentId + sessionId + threadId` scope.
+The stored definition is not the running conversation. It tells the runtime how the agent with that
+id answers. Session and thread routes then select the durable conversation path, and input routes
+run that agent on the same runtime in the `agentId + sessionId + threadId` scope.
 
 ## Host Profiles And Definitions
 
-A **host profile** is one `AddHPDAgent(...)` registration. It hosts one `Agent`, built from the
-profile's default definition and builder recipe, with the session store, agent store, and content
-store the recipe configures. That runtime knows every definition in its agent store:
+A **host profile** is one `AddHPDAgent(...)` registration. It hosts one `AgentRuntime`, built from
+the profile's default definition and runtime recipe, with the session store, agent store, and
+content store the recipe configures. That runtime knows its code agents and every definition in its
+agent store:
 
 ```text
 host profile: assistant
@@ -23,90 +25,162 @@ host profile: assistant
 ```
 
 - the `AddHPDAgent(...)` registration name selects the host profile
-- the `AgentConfig` passed to `AddHPDAgent(...)` is the default agent
-- the default agent's id is the registration name unless the recipe calls `WithAgentId(...)`
+- the `AgentConfig` passed to `AddHPDAgent(...)` is the default agent, registered under the
+  registration name (`default` for the unnamed registration)
+- the recipe's `AddAgent(id, config)` calls register more code agents
 - the recipe's `WithAgentStore(...)` selects where stored definitions live; without it they are in memory
-- additional definitions are created through `POST /agents`
+- stored definitions are created through `POST /agents`
 
-Use [Host Profiles And Agents](../../concepts/host-profiles-and-agents.md) when deciding whether a
-new requirement needs another agent definition or another isolated profile.
+Code agents are read-only and are never written to the agent store. Use
+[Host Profiles And Agents](../../concepts/host-profiles-and-agents.md) when deciding whether a new
+requirement needs another agent definition or another isolated profile, and
+[The Runtime And Its Agents](../../concepts/runtime-and-agents.md) for code and stored agents.
 
 ## Definition Routes
 
 | Operation | Route | Body | Success |
 | --- | --- | --- | --- |
-| Create definition | `POST /agents` | `CreateAgentRequest` | `201 StoredAgentDto` |
-| List definitions | `GET /agents` | none | `200 List<AgentSummaryDto>` |
-| Get definition | `GET /agents/{agentId}` | none | `200 StoredAgentDto` |
-| Update definition | `PATCH /agents/{agentId}` | `UpdateAgentRequest` | `200 StoredAgentDto` |
-| Delete definition | `DELETE /agents/{agentId}` | none | `204` |
+| Create a stored agent | `POST /agents` | `CreateAgentRequest` | `201 AgentDefinitionDto` |
+| List agents | `GET /agents` | none | `200 List<AgentDefinitionDto>` |
+| Get an agent | `GET /agents/{agentId}` | none | `200 AgentDefinitionDto` |
+| Update a stored agent | `PATCH /agents/{agentId}` | `UpdateAgentRequest` | `200 AgentDefinitionDto` |
+| Delete a stored agent | `DELETE /agents/{agentId}` | none | `204` |
 
-Create and update validate the supplied `AgentConfig`. `POST /agents` requires an explicit
-`agentId`; an id that already exists, in code or in the store, returns `409 AgentAlreadyExists`.
+Each route is the `runtime.Agents` read or write of the same name. `MapHPDAgentAdministrationApi(...)`
+and `MapHPDAgent(...)` map them. `POST /agents` requires an explicit `agentId`.
 
-## Code-Owned And Stored Definitions
+## Code And Stored Agents
 
-`GET /agents` lists both kinds of definition, code-owned first:
+`GET /agents` lists both kinds of agent, code agents first, as full `AgentDefinitionDto` values:
 
-- code-owned definitions are the default agent and harness subagents declared in code. Their
-  `source` is `AgentDefinitionSource.Code`, `isEditable` is `false`, and `createdAt` and
-  `updatedAt` are null.
-- stored definitions live in the agent store. Their `source` is `AgentDefinitionSource.Stored`
-  and `isEditable` is `true`.
+| Field | Meaning |
+| --- | --- |
+| `id` | The agent id inputs name |
+| `source` | `Code` or `Stored` |
+| `config` | The definition's portable part; the agent's name is `config.name` |
+| `processLocal` | One entry per process-local part a code agent carries (`path`, `kind`, `description`, `details`); empty for a stored agent |
+| `isDefault` | Whether the agent runs inputs that name no agent |
+| `isEditable` | `false` for a code agent, `true` for a stored agent |
+| `createdAt`, `updatedAt` | When a stored agent was created and last saved; null for a code agent |
+| `owner` | For a code agent, what declares it: `runtime` for an agent registered on the runtime builder, or the harness capability that declares a subagent |
+| `metadata` | A stored agent's metadata |
 
-Updating or deleting a code-owned id returns `409 AgentDefinitionReadOnly`. Change those
-definitions in code.
+A code agent's `config` leaves out what cannot be serialized, such as a chat client instance, a
+native function, or a client middleware delegate. `processLocal` describes each of those parts
+without exposing secrets, for example:
 
-Updates use optimistic concurrency. If the stored definition changes between the read and the
-write, the update returns `409 AgentDefinitionConcurrencyConflict`; refresh and retry.
-
-In-process, the same operations are on `agent.Definitions`:
-
-```csharp
-var definitions = host.Agent.Definitions;
-
-await definitions.CreateAsync("writer", new AgentConfig
+```json
 {
-    SystemInstructions = "Write clear, short drafts."
-});
-
-var all = await definitions.ListAsync();
-var writer = await definitions.GetAsync("writer");
-await definitions.UpdateAsync("writer", updatedConfig, expected: writer);
-await definitions.DeleteAsync("writer");
+  "path": "clients.Chat.override",
+  "kind": "client",
+  "description": "Chat client TracingChatClient (provider 'openai', model 'gpt-5-mini')",
+  "details": {
+    "family": "Chat",
+    "type": "MyApp.TracingChatClient",
+    "ownership": "transferred",
+    "provider": "openai",
+    "model": "gpt-5-mini"
+  }
+}
 ```
 
-Passing `expected` makes the in-process update optimistic too: it throws
-`AgentStoreConcurrencyException` when the stored definition changed after it was read. Creating,
-updating, or deleting a code-owned id throws `InvalidOperationException`.
+## Errors
+
+A definition the runtime refuses returns `400` with validation errors keyed by code. Each message
+names the definition path it is about:
+
+| Key | Meaning |
+| --- | --- |
+| `agent_provider_unknown` | `clients.{family}.provider.key` names no provider of the runtime's composition |
+| `agent_provider_family_unsupported` | The provider does not implement that client family |
+| `agent_harness_unknown` | `toolHarnesses[i].name` is not the exact activation identity of a harness of the composition |
+| `agent_harness_function_unknown` | `toolHarnesses[i].functions[j]` names a function the harness does not declare |
+| `agent_middleware_unknown` | `middlewares[i].name` names no middleware of the composition |
+| `agent_definition_process_local` | The definition carries a process-local part; this occurs in-process only, because process-local members do not deserialize from JSON |
+| `config` | Errors without a code of their own, such as shape errors and validation limits |
+
+```json
+{
+  "status": 400,
+  "errors": {
+    "agent_harness_unknown": [
+      "agent_harness_unknown: 'toolHarnesses[0].name' names harness 'WebSearchTools', which is not the exact activation identity of a harness of the runtime's composition. Did you mean 'HPD-Agent.Harness.WebSearch:HPD.Agent.Harness.WebSearch:WebSearchTools'?"
+    ]
+  }
+}
+```
+
+Read the identities a definition can name from [`GET /composition/harnesses`](../../reference/hosted-endpoints.md#composition),
+`/composition/providers`, and `/composition/middleware`.
+
+Conflicts return `409` problems whose `code` extension names the conflict:
+
+| `code` | When |
+| --- | --- |
+| `agent_definition_read_only` | `POST`, `PATCH`, or `DELETE` names a code agent's id. Change code agents in code. |
+| `agent_definition_exists` | `POST` names an id the agent store already has |
+| `agent_definition_changed` | The stored agent changed between the read and the write of a `PATCH`; read it again and retry |
+
+## In Process
+
+In-process, the same operations are on `runtime.Agents`:
+
+```csharp
+var agents = host.Runtime.Agents;
+
+await agents.CreateAsync("writer", new AgentConfig()
+    .WithOpenAI(model: "gpt-5-mini")
+    .WithInstructions("Write clear, short drafts."));
+
+var all = await agents.ListAsync();
+var writer = await agents.GetAsync("writer");
+await agents.UpdateAsync("writer", updatedConfig, expected: writer);
+await agents.DeleteAsync("writer");
+```
+
+`ListAsync` and `GetAsync` return `AgentDefinition` values with the same members as the DTO.
+`Validate(config)` returns the errors that keep a definition from being stored, without reading
+storage. `CreateAsync` and `UpdateAsync` throw `ValidationException` for those errors (its `Errors`
+start with the codes above), `AgentDefinitionProcessLocalException` for a definition that carries a
+process-local part, and `AgentDefinitionReadOnlyException` for a code agent's id, which
+`DeleteAsync` throws too. `CreateAsync` throws `AgentDefinitionExistsException` for a taken id.
+Passing `expected` makes the update optimistic: it throws `AgentStoreConcurrencyException` when the
+stored agent changed after it was read. Changing a stored agent retires its built instance, so the
+next run builds the new definition.
 
 `AgentConfig` is mutable, so copy a definition before changing it. `Clone()` returns an
-independent copy of the definition's data:
+independent copy:
 
 ```csharp
-var writer = await definitions.GetAsync("writer");
+var writer = await agents.GetAsync("writer");
 var updated = writer!.Config.Clone();
 updated.SystemInstructions = "Write clear, short drafts with a summary first.";
-await definitions.UpdateAsync("writer", updated, expected: writer);
+await agents.UpdateAsync("writer", updated, expected: writer);
 
 // A new agent based on an existing one.
-await definitions.CreateAsync("editor", writer.Config.Clone());
+await agents.CreateAsync("editor", writer.Config.Clone());
 ```
 
-Members marked `[JsonIgnore]` hold runtime objects rather than definition data and are not
-copied.
+A code agent's `Config` is already its portable part, so it can be duplicated as a stored agent the
+same way. The copy is a stored agent: it is editable, and it has none of the code agent's
+process-local parts, which the code agent's `ProcessLocal` list names:
+
+```csharp
+var assistant = await agents.GetAsync("assistant");
+await agents.CreateAsync("assistant-copy", assistant!.Config.Clone());
+```
 
 Core validation enforces structural validity, such as positive turn counts, nonnegative
 delays, valid URIs, and unique names. It does not impose fixed upper limits on operating
 budgets such as turns, retries, or circuit-breaker thresholds. An application that protects
 shared compute, billing, or availability sets runtime limits with
 `WithDefinitionValidationLimits(...)` in the recipe. The runtime then applies them to every
-definition it builds or writes: the default definition at startup, code-declared and stored
-definitions, and definitions created or updated over HTTP or through `agent.Definitions`. Omit
-the limits when the agent definition should own those choices.
+definition it registers or writes: code agents at startup and stored agents created or updated
+over HTTP or through `runtime.Agents`. Omit the limits when the agent definition should own those
+choices.
 
 ```csharp
-builder.Services.AddHPDAgent("assistant", definition, agent => agent
+builder.Services.AddHPDAgent("assistant", definition, runtime => runtime
     .WithDefinitionValidationLimits(new AgentConfigValidationLimits
     {
         MaximumAgenticIterations = 50,
@@ -114,14 +188,8 @@ builder.Services.AddHPDAgent("assistant", definition, agent => agent
     }));
 ```
 
-A definition that breaks a limit is refused with `400` and the error list over HTTP, and with
+A definition that breaks a limit is refused with `400` under the `config` key over HTTP, and with
 `ValidationException` in-process.
-
-## Summary Versus Full Definition
-
-`AgentSummaryDto` is intended for list views and omits the full config. `StoredAgentDto` includes the stored config and metadata for detail/editing views.
-
-Use the list route for catalogs and the detail route when you need to inspect or edit the definition.
 
 ## Create And Update Bodies
 
@@ -164,22 +232,22 @@ Update accepts a patch. Omitted sections stay unchanged; `metadata` replaces the
 }
 ```
 
-Keep provider setup aligned with the provider docs. Chat model configuration lives under `clients.chat`.
+Keep provider setup aligned with the provider docs. Chat model configuration lives under `clients.chat`, and the provider key must be one of `GET /composition/providers` (a key or an alias).
 
 ## Shared Runtime Customization
 
-The builder recipe passed to `AddHPDAgent(...)` is not part of a stored definition. Hosting applies
-it once to build the hosted runtime:
+The runtime recipe passed to `AddHPDAgent(...)` is not part of a stored definition. Hosting applies
+it once to build the profile's runtime:
 
 ```csharp
-builder.Services.AddHPDAgent("assistant", definition, agent =>
-    agent.WithOpenAI(model: "gpt-5-mini"));
+builder.Services.AddHPDAgent("assistant", definition, runtime => runtime
+    .WithFileSessionStore("App_Data/assistant/sessions")
+    .WithAgentStore("App_Data/assistant/agents"));
 ```
 
-Nothing in the recipe is written back into `/agents`. Middleware, stores, secrets, and provider
-authentication registered in the recipe belong to the runtime and reach every agent it runs.
-Settings that shape a definition, such as `WithOpenAI(...)` or `WithInstructions(...)`, apply to
-the default agent only. Each stored definition selects its own chat model under `clients.chat`.
+Nothing in the recipe is written back into `/agents`. Shared middleware, stores, secrets, and
+provider authentication registered in the recipe belong to the runtime and reach every agent it
+runs. Each stored definition selects its own chat model under `clients.chat`.
 
 ## Updates And Running Threads
 
@@ -187,3 +255,10 @@ An updated stored definition takes effect on that agent's next run. A deleted de
 recreated by runtime resolution; later inputs naming it return `404`.
 
 This is important for hosted UIs: a successful update does not mutate an already active thread execution in place, but it does affect the next run of that agent.
+
+## Related Pages
+
+- [The Runtime And Its Agents](../../concepts/runtime-and-agents.md)
+- [Host Profiles And Agents](../../concepts/host-profiles-and-agents.md)
+- [Agent Studio](agent-studio.md)
+- [Hosted Endpoints Reference](../../reference/hosted-endpoints.md)

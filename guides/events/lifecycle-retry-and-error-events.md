@@ -6,20 +6,20 @@ Use them for timelines, diagnostics, and operational visibility. Do not render e
 
 ## Message Turn Lifecycle
 
-A message turn is the user-facing unit of work for one run input.
+A message turn is the user-facing unit of work for one run input. Subscriptions are on the `AgentRuntime` and see the turns of every agent it runs; `AgentId` and `AgentName` tell them apart.
 
 ```csharp
-using var started = agent.Subscribe<MessageTurnStartedEvent>(evt =>
+using var started = runtime.Subscribe<MessageTurnStartedEvent>(evt =>
 {
     timeline.StartTurn(evt.TraceId, evt.AgentName);
 });
 
-using var finished = agent.Subscribe<MessageTurnFinishedEvent>(evt =>
+using var finished = runtime.Subscribe<MessageTurnFinishedEvent>(evt =>
 {
     timeline.FinishTurn(evt.TraceId, evt.Duration);
 });
 
-using var failed = agent.Subscribe<MessageTurnErrorEvent>(evt =>
+using var failed = runtime.Subscribe<MessageTurnErrorEvent>(evt =>
 {
     if (evt.ClientSetup is { } setup)
     {
@@ -60,12 +60,12 @@ Use `AgentTurnStartedEvent` and `AgentTurnFinishedEvent` for iteration-level tim
 `FunctionRetryEvent` reports a function retry. `ModelCallRetryEvent` reports a model/provider retry.
 
 ```csharp
-using var modelRetries = agent.Subscribe<ModelCallRetryEvent>(evt =>
+using var modelRetries = runtime.Subscribe<ModelCallRetryEvent>(evt =>
 {
     timeline.MarkModelRetry(evt.Attempt, evt.MaxRetries, evt.Delay);
 });
 
-using var functionRetries = agent.Subscribe<FunctionRetryEvent>(evt =>
+using var functionRetries = runtime.Subscribe<FunctionRetryEvent>(evt =>
 {
     timeline.MarkFunctionRetry(evt.FunctionName, evt.Attempt, evt.ExceptionType);
 });
@@ -95,7 +95,7 @@ Events are observability. They do not replace normal `try`/`catch` around applic
 ```csharp
 try
 {
-    await agent.RunAsync("Use the tools if needed.");
+    await runtime.RunAsync("Use the tools if needed.");
 }
 catch (Exception ex)
 {

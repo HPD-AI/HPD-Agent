@@ -14,11 +14,14 @@ Use fluent setup first:
 using HPD.Agent;
 using HPD.Agent.Providers.Mistral;
 
-var agent = await new AgentBuilder()
-    .WithMistral(model: "mistral-large-latest")
+var assistant = new AgentConfig()
+    .WithMistral(model: "mistral-large-latest");
+
+await using var runtime = await new AgentRuntimeBuilder()
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 
-var result = await agent.RunAsync("Write one sentence about Mistral setup.");
+var result = await runtime.RunAsync("Write one sentence about Mistral setup.");
 Console.WriteLine(result.Text);
 ```
 
@@ -44,10 +47,8 @@ Use `ChatClientConfig` for shared model-call behavior such as temperature, top-p
 Mistral reasoning models use the generic reasoning setting:
 
 ```csharp
-var agent = await new AgentBuilder()
-    .WithMistral(model: "mistral-large-latest")
-
-    .BuildAsync();
+var assistant = new AgentConfig()
+    .WithMistral(model: "mistral-large-latest");
 ```
 
 ## Mistral Request Options
@@ -62,14 +63,13 @@ Use `MistralChatRequestOptions` for Mistral-specific per-request fields that are
 | `CompletionCount` | Requests multiple completions for a single prompt. |
 
 ```csharp
-var agent = await new AgentBuilder()
+var assistant = new AgentConfig()
     .WithMistral(model: "mistral-large-latest")
     .WithMistralChatRequestOptions(mistral =>
     {
         mistral.SafePrompt = true;
         mistral.PromptCacheKey = "workspace-thread-1";
-    })
-    .BuildAsync();
+    });
 ```
 
 Per-run configuration uses the same type:

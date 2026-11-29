@@ -24,11 +24,14 @@ var fileSystemContext = new FileSystemContext(
     enableSearch: true,
     enableShell: false);
 
-var agent = await new AgentBuilder()
-    .WithPermissions()
+var assistant = new AgentConfig()
     .WithToolHarness<FileSystemTools>(
         options => options.UseDependency(fileSystemContext),
-        fileSystemContext)
+        fileSystemContext);
+
+await using var runtime = await new AgentRuntimeBuilder()
+    .WithPermissions()
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 ```
 
@@ -42,7 +45,7 @@ The generated constructor receives `FileSystemContext` through the common depend
 ```csharp
 var fileSystemTools = new FileSystemTools(fileSystemContext);
 
-builder.WithToolHarness(fileSystemTools);
+assistant.WithToolHarness(fileSystemTools);
 ```
 
 An explicit instance retains its captured context and cannot receive registration-time configuration or dependency overrides.

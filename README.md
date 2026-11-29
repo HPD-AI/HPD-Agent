@@ -5,15 +5,20 @@ HPD Agent is a .NET framework for building production agent applications.
 It gives you a small first-run API, then keeps the runtime surfaces explicit as your app grows: tools, sessions, threads, events, middleware, providers, hosted APIs, audio, bots, workflows, and evaluations.
 
 ```csharp
-var agent = await new AgentBuilder()
+var assistant = new AgentConfig()
     .WithOpenAI(model: "gpt-5-mini")
     .WithInstructions("You are a concise product assistant.")
-    .WithTool(new WeatherTools())
+    .WithToolHarness<WeatherTools>();
+
+await using var runtime = await new AgentRuntimeBuilder()
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 
-var result = await agent.RunAsync("What should I pack for Seattle?");
+var result = await runtime.RunAsync("What should I pack for Seattle?");
 Console.WriteLine(result.Text);
 ```
+
+An agent is an `AgentConfig`: data you write in code, read from a file, or store. The `AgentRuntime` runs agents: it holds what they share, such as stores, secrets, and shared middleware, builds each agent the first time it runs, and routes every input to the agent it names. See [The Runtime And Its Agents](concepts/runtime-and-agents.md).
 
 ## Why HPD Agent
 

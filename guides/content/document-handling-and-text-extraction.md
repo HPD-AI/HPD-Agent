@@ -36,11 +36,14 @@ if (!extraction.IsSuccess ||
 
 var document = await DocumentContent.FromFileAsync("report.pdf");
 
-var agent = await new AgentBuilder()
-    .WithChatClient(chatClient)
+var assistant = new AgentConfig()
+    .WithChatClient(chatClient);
+
+await using var runtime = await new AgentRuntimeBuilder()
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 
-await agent.RunAsync(new UserMessagesInputEvent
+await runtime.RunAsync(new UserMessagesInputEvent
 {
     Messages =
     [

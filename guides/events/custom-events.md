@@ -103,23 +103,23 @@ The context also carries the current function call id, function name, run config
 
 ## Subscribe To It
 
-Subscribe before the run starts:
+Subscribe on the `AgentRuntime` before the run starts. The subscription receives the event from every agent the runtime runs:
 
 ```csharp
-using var retrievalProgress = agent.Subscribe<RetrievalProgressEvent>(evt =>
+using var retrievalProgress = runtime.Subscribe<RetrievalProgressEvent>(evt =>
 {
     ui.UpdateRetrieval(evt.Query, evt.DocumentsScanned, evt.DocumentsMatched);
 });
 
-await agent.RunAsync("Find the latest support article for this issue.");
+await runtime.RunAsync("Find the latest support article for this issue.");
 ```
 
 Use `Subscribe<AgentEvent>(...)` when direct in-process code is building a generic event router, logger, hosted stream implementation, or trace view:
 
 ```csharp
-var codec = agent.Config!.EventComposition!.Codec;
+var codec = runtime.SessionStore.EventCodec;
 
-using var allEvents = agent.Subscribe<AgentEvent>(evt =>
+using var allEvents = runtime.Subscribe<AgentEvent>(evt =>
 {
     var json = codec.Serialize(evt);
     stream.Write(json);
@@ -172,15 +172,15 @@ public sealed record RetrievalCompletedEvent(
     int DocumentsMatched) : AgentEvent;
 ```
 
-Serialize through the codec selected for the agent:
+Serialize through the codec of the runtime's event composition, which its session store owns:
 
 ```csharp
-var codec = agent.Config!.EventComposition!.Codec;
+var codec = runtime.SessionStore.EventCodec;
 var json = codec.Serialize(new RetrievalProgressEvent("refund policy", 12, 3));
 ```
 
 There is no runtime `RegisterEventType` path for `AgentEvent` values. The event
-must be present in the selected application composition before the agent is
+must be present in the selected application composition when the runtime is
 built.
 
 For Native AOT, provide the source-generated JSON metadata required by the

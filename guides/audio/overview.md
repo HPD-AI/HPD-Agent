@@ -22,7 +22,7 @@ Input and output are separate choices. A user can send text, audio, or both; the
 
 The important distinction is that audio input, model input, assistant output, and durability are different axes. Audio does not always mean realtime, and realtime does not always mean audio-only.
 
-Audio runtime behavior is attached with `WithAudio()` or `WithAudioRuntimeAttachment(...)`.
+Audio runtime behavior is part of an agent's definition: `WithAudio()` and `WithAudioRuntimeAttachment(...)` are `AgentConfig` methods, and every agent the runtime builds from that definition gets the audio attachment. See [The Runtime And Its Agents](../../concepts/runtime-and-agents.md).
 
 ```csharp
 using HPD.Agent;
@@ -30,9 +30,12 @@ using HPD.Agent.Audio;
 ```
 
 ```csharp
-var agent = await new AgentBuilder()
+var assistant = new AgentConfig()
     .WithChatClient(chatClient)
-    .WithAudio()
+    .WithAudio();
+
+await using var runtime = await new AgentRuntimeBuilder()
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 ```
 

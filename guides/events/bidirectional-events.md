@@ -48,19 +48,19 @@ why an unanswered request stopped being actionable.
 
 ## Direct Subscribe And Respond
 
-In direct in-process code, subscribe before the run starts. When a request arrives, answer it by running a `RespondInputEvent` that carries the response:
+In direct in-process code, subscribe on the `AgentRuntime` before the run starts; the subscription sees requests from every agent the runtime runs. When a request arrives, answer it by running a `RespondInputEvent` that carries the response:
 
 ```csharp
 using HPD.Agent.Permissions;
 
-using var permissions = agent.Subscribe<PermissionRequestEvent>(
+using var permissions = runtime.Subscribe<PermissionRequestEvent>(
     async ValueTask (request) =>
     {
         var allow = request.Choices.Single(choice => choice.Id == "allow_once");
         var deny = request.Choices.First(choice => choice.Kind == PermissionDecisionKind.Deny);
         var approved = await ui.ConfirmAsync($"Allow {request.FunctionName}?");
 
-        await agent.RunAsync(new RespondInputEvent
+        await runtime.RunAsync(new RespondInputEvent
         {
             Response = new PermissionResponseEvent(
                 PermissionId: request.PermissionId,
@@ -70,13 +70,13 @@ using var permissions = agent.Subscribe<PermissionRequestEvent>(
         });
     });
 
-await agent.RunAsync("Clean up temporary files.");
+await runtime.RunAsync("Clean up temporary files.");
 ```
 
 The run returns `AgentInputResult.Responded`. A response that arrives late, after the waiter is gone, is reported rather than thrown:
 
 ```csharp
-var outcome = await agent.RunAsync(new RespondInputEvent { Response = response });
+var outcome = await runtime.RunAsync(new RespondInputEvent { Response = response });
 
 if (outcome is AgentInputResult.Responded { Result.Accepted: false } responded)
     logger.LogDebug("Response was not accepted: {Status}", responded.Result.Status);
@@ -84,7 +84,7 @@ if (outcome is AgentInputResult.Responded { Result.Accepted: false } responded)
 
 A `RespondInputEvent` whose `Response` is not an `IAgentResponseEvent` is rejected with `ArgumentException`.
 
-ASP.NET Core hosted clients do not call `agent.Subscribe(...)` or run `RespondInputEvent` directly. Canonical request events arrive through the hosted `/events` stream and currently answerable requests are also included in `/state`. Their response command is the hosted `/responses` route.
+ASP.NET Core hosted clients do not call `runtime.Subscribe(...)` or run `RespondInputEvent` directly. Canonical request events arrive through the hosted `/events` stream and currently answerable requests are also included in `/state`. Their response command is the hosted `/responses` route.
 
 ## Ask From Middleware
 
@@ -152,7 +152,7 @@ public async Task<string> BookMeeting(
 }
 ```
 
-In direct in-process code, the app handles the request in the same way: subscribe to `ClarificationRequestEvent`, ask the user, and send a `ClarificationResponseEvent` with the same request id. In ASP.NET Core hosted clients, observe or restore the request and return the response through the request's agent/session/thread route.
+In direct in-process code, the app handles the request in the same way: subscribe to `ClarificationRequestEvent`, ask the user, and send a `ClarificationResponseEvent` with the same request id. In ASP.NET Core hosted clients, observe or restore the request and return the response through the request's session/thread route.
 
 Responses sent through `RespondInputEvent` or the hosted `/responses` route must be events too. Use response records that inherit from `AgentEvent` and implement `IAgentResponseEvent`, as the built-in response events do.
 

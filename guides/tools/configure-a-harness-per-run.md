@@ -1,6 +1,6 @@
 # Configure A Harness Per Run
 
-`AgentRunConfig.Harnesses` changes only declared execution settings for one run. The partial override is captured before asynchronous execution and cannot mutate the built agent.
+`AgentRunConfig.Harnesses` changes only declared execution settings for one run. The partial override is captured before asynchronous execution and cannot change the agent's definition.
 
 ## JSON Or YAML
 
@@ -23,6 +23,8 @@ harnesses:
   ]
 }
 ```
+
+A run override names the harness by its exact activation identity or by its class name when that name is unique among the agent's selected harnesses.
 
 Supplying `maxResults` preserves every other agent setting:
 
@@ -56,7 +58,7 @@ runConfig.Harnesses
         MaxResults = 5
     });
 
-await agent.RunAsync(
+await runtime.RunAsync(
     "Find the API documentation",
     runConfig: runConfig);
 ```
@@ -192,14 +194,14 @@ Parent `AgentRunConfig.Harnesses` is never forwarded automatically. The child mu
 
 - Each accepted input captures its own immutable effective snapshot.
 - Concurrent runs cannot mutate one another’s harness settings.
-- A handle from a different built agent or harness owner is rejected.
+- A handle from a different agent or harness owner is rejected.
 - Run overrides do not replace constructor dependencies.
 - Run overrides do not recreate shared middleware resources.
 - Parent harness overrides do not propagate implicitly to a child; use `subAgentRunConfigs` for an explicit targeted child setting.
 - `SubAgentRunDefaults.Harnesses` provides explicit defaults for further descendants.
 - The internal agent and harness binding is runtime-only and is not serialized.
 
-This API changes harness settings for an execution. It is not a live configuration update for an already built `Agent`.
+This API changes harness settings for an execution. It is not a live configuration update for an agent the runtime already built. To change a stored agent's settings, update its definition with `runtime.Agents.UpdateAsync(...)`; the next run builds the new definition.
 
 ## Related
 

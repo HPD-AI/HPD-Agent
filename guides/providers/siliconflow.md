@@ -16,11 +16,14 @@ Use fluent chat setup first:
 using HPD.Agent;
 using HPD.Agent.Providers.SiliconFlow;
 
-var agent = await new AgentBuilder()
-    .WithSiliconFlow(model: "Qwen/Qwen3-32B")
+var assistant = new AgentConfig()
+    .WithSiliconFlow(model: "Qwen/Qwen3-32B");
+
+await using var runtime = await new AgentRuntimeBuilder()
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 
-var result = await agent.RunAsync("Write one sentence about SiliconFlow setup.");
+var result = await runtime.RunAsync("Write one sentence about SiliconFlow setup.");
 Console.WriteLine(result.Text);
 ```
 

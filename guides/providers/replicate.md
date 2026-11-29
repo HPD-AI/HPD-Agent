@@ -18,7 +18,7 @@ Use fluent image setup:
 using HPD.Agent;
 using HPD.Agent.Providers.Replicate;
 
-var agent = await new AgentBuilder()
+var assistant = new AgentConfig()
     .WithReplicateImageGeneration(
         model: "black-forest-labs/flux-schnell",
         configureOptions: options =>
@@ -28,8 +28,7 @@ var agent = await new AgentBuilder()
                 ["aspect_ratio"] = "16:9",
                 ["num_inference_steps"] = 4
             };
-        })
-    .BuildAsync();
+        });
 ```
 
 The equivalent family config is:
@@ -52,7 +51,7 @@ The equivalent family config is:
 `ReplicateImageOptions.Input` passes model-specific input fields to Replicate along with the prompt supplied in the image generation request:
 
 ```csharp
-var agent = await new AgentBuilder()
+var assistant = new AgentConfig()
     .WithReplicateImageGeneration(
         model: "black-forest-labs/flux-schnell",
         configureOptions: options =>
@@ -64,8 +63,7 @@ var agent = await new AgentBuilder()
             };
             options.TimeoutSeconds = 120;
             options.PollingIntervalSeconds = 2;
-        })
-    .BuildAsync();
+        });
 ```
 
 If you want to store the owner separately, set `ModelOwner` in `ReplicateProviderConfig` and use only the model name in `ModelName`.

@@ -11,18 +11,18 @@ Every bot host needs the normal HPD runtime first:
 ```csharp
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddHPDAgent(
-    "support-agent",
-    new AgentConfig { SystemInstructions = "You help with support requests." },
-    agent => agent
-        .WithOpenAI(
-            model: builder.Configuration["Agent:Model"]!,
-            apiKey: builder.Configuration["OpenAI:ApiKey"]));
+var support = new AgentConfig { SystemInstructions = "You help with support requests." }
+    .WithOpenAI(
+        model: builder.Configuration["Agent:Model"]!,
+        apiKey: builder.Configuration["OpenAI:ApiKey"]);
+
+builder.Services.AddHPDAgent("support-agent", support, runtime => runtime
+    .WithFileSessionStore("./sessions"));
 
 var agentId = builder.Configuration["Agent:Id"] ?? "support-agent";
 ```
 
-`AddHPDAgent(...)` hosts one agent whose id is the registration name, `support-agent`. Adapters resolve that host's `HPDAgentHost` from dependency injection and run every platform conversation on it.
+`AddHPDAgent(...)` hosts one `AgentRuntime`. The definition is the runtime's default agent, registered under the profile name `support-agent`; the `runtime => ...` callback configures the runtime itself (stores, secrets, permissions, more agents with `AddAgent`). Adapters resolve that host's `HPDAgentHost` from dependency injection and run every platform conversation through `host.Runtime`.
 
 Then add one or more platform adapters. The adapter `AgentId` names the agent that answers inbound platform messages. It must be the hosted default agent's id or a definition the runtime knows, such as a stored definition.
 
@@ -259,7 +259,7 @@ Each adapter turns platform identity into a thread key:
 - WhatsApp: phone number id plus user WhatsApp id.
 - Teams: conversation id plus service URL.
 
-`PlatformSessionMapper` maps that key to an HPD session and thread on the hosted agent. The first message creates the HPD session and thread; later messages in the same platform thread reuse them. The platform packages register the mapper; a custom host registers it with `services.TryAddPlatformSessionMapper()`.
+`PlatformSessionMapper` maps that key to an HPD session and thread on the hosted runtime. The first message creates the HPD session and thread; later messages in the same platform thread reuse them. The platform packages register the mapper; a custom host registers it with `services.TryAddPlatformSessionMapper()`.
 
 One adapter stream runs per platform thread at a time.
 

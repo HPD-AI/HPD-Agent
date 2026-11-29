@@ -23,10 +23,9 @@ using HPD.Agent.AspNetCore;
 using HPD.Agent.AspNetCore.OpenApi;
 using HPD.Agent.Providers.OpenAI;
 
-builder.Services.AddHPDAgent(
-    "assistant",
-    new AgentConfig { SystemInstructions = "You are a helpful assistant." },
-    agent => agent.WithOpenAI(model: "gpt-5-mini"));
+builder.Services.AddHPDAgent("assistant", new AgentConfig()
+    .WithOpenAI(model: "gpt-5-mini")
+    .WithInstructions("You are a helpful assistant."));
 builder.Services.AddHPDAgentOpenApi();
 
 var app = builder.Build();
@@ -51,6 +50,11 @@ The generated document includes:
 
 - stable operation IDs for hosted routes;
 - session, thread, content, execution, and runtime-state schemas;
+- agent definition schemas (`AgentDefinitionDto` with its process-local parts) and the
+  validation and conflict problems of the definition routes;
+- the composition routes under the `Composition` tag, with operation IDs
+  `ListCompositionProviders`, `ListCompositionHarnesses`, `ListCompositionMiddleware`,
+  `GetCompositionEvents`, and `GetCompositionInputs`;
 - the public input union;
 - permission, clarification, continuation, and client-tool response shapes;
 - multipart content upload and binary download;
@@ -58,7 +62,8 @@ The generated document includes:
 - the application event union, including custom output events;
 - event durability, required-durable, contract-digest, and module metadata;
 - client-tool provider WebSocket metadata;
-- the immutable agent event catalog;
+- the immutable agent event catalog, served by `GET /composition/events`; the
+  document's `x-hpd-event-catalog-operation` extension names `GetCompositionEvents`;
 - evaluation and multi-agent routes when those packages are mapped.
 
 The event union comes from the application event composition. An event type that

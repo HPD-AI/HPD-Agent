@@ -6,23 +6,23 @@ information, and deleted subject to graph-integrity and active-mutation rules.
 
 There are two public ways to work with threads:
 
-- Direct in-process `Agent` APIs, where your code calls methods on a built `Agent` that has a session store.
+- Direct in-process `AgentRuntime` APIs, where your code calls methods on the runtime, which owns the session store.
 - ASP.NET Core hosted APIs, where clients use HTTP routes and DTOs exposed by
   `MapHPDAgent(...)`.
 
-## Direct Agent API
+## Direct Runtime API
 
-Use direct APIs when your application owns the `Agent` instance:
+Use direct APIs when your application owns the `AgentRuntime`:
 
 ```csharp
-var sessionId = await agent.CreateSessionAsync("review-session");
+var sessionId = await runtime.CreateSessionAsync("review-session");
 
-await agent.RunAsync(
+await runtime.RunAsync(
     "Draft the first answer.",
     sessionId: sessionId,
     threadId: "main");
 
-var fork = await agent.ForkThreadAsync(
+var fork = await runtime.ForkThreadAsync(
     sessionId,
     sourceThreadId: "main",
     newThreadId: "short-answer",
@@ -30,7 +30,7 @@ var fork = await agent.ForkThreadAsync(
     new ThreadForkOptions { Name = "Short answer", Tags = ["draft"] });
 var forkId = fork.Target.ThreadId;
 
-await agent.CreateThreadAsync(
+await runtime.CreateThreadAsync(
     sessionId,
     threadId: "notes",
     name: "Notes",
@@ -39,7 +39,7 @@ await agent.CreateThreadAsync(
     metadata: new Dictionary<string, object?> { ["owner"] = "u-1" });
 ```
 
-Direct APIs use the builder's in-memory session store by default. `CreateSessionAsync(...)` creates an initial
+Direct APIs use the runtime's in-memory session store unless `AgentRuntimeBuilder` configures another. `CreateSessionAsync(...)` creates an initial
 thread named `main` for convenience. `CreateThreadAsync(...)` and `ForkThreadAsync(...)` write the name,
 description, tags, and metadata with the new thread, so it is never visible without them.
 `CreateThreadAsync(...)` throws `ThreadExistsException` when the session already has that thread id, and
@@ -58,7 +58,7 @@ fork groups. A fork group is one branch choice. It gathers a source thread and t
 diverge from the same message, so a UI can show "‹ 2 / 3 ›" on that message:
 
 ```csharp
-var graph = await agent.GetThreadGraphAsync(sessionId);
+var graph = await runtime.GetThreadGraphAsync(sessionId);
 foreach (var group in graph?.ForkGroups ?? [])
 {
     foreach (var member in group.Members)
@@ -74,7 +74,7 @@ The hosted `GET /sessions/{sessionId}/thread-graph` route and the TUI return the
 
 ## ASP.NET Core Hosted Routes
 
-Thread routes are scoped by `sessionId` and `threadId`; threads belong to no agent. Only fork names an agent in its route, because that agent's settings supply the fork's compaction defaults.
+Thread routes are scoped by `sessionId` and `threadId`; threads belong to no agent. Only fork names an agent, with an optional `agentId` in its body, because that agent's definition supplies the fork's compaction defaults; omitted, the default agent's. In process, `ThreadForkOptions.AgentId` does the same.
 
 | Operation | Route |
 | --- | --- |

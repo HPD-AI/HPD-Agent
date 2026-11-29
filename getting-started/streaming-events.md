@@ -4,7 +4,7 @@ This page prints assistant text as it arrives during a run.
 
 The public first-reader path uses direct in-process typed event subscriptions with `RunAsync(...)`.
 
-Continue in the same `HpdAgentQuickstart` folder from [Hello Agent](hello-agent.md). This page uses the same agent, but adds event subscriptions before the run.
+Continue in the same `HpdAgentQuickstart` folder from [Hello Agent](hello-agent.md). This page uses the same agent definition and runtime, but adds event subscriptions on the runtime before the run.
 
 ## Add Program.cs
 
@@ -12,16 +12,19 @@ Continue in the same `HpdAgentQuickstart` folder from [Hello Agent](hello-agent.
 using HPD.Agent;
 using HPD.Agent.Providers.OpenAI;
 
-var agent = await new AgentBuilder()
+var assistant = new AgentConfig()
     .WithOpenAI(model: "gpt-5-mini")
-    .WithInstructions("You are a concise helpful assistant.")
+    .WithInstructions("You are a concise helpful assistant.");
+
+await using var runtime = await new AgentRuntimeBuilder()
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 
-using var output = agent.Subscribe<TextDeltaEvent>(evt => Console.Write(evt.Text));
-using var finished = agent.Subscribe<MessageTurnFinishedEvent>(evt =>
+using var output = runtime.Subscribe<TextDeltaEvent>(evt => Console.Write(evt.Text));
+using var finished = runtime.Subscribe<MessageTurnFinishedEvent>(evt =>
     Console.WriteLine($"\nFinished in {evt.Duration.TotalMilliseconds:N0} ms"));
 
-_ = await agent.RunAsync("Write a three-line welcome for someone learning HPD Agent.");
+_ = await runtime.RunAsync("Write a three-line welcome for someone learning HPD Agent.");
 ```
 
 Run it:
@@ -32,15 +35,15 @@ dotnet run
 
 ## What Happens
 
-`agent.Subscribe<TextDeltaEvent>(...)` registers a handler for progressive assistant text. The sample writes each text delta to the console as the turn runs.
+`runtime.Subscribe<TextDeltaEvent>(...)` registers a handler for progressive assistant text. The sample writes each text delta to the console as the turn runs.
 
-`agent.Subscribe<MessageTurnFinishedEvent>(...)` registers a handler for turn completion. The sample prints the elapsed duration when the run finishes.
+`runtime.Subscribe<MessageTurnFinishedEvent>(...)` registers a handler for turn completion. The sample prints the elapsed duration when the run finishes.
 
 The `using var` declarations keep each subscription active until the end of the program and dispose the subscriptions afterward.
 
-`RunAsync(...)` still performs the turn. Event subscriptions observe what happens during the turn; they do not replace the run call.
+The runtime publishes the events of every agent it runs, so the subscriptions see the default agent's turn. `RunAsync(...)` still performs the turn. Event subscriptions observe what happens during the turn; they do not replace the run call.
 
-This page shows the direct `Agent` API. ASP.NET Core hosted clients observe committed activity through resumable SSE and submit input through hosted routes instead of calling `agent.Subscribe(...)` or `RunAsync(...)`.
+This page shows the direct in-process `AgentRuntime` API. ASP.NET Core hosted clients observe committed activity through resumable SSE and submit input through hosted routes instead of calling `runtime.Subscribe(...)` or `RunAsync(...)`.
 
 `result.Text` is still available after the run. In this sample, the text has already been written by the `TextDeltaEvent` handler, so the code does not print `result.Text` again.
 
@@ -53,7 +56,7 @@ Text streaming is the simplest event projection. Richer clients can group the sa
 Subscribe to the base `AgentEvent` type when you want to inspect or route every event:
 
 ```csharp
-using var all = agent.Subscribe<AgentEvent>(evt =>
+using var all = runtime.Subscribe<AgentEvent>(evt =>
 {
     Console.WriteLine($"{evt.GetType().Name} {evt.Metadata?.AgentChain.LastOrDefault()}");
 });

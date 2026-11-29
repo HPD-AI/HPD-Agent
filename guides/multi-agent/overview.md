@@ -14,7 +14,7 @@ A workflow has five moving parts:
 - events: workflow events plus normal child-agent events
 - conversation policy: optional session and thread routing for durable node transcripts
 
-Workflows have implicit `START` and `END` boundary nodes. At run time, each agent node receives workflow input, runs an HPD `Agent`, writes outputs, and lets downstream edges or nodes consume those outputs.
+Workflows have implicit `START` and `END` boundary nodes. At run time, each agent node receives workflow input, runs that node's agent, writes outputs, and lets downstream edges or nodes consume those outputs.
 
 ```text
 START
@@ -29,6 +29,7 @@ START
 
 ```csharp
 using HPD.Agent;
+using HPD.Agent.Providers.OpenAI;
 using HPD.Agent.Serialization;
 using HPD.MultiAgent;
 ```
@@ -36,23 +37,19 @@ using HPD.MultiAgent;
 ## Smallest Workflow
 
 ```csharp
-await using var drafter = await new AgentBuilder(new AgentConfig
+var drafter = new AgentConfig
 {
     Name = "Drafter",
     SystemInstructions = "Draft a concise answer.",
-})
-    .WithChatClient(chatClient)
-    .BuildAsync();
+}.WithOpenAI(model: "gpt-5-mini");
 
-await using var reviewer = await new AgentBuilder(new AgentConfig
+var reviewer = new AgentConfig
 {
     Name = "Reviewer",
     SystemInstructions = "Improve the draft for clarity and correctness.",
-})
-    .WithChatClient(chatClient)
-    .BuildAsync();
+}.WithOpenAI(model: "gpt-5-mini");
 
-var workflow = await AgentWorkflow.Create()
+await using var workflow = await AgentWorkflow.Create()
     .WithName("DraftAndReview")
     .AddAgent("draft", drafter, node => node.WithOutputKey("draft"))
     .AddAgent("review", reviewer, node => node.WithInputKey("draft"))
@@ -60,7 +57,9 @@ var workflow = await AgentWorkflow.Create()
     .BuildAsync();
 ```
 
-`BuildAsync()` creates a runnable workflow instance. A config-backed node can be built lazily, but direct `RunAsync(...)` and `ExecuteStreamingAsync(...)` execution still needs that node to resolve a provider client. When a workflow is exposed through `[MultiAgent]`, a child without its own provider can inherit the invoking parent agent's client.
+Each node is an `AgentConfig`, the same definition you register on an `AgentRuntime` (see [The Runtime And Its Agents](../../concepts/runtime-and-agents.md)). A workflow is one runtime: on first execution it builds an `AgentRuntime`, registers every node definition under its node id (the first node is the runtime's default agent), and builds each node agent through it. Node ids are agent ids, so executions and events from a node carry the node id as their `AgentId`.
+
+`BuildAsync()` validates the graph and returns a runnable workflow instance; it builds no agent. Direct `RunAsync(...)` and `ExecuteStreamingAsync(...)` execution needs each node to resolve a provider client. When a workflow is exposed through `[MultiAgent]`, a child without its own provider can inherit the invoking parent agent's client. Dispose the workflow instance to dispose its runtime.
 
 By default, workflow data flows through node outputs and live events. Add a conversation policy when node agent transcripts should be written into HPD sessions and threads:
 
@@ -80,7 +79,7 @@ var workflow = await AgentWorkflow.Create()
     .BuildAsync();
 ```
 
-The session store must use the host's generated event codec. Prebuilt node agents must use that exact same store. Durable graph execution and restart recovery are owned by HPD Base activations rather than by the session store.
+The session store must use the host's generated event codec; the workflow runtime uses it for every node agent. Without a session store the workflow runtime keeps sessions in memory. Durable graph execution and restart recovery are owned by HPD Base activations rather than by the session store.
 
 ## Run And Observe
 

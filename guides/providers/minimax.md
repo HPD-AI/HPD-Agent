@@ -16,11 +16,14 @@ Use fluent chat setup first:
 using HPD.Agent;
 using HPD.Agent.Providers.MiniMax;
 
-var agent = await new AgentBuilder()
-    .WithMiniMax(model: "MiniMax-M3")
+var assistant = new AgentConfig()
+    .WithMiniMax(model: "MiniMax-M3");
+
+await using var runtime = await new AgentRuntimeBuilder()
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 
-var result = await agent.RunAsync("Write one sentence about MiniMax setup.");
+var result = await runtime.RunAsync("Write one sentence about MiniMax setup.");
 Console.WriteLine(result.Text);
 ```
 

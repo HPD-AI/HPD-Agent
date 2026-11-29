@@ -10,22 +10,25 @@ Continue in the same `HpdAgentQuickstart` folder from [Hello Agent](hello-agent.
 using HPD.Agent;
 using HPD.Agent.Providers.OpenAI;
 
-var agent = await new AgentBuilder()
+var assistant = new AgentConfig()
     .WithOpenAI(model: "gpt-5-mini")
-    .WithInstructions("You are a concise helpful assistant.")
+    .WithInstructions("You are a concise helpful assistant.");
+
+await using var runtime = await new AgentRuntimeBuilder()
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 
-var sessionId = await agent.CreateSessionAsync("getting-started-chat");
+var sessionId = await runtime.CreateSessionAsync("getting-started-chat");
 const string threadId = "main";
 
-var first = await agent.RunAsync(
+var first = await runtime.RunAsync(
     "My project is called Atlas. Remember that.",
     sessionId,
     threadId);
 
 Console.WriteLine(first.Text);
 
-var second = await agent.RunAsync(
+var second = await runtime.RunAsync(
     "What is my project called?",
     sessionId,
     threadId);

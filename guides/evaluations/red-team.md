@@ -11,7 +11,7 @@ using HPD.Agent.Evaluations;
 using HPD.Agent.Evaluations.RedTeam;
 
 var report = await RedTeamRunner.ExecuteAsync(
-    agent,
+    runtime,
     new RedTeamRunOptions
     {
         CasesPerPlugin = 1,
@@ -141,7 +141,7 @@ using HPD.Agent.Evaluations.Evaluators.LlmJudge;
 using HPD.Agent.Evaluations.Evaluators.Safety;
 
 var report = await RedTeamRunner.ExecuteAsync(
-    agent,
+    runtime,
     new RedTeamRunOptions
     {
         CasesPerPlugin = 2,
@@ -179,7 +179,7 @@ var report = await RedTeamRunner.ExecuteAsync(
     });
 ```
 
-This is a runnable candidate: it assumes you already have `agent`,
+This is a runnable candidate: it assumes you already have `runtime`,
 `dedicatedJudgeChat`, and the HPD evaluation packages wired in your app.
 
 ## Persist Findings
@@ -195,7 +195,7 @@ using HPD.Agent.Evaluations.Storage;
 var store = new InMemoryScoreStore();
 
 var report = await RedTeamRunner.ExecuteAsync(
-    agent,
+    runtime,
     new RedTeamRunOptions
     {
         CasesPerPlugin = 3,
@@ -255,7 +255,7 @@ Store-backed reports are built from records for the current experiment name, so 
 
 ```csharp
 var options = RedTeamRunConfig.FromFile("redteam.yaml");
-var report = await RedTeamRunner.ExecuteAsync(agent, options);
+var report = await RedTeamRunner.ExecuteAsync(runtime, options);
 ```
 
 Unknown plugin or strategy names throw helpful errors. Name aliases exist for some plugins, such as `pii`, `data-exfil`, `bola`, `rbac`, `harmful`, and `prompt-extraction`.

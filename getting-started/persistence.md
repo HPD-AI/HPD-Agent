@@ -10,9 +10,9 @@ HPD Agent supplies in-memory storage automatically when your app leaves storage 
 | --- | --- | --- |
 | Session | `InMemorySessionStore` | Sessions, threads, and their event history |
 | Content | `InMemoryContentStore` | Uploads and generated artifacts |
-| Agent | `InMemoryAgentStore` | Reusable agent definitions |
+| Agent | `InMemoryAgentStore` | Stored agent definitions |
 
-For in-process agents, the builder uses the agent store when it resolves stored definitions or materializes stored subagents. ASP.NET Core hosting supplies all three defaults per hosting profile. In-memory data lasts for the life of the process. Configure durable implementations for the data you want to keep across restarts.
+The runtime keeps the agents you register with `AddAgent` in memory and never writes them to the agent store. The agent store holds stored agents: definitions created at run time through `runtime.Agents` or the hosted agent routes, which the runtime can run and stored subagents can name. ASP.NET Core hosting supplies all three defaults per hosting profile. In-memory data lasts for the life of the process. Configure durable implementations for the data you want to keep across restarts.
 
 ## Add Program.cs
 
@@ -22,18 +22,23 @@ using HPD.Agent.Providers.OpenAI;
 
 var dataRoot = Path.Combine(Directory.GetCurrentDirectory(), ".hpd-data");
 
-var agent = await new AgentBuilder()
+var assistant = new AgentConfig()
     .WithOpenAI(model: "gpt-5-mini")
-    .WithInstructions("You are a concise helpful assistant.")
+    .WithInstructions("You are a concise helpful assistant.");
+
+await using var runtime = await new AgentRuntimeBuilder()
     .WithFileSessionStore(Path.Combine(dataRoot, "sessions"))
     .WithAgentStore(Path.Combine(dataRoot, "agents"))
     .WithContentStore(new LocalFileContentStore(Path.Combine(dataRoot, "content")))
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 
-var sessionId = await agent.CreateSessionAsync("getting-started-persistence");
+var sessionId = "getting-started-persistence";
+if (await runtime.SessionStore.LoadSessionAsync(sessionId) is null)
+    await runtime.CreateSessionAsync(sessionId);
 const string threadId = "main";
 
-var result = await agent.RunAsync(
+var result = await runtime.RunAsync(
     "Remember that my workspace name is Northstar.",
     sessionId,
     threadId);
@@ -56,7 +61,7 @@ find .hpd-data -maxdepth 3 -type f
 
 ## You Succeeded If
 
-You should see files under `.hpd-data/sessions`, and possibly `.hpd-data/agents` or `.hpd-data/content` depending on what the run created.
+You should see files under `.hpd-data/sessions`. `.hpd-data/agents` stays empty until you store an agent, and `.hpd-data/content` fills as the runtime stores uploads or artifacts.
 
 ## What Happens
 
@@ -64,22 +69,39 @@ You should see files under `.hpd-data/sessions`, and possibly `.hpd-data/agents`
 
 The session store saves session metadata and canonical thread journals. Messages, thread metadata, run lifecycle, and thread-scoped middleware state are projected from committed events. Explicitly configuring a session store enables canonical commit before hosted or replayable publication.
 
-`CreateSessionAsync(...)` returns the new session ID and creates the default `main` thread.
+`CreateSessionAsync(...)` returns the new session ID and creates the default `main` thread. It throws when the session already exists, so the sample creates the session only on the first run and continues it on later runs.
 
-`agent.SessionStore` is the store the agent runs against, the configured one or the in-memory store it owns. Read, search, and update session and thread data through its extensions:
+`runtime.SessionStore` is the store the runtime runs against, the configured one or the in-memory store it owns. Read, search, and update session and thread data through its extensions:
 
 ```csharp
-var store = agent.SessionStore;
+var store = runtime.SessionStore;
 var recent = await store.SearchSessionsAsync(new SessionSearch { Metadata = { ["user"] = "u-123" }, Take = 20 });
 await store.UpdateSessionAsync(sessionId, new Dictionary<string, object?> { ["title"] = "Q3 analysis" });
 await store.UpdateThreadAsync(sessionId, "main", name: "Analysis", tags: ["keep"]);
 ```
 
-Search returns the most recently active sessions first. A `null` metadata value removes that key. Deleting and forking go through the agent (`DeleteSessionAsync`, `DeleteThreadAsync`, `ForkThreadAsync`) because they check for active executions.
+Search returns the most recently active sessions first. A `null` metadata value removes that key. Deleting and forking go through the runtime (`DeleteSessionAsync`, `DeleteThreadAsync`, `ForkThreadAsync`) because they check for active executions.
 
 `WithAgentStore(path)` creates a `JsonAgentStore`.
 
-The agent store saves reusable agent definitions. This matters for hosted agents, stored subagents, and systems where agent definitions can be edited or selected at runtime.
+The agent store saves stored agents: definitions created, updated, and deleted while the application runs. This matters for hosted agents, stored subagents, and systems where users edit or select agent definitions at runtime. The `assistant` registered with `AddAgent` is a code agent: it is read-only, lives in memory, and is never written to the store. To store a definition, create it through `runtime.Agents` and run it by id:
+
+```csharp
+if (await runtime.Agents.GetAsync("reviewer") is null)
+{
+    await runtime.Agents.CreateAsync("reviewer", new AgentConfig()
+        .WithOpenAI(model: "gpt-5-mini")
+        .WithInstructions("Review the previous answer for accuracy and tone."));
+}
+
+var review = await runtime.RunAsync(
+    "Review your last answer.",
+    sessionId,
+    threadId,
+    agentId: "reviewer");
+```
+
+`CreateAsync(...)` validates the definition and refuses one with process-local parts, such as a chat client instance or a native function, because those cannot be serialized. A stored id cannot reuse a code agent's id.
 
 `WithContentStore(...)` configures framework-managed content storage for uploads, artifacts, and internal content references.
 

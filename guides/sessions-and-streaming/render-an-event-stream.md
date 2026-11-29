@@ -12,21 +12,21 @@ HPD sends events linearly. Your app chooses a projection:
 
 ## Subscribe Locally
 
-For local agents, subscribe before `RunAsync(...)`:
+For in-process agents, subscribe on the `AgentRuntime` before `RunAsync(...)`. A runtime subscription observes the runs of every agent the runtime runs:
 
 ```csharp
-using var events = agent.Subscribe<AgentEvent>(evt =>
+using var events = runtime.Subscribe<AgentEvent>(evt =>
 {
     Render(evt);
 });
 
-var result = await agent.RunAsync("Review this answer.");
+var result = await runtime.RunAsync("Review this answer.");
 ```
 
 Use typed subscriptions when one event family is all you need:
 
 ```csharp
-using var text = agent.Subscribe<TextDeltaEvent>(evt =>
+using var text = runtime.Subscribe<TextDeltaEvent>(evt =>
 {
     transcript.Append(evt.MessageId, evt.Text);
 });
@@ -106,13 +106,45 @@ Examples:
 - Use `Metadata.AgentChain` to label child agent output when it is present.
 - Use `TraceId`, `SpanId`, and `ParentSpanId` for trace views, but do not require every event to have span data.
 
+## Replay, Then Follow Live
+
+A client that opens on an existing thread renders its history and then keeps up with new events. `store.ReadThreadDeliveriesAsync` replays a thread's journal as the same `AgentEventDelivery` values that a routed `Subscribe` inbox yields, so one handler serves both:
+
+```csharp
+var thread = new ThreadKey(sessionId, "main");
+
+// Subscribe first so no event is missed between the replay and the live stream.
+await using var live = runtime.Subscribe(thread, AgentEventHierarchy.ThreadAndDescendants);
+
+var head = (await runtime.Executions.GetStateAsync(thread))!.Head;
+await foreach (var batch in runtime.SessionStore.ReadThreadDeliveriesAsync(
+    thread,
+    new ThreadEventReadRequest(ThreadJournalCursor.Start, head.SequenceNumber)))
+{
+    foreach (var delivery in batch.Deliveries)
+        Render(delivery);
+}
+
+await foreach (var delivery in live.Reader.ReadAllAsync())
+{
+    var evt = delivery.Event;
+    var replayed = delivery.Route.Origin == thread &&
+                   evt.ThreadSequenceNumber > 0 &&
+                   evt.ThreadSequenceNumber <= head.SequenceNumber;
+    if (!replayed)
+        Render(delivery);
+}
+```
+
+Replay stops at the head captured before it starts. The inbox may also hold events up to that head, so the loop skips the thread's own events at or below it. Each delivery's `Route` carries the origin thread, the path from the anchor to it, and the execution id, which places descendant events under the right child.
+
 ## Hosted Streams
 
 Hosted SSE sends committed event envelopes in sequence order as described in [Hosted Streaming API](../hosting/hosted-streaming-api.md). Each event's SSE `id` is its journal sequence number. Resume with `after={sequence}` or the standard `Last-Event-ID` header. The projection rules are the same once the client has parsed each event.
 
 Use HTTP command routes to submit input or respond to bidirectional events such as permissions. Keep commands separate from observation so reconnecting the SSE stream cannot duplicate them.
 
-Do not mix the transport APIs: direct in-process code subscribes with `agent.Subscribe...` and calls `RunAsync(...)`; ASP.NET Core hosted clients restore controls from `/state`, observe SSE after their applied cursor, and submit input to hosted routes.
+Do not mix the transport APIs: direct in-process code subscribes with `runtime.Subscribe...` and calls `runtime.RunAsync(...)`; ASP.NET Core hosted clients restore controls from `/state`, observe SSE after their applied cursor, and submit input to hosted routes.
 
 ## Canonical Boundaries
 

@@ -41,16 +41,19 @@ Register the whole harness:
 using HPD.Agent;
 using HPD.Agent.Providers.OpenAI;
 
-var agent = await new AgentBuilder()
+var assistant = new AgentConfig()
     .WithOpenAI("gpt-5-mini")
-    .WithToolHarness<WeatherTools>()
+    .WithToolHarness<WeatherTools>();
+
+await using var runtime = await new AgentRuntimeBuilder()
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 
-var result = await agent.RunAsync("What is the weather in Chicago?");
+var result = await runtime.RunAsync("What is the weather in Chicago?");
 Console.WriteLine(result.Text);
 ```
 
-`WithToolHarness<WeatherTools>()` loads the generated registry for the harness assembly, selects the generated `ToolHarnessFactory`, and adds the harness functions to the agent's tool options.
+`WithToolHarness<WeatherTools>()` writes a harness reference onto the definition, named by the harness's exact activation identity (`Assembly:Namespace:Name`). `BuildAsync()` checks that the identity names a harness of the runtime's composition (`agent_harness_unknown` otherwise). When the agent is built, the runtime activates the harness through its generated `ToolHarnessFactory` and adds the harness functions to the agent's tools.
 
 ## Attribute Model
 
@@ -106,7 +109,7 @@ For every generated `[AIFunction]`, it also emits:
 
 Unknown properties, incorrect property casing, invalid enum names, and fields from the wrong union branch fail before the function body executes. The schema and binder come from one generated contract, so they do not drift independently.
 
-At runtime, `WithToolHarness<T>()` forces the harness assembly module initializer, loads the generated registry, and resolves the exact owner type. The generated activation delegate resolves constructor dependencies and creates one agent-owned harness instance. Harness registration does not use reflection fallback.
+`WithToolHarness<T>()` resolves the exact owner type from the generated registry and records its activation identity. When the agent is built, the generated activation delegate resolves constructor dependencies and creates one agent-owned harness instance. Harness registration does not use reflection fallback.
 
 See [Configure A Tool Harness](../guides/tools/configure-a-tool-harness.md), [Inject Harness Dependencies](../guides/tools/inject-harness-dependencies.md), and [Configure A Harness Per Run](../guides/tools/configure-a-harness-per-run.md).
 

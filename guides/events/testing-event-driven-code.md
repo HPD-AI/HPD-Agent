@@ -7,18 +7,18 @@ Test event-driven code by subscribing before the run, capturing the events you c
 ```csharp
 var events = new List<AgentEvent>();
 
-using var subscription = agent.Subscribe<AgentEvent>(evt =>
+using var subscription = runtime.Subscribe<AgentEvent>(evt =>
 {
     events.Add(evt);
 });
 
-await agent.RunAsync("Summarize this thread.");
+await runtime.RunAsync("Summarize this thread.");
 
 Assert.Contains(events, evt => evt is MessageTurnStartedEvent);
 Assert.Contains(events, evt => evt is MessageTurnFinishedEvent);
 ```
 
-Subscribe before `RunAsync(...)`. Disposing the subscription stops capture.
+Subscribe on the `AgentRuntime` before `RunAsync(...)`. The subscription captures events from every agent the runtime runs, so a test that runs several agents scopes the subscription to one thread with `Subscribe<TEvent>(ThreadKey, handler)`. Disposing the subscription stops capture.
 
 ## Assert Tool Flow
 
@@ -44,10 +44,10 @@ Assert.All(progress, evt => Assert.Equal("refund policy", evt.Query));
 ```
 
 For custom events that cross a hosted or persisted boundary, test the codec from
-the same application composition selected by the agent:
+the same application composition the runtime selected:
 
 ```csharp
-var codec = agent.Config!.EventComposition!.Codec;
+var codec = runtime.SessionStore.EventCodec;
 var json = codec.Serialize(new RetrievalProgressEvent("refund policy", 12, 3));
 
 var roundTripped = Assert.IsType<RetrievalProgressEvent>(
@@ -64,10 +64,10 @@ use the output-event codec for `AgentInputEvent`.
 For request/response flows, subscribe to the request event and respond inside the handler:
 
 ```csharp
-using var permission = agent.Subscribe<PermissionRequestEvent>(async ValueTask (request) =>
+using var permission = runtime.Subscribe<PermissionRequestEvent>(async ValueTask (request) =>
 {
     var allow = request.Choices.Single(choice => choice.Id == "allow_once");
-    await agent.RunAsync(new RespondInputEvent
+    await runtime.RunAsync(new RespondInputEvent
     {
         Response = new PermissionResponseEvent(
             PermissionId: request.PermissionId,
@@ -76,7 +76,7 @@ using var permission = agent.Subscribe<PermissionRequestEvent>(async ValueTask (
     });
 });
 
-await agent.RunAsync("Use the file tool if needed.");
+await runtime.RunAsync("Use the file tool if needed.");
 ```
 
 Then assert the resulting observability events or final output.

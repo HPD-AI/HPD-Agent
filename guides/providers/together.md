@@ -18,11 +18,14 @@ Use fluent chat setup first:
 using HPD.Agent;
 using HPD.Agent.Providers.Together;
 
-var agent = await new AgentBuilder()
-    .WithTogether(model: "meta-llama/Llama-3.3-70B-Instruct-Turbo")
+var assistant = new AgentConfig()
+    .WithTogether(model: "meta-llama/Llama-3.3-70B-Instruct-Turbo");
+
+await using var runtime = await new AgentRuntimeBuilder()
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 
-var result = await agent.RunAsync("Write one sentence about Together AI setup.");
+var result = await runtime.RunAsync("Write one sentence about Together AI setup.");
 Console.WriteLine(result.Text);
 ```
 
@@ -49,9 +52,8 @@ Together also registers the embeddings provider family under the same `together`
 using HPD.Agent;
 using HPD.Agent.Providers.Together;
 
-var agent = await new AgentBuilder()
-    .WithTogetherEmbeddings(model: "BAAI/bge-large-en-v1.5")
-    .BuildAsync();
+var assistant = new AgentConfig()
+    .WithTogetherEmbeddings(model: "BAAI/bge-large-en-v1.5");
 ```
 
 The equivalent family config is:
@@ -81,9 +83,8 @@ Use `TogetherChatRequestOptions` only for Together-specific request fields:
 using HPD.Agent;
 using HPD.Agent.Providers.Together;
 
-var agent = await new AgentBuilder()
+var assistant = new AgentConfig()
     .WithTogether(model: "deepseek-ai/DeepSeek-R1")
-
     .WithTogetherChatRequestOptions(options =>
     {
         options.ContextLengthExceededBehavior = TogetherContextLengthExceededBehavior.Truncate;
@@ -91,8 +92,7 @@ var agent = await new AgentBuilder()
         options.Logprobs = 5;
         options.MinP = 0.05f;
         options.SafetyModel = "safety_model_name";
-    })
-    .BuildAsync();
+    });
 ```
 
 The typed Together request options are serializable and can also be applied to a run/session chat config:

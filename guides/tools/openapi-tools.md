@@ -28,22 +28,28 @@ using HPD.Agent.OpenApi;
 
 var specPath = Path.Combine(AppContext.BaseDirectory, "openapi.json");
 
-await using var agent = await new AgentBuilder(new AgentConfig
-{
-    Name = "todo-agent"
-})
+var todoAgent = new AgentConfig { Name = "todo-agent" }
     .WithChatClient(chatClient)
     .WithOpenApi("todo", specPath, config =>
     {
         config.ServerUrlOverride = new Uri("https://api.example.com/");
         config.OperationsToExclude = ["deleteTodo"];
         config.RequiresPermission = true;
-    })
+    });
+
+await using var runtime = await new AgentRuntimeBuilder()
+    .AddAgent("todo-agent", todoAgent)
     .BuildAsync();
 
-var sessionId = await agent.CreateSessionAsync();
-var result = await agent.RunAsync("List the open TODOs.", sessionId);
+var sessionId = await runtime.CreateSessionAsync();
+var result = await runtime.RunAsync("List the open TODOs.", sessionId);
 ```
+
+`WithOpenApi(...)` adds an OpenAPI capability source to the agent's definition.
+The source is a process-local part of the definition: every agent the runtime
+builds from it loads the operations, and the definition cannot be written to the
+agent store. The operations load when the runtime builds the agent, the first
+time it runs.
 
 The package supports JSON and YAML OpenAPI documents. Exactly one of `SpecPath`
 or `SpecUri` must be configured.
@@ -60,10 +66,9 @@ var config = new OpenApiConfig
     ServerUrlOverride = new Uri("https://api.example.com/")
 };
 
-await using var agent = await new AgentBuilder(agentConfig)
+agentConfig
     .WithChatClient(chatClient)
-    .WithOpenApi("example", config)
-    .BuildAsync();
+    .WithOpenApi("example", config);
 ```
 
 HPD creates and owns an `HttpClient` when one is not supplied. Supply your own
@@ -82,7 +87,7 @@ An application-provided `HttpClient` is not disposed by HPD.
 ## Authentication
 
 `AuthCallback` runs before each request. Resolve secrets inside the callback so
-rotation and refresh do not require rebuilding the agent:
+rotation and refresh do not require rebuilding the runtime:
 
 ```csharp
 var config = new OpenApiConfig
@@ -160,7 +165,8 @@ config.OperationSelectionPredicate = operation =>
 ```
 
 `OperationsToExclude` and `OperationSelectionPredicate` are mutually exclusive.
-A source that produces zero operations fails agent construction with:
+A source that produces zero operations fails building the agent, on its first
+run, with:
 
 ```text
 OpenApiSourceProducedNoOperations
@@ -269,7 +275,7 @@ Constructor injection supplies dependencies to the harness instance.
 ## Native AOT And Public API
 
 The package is Native AOT-compatible. Use source-generated composition and the
-builder or `[OpenApi]` registration paths.
+`AgentConfig.WithOpenApi(...)` or `[OpenApi]` registration paths.
 
 Application code should depend on `WithOpenApi`, `OpenApiConfig`, and
 `ResponseOptimizationConfig`. Specification parsing, operation loading, function
@@ -282,7 +288,7 @@ construction, response formatting, and error classification are internal.
   source document.
 - Missing server URL: set `ServerUrlOverride` or provide an absolute server URL
   in the OpenAPI document.
-- Authentication changes require a rebuild: move secret resolution into
+- Authentication changes require a new runtime: move secret resolution into
   `AuthCallback`.
 - A successful HTTP response contains an application error: configure
   `ErrorDetector`.

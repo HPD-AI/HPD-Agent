@@ -6,30 +6,30 @@ Use both when a tool can take noticeable time, call external systems, process fi
 
 ## Subscribe To Tool Activity
 
-Subscribe before the agent run starts:
+Subscribe on the `AgentRuntime` before the run starts:
 
 ```csharp
-using var toolStart = agent.Subscribe<ToolCallStartEvent>(evt =>
+using var toolStart = runtime.Subscribe<ToolCallStartEvent>(evt =>
 {
     ui.StartTool(evt.CallId, evt.Name);
 });
 
-using var toolArgs = agent.Subscribe<ToolCallArgsEvent>(evt =>
+using var toolArgs = runtime.Subscribe<ToolCallArgsEvent>(evt =>
 {
     ui.ShowToolArguments(evt.CallId, evt.ArgsJson);
 });
 
-using var toolResult = agent.Subscribe<ToolCallResultEvent>(evt =>
+using var toolResult = runtime.Subscribe<ToolCallResultEvent>(evt =>
 {
     ui.ShowToolResult(evt.CallId, evt.Result);
 });
 
-using var toolEnd = agent.Subscribe<ToolCallEndEvent>(evt =>
+using var toolEnd = runtime.Subscribe<ToolCallEndEvent>(evt =>
 {
     ui.EndTool(evt.CallId);
 });
 
-await agent.RunAsync("Search the support docs and summarize the answer.");
+await runtime.RunAsync("Search the support docs and summarize the answer.");
 ```
 
 Group tool lifecycle events by `CallId`. If a model emits text while tools are running, text and tool events can be interleaved in the live stream.
@@ -77,7 +77,7 @@ public sealed class RetrievalTools
 Subscribe to the custom progress event like any other event:
 
 ```csharp
-using var progress = agent.Subscribe<RetrievalProgressEvent>(evt =>
+using var progress = runtime.Subscribe<RetrievalProgressEvent>(evt =>
 {
     ui.UpdateRetrieval(evt.Query, evt.DocumentsScanned, evt.DocumentsMatched);
 });

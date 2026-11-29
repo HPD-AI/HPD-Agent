@@ -16,11 +16,14 @@ Use fluent chat setup first:
 using HPD.Agent;
 using HPD.Agent.Providers.Scaleway;
 
-var agent = await new AgentBuilder()
-    .WithScaleway(model: "qwen3.5-397b-a17b")
+var assistant = new AgentConfig()
+    .WithScaleway(model: "qwen3.5-397b-a17b");
+
+await using var runtime = await new AgentRuntimeBuilder()
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 
-var result = await agent.RunAsync("Write one sentence about Scaleway Generative APIs setup.");
+var result = await runtime.RunAsync("Write one sentence about Scaleway Generative APIs setup.");
 Console.WriteLine(result.Text);
 ```
 

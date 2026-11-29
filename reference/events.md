@@ -27,7 +27,9 @@ The envelope version is strict. HPD Agent `0.9.7` accepts only `"version":
 "1.0"` and rejects missing or unsupported versions.
 
 The event catalog exposes a structural contract digest per discriminator. It
-covers the serialized property shape independently of effective durability.
+covers the serialized property shape independently of effective durability. A
+runtime reads its catalog as `runtime.Composition.Events`; a hosted runtime serves
+it at `GET /composition/events`, which a client checks before decoding events.
 
 Custom event types must be part of the selected generated application
 composition and must provide AOT-safe JSON metadata. See
@@ -53,9 +55,10 @@ live fact needs its own durable event rather than a blanket promotion of a
 diagnostic event.
 
 Hosts can select overridable event durability through
-`AgentBuilder.WithEventDurability<TEvent>(...)`,
+`AgentRuntimeBuilder.WithEventDurability<TEvent>(...)`,
 `WithEventDurability(discriminator, ...)`, or
-`WithEventDurabilityPolicy(...)`. This choice is frozen at agent construction.
+`WithEventDurabilityPolicy(...)`. This choice is frozen when the runtime is built and applies to
+every agent it runs.
 Recovery-critical events marked as required-durable reject a live-only
 override.
 
@@ -197,7 +200,7 @@ converts or summarizes them as an `AgentEvent`.
 
 Selected struct events can be exported with `AgentStructEventSerializer`. That serializer uses a separate envelope from hosted `AgentEvent` streaming and is for diagnostics, local capture, replay tooling, or telemetry export. Serializing a struct event does not make it visible to the TypeScript client or durable thread history.
 
-Use `agent.SubscribeStruct<TEvent>(...)` for local observation. Tools that accept `FunctionExecutionContext` can access `context.StructEvents` for the same process-local sample lanes. Use this for high-volume diagnostics such as audio playout samples or queue-depth telemetry, not for semantic workflow facts, permissions, or persisted progress.
+Use `runtime.SubscribeStruct<TEvent>(...)` for local observation. Tools that accept `FunctionExecutionContext` can access `context.StructEvents` for the same process-local sample lanes. Use this for high-volume diagnostics such as audio playout samples or queue-depth telemetry, not for semantic workflow facts, permissions, or persisted progress.
 
 ## Assistant Audio Output Events
 

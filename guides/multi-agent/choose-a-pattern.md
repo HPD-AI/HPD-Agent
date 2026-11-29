@@ -54,7 +54,7 @@ public sealed class SpecialistTools
 }
 ```
 
-The parent sees one generated tool with an `input` argument. HPD runs the child agent, streams child events through the parent event path, and returns the child answer as the tool result. Subagents can also opt into background invocation with `AgentInvocationModePolicy.BackgroundOnly` or `AgentInvocationModePolicy.ModelChoice`.
+The parent's runtime builds and runs the child: `SubAgent.FromConfig(...)` registers the child definition as a code agent under its id on first use, and `SubAgent.FromAgentId(...)` names a stored agent in the runtime's agent store. The parent sees one generated tool with an `input` argument. HPD runs the child agent, streams child events through the parent event path, and returns the child answer as the tool result. Subagents can also opt into background invocation with `AgentInvocationModePolicy.BackgroundOnly` or `AgentInvocationModePolicy.ModelChoice`.
 
 Subagents are strongest when thread policy matters:
 

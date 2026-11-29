@@ -5,8 +5,9 @@ This page is the map of the HPD Agent runtime. Use it when you know the first ag
 The short version:
 
 ```text
-AgentBuilder configures the runtime.
-Agent runs message turns.
+AgentConfig defines an agent.
+AgentRuntimeBuilder composes the runtime and registers code agents.
+AgentRuntime runs agents and their message turns.
 Providers supply clients.
 Tools and middleware shape what can happen during the turn.
 Events describe what happened.
@@ -32,59 +33,82 @@ user input
   -> events, thread projection, persistence, eval/telemetry hooks
 ```
 
-`RunAsync(...)` performs the turn and returns an `AgentTurnResult`. During the same turn, the agent publishes events for text, tool calls, permissions, retries, errors, middleware, nested agents, workflows, audio, evaluation, and diagnostics.
+`runtime.RunAsync(...)` routes the input to the agent it names, or to the default agent, performs the turn, and returns an `AgentTurnResult`. During the same turn, the agent publishes events for text, tool calls, permissions, retries, errors, middleware, nested agents, workflows, audio, evaluation, and diagnostics.
 
-## The Runtime Lifetime
+## The Runtime And Its Agents
 
-The agent's runtime lives as long as the `Agent` object. `BuildAsync()` starts it and disposing the agent stops it:
+An agent is an `AgentConfig`: a definition. The `AgentRuntime` runs agents. It is one per application or host profile and holds what every agent shares: the session, agent, and content stores, providers and secrets, host services, the event composition, shared middleware, and the execution owner of each thread. See [The Runtime And Its Agents](runtime-and-agents.md) for the full model.
 
 ```csharp
-await using var agent = await new AgentBuilder()
-    .WithOpenAI("gpt-6.2")
-    .BuildAsync();          // runtime started
+var assistant = new AgentConfig()
+    .WithOpenAI("gpt-5-mini")
+    .WithInstructions("Summarize clearly.");
 
-await agent.RunAsync("Summarize the open issues.");
-                            // leaving the scope disposes the agent and stops the runtime
+await using var runtime = await new AgentRuntimeBuilder()
+    .WithFileSessionStore("./sessions")
+    .AddAgent("assistant", assistant)
+    .BuildAsync();          // runtime started; no agent built yet
+
+await runtime.RunAsync("Summarize the open issues.");
+                            // the first run builds the assistant; leaving the scope disposes the runtime
 ```
 
-Starting the runtime creates its input loop, event coordinator, struct-event hub, input queue, cancellation lifetime, runtime capabilities, and operation registry, then runs the start middleware hooks. `RunAsync(...)` queues its input into that loop and returns the completed `AgentTurnResult` when the turn finishes. Because the runtime is always running, the agent is addressable for its whole lifetime: hosted HTTP/SSE clients, bot adapters, TUI runtimes, externally executed client tools, middleware response routing, background subagents, and other runtime-owned work all reach the same loop.
+The runtime answers every runtime-wide question:
 
-The start/stop middleware hooks run once per runtime:
+| Member | What it reads or does |
+| --- | --- |
+| `runtime.RunAsync(...)` | Runs an input on the agent it names (`agentId:`), or on the default agent |
+| `runtime.Subscribe<TEvent>(...)` | Observes the events of every agent the runtime runs |
+| `runtime.Agents` | The definitions it runs: list, get, validate, and create, update, or delete stored ones |
+| `runtime.Composition` | What it can run agents with: providers, tool harnesses, middleware, events, and inputs |
+| `runtime.Executions` | Runs per thread or per agent, each with the agent that ran it and the models it called |
+| `runtime.Content` | Uploads and artifacts in each thread's scope |
+| `runtime.SessionStore` | The session store every agent runs against |
+| `runtime.InspectCapabilitiesAsync(agentId)` | What one agent exposes to its model once built |
 
-- `BeforeStartAsync` and `AfterStartedAsync` run during `BuildAsync()`.
-- `BeforeStopAsync` and `AfterStoppedAsync` run during disposal.
-- Message-turn, iteration, function, and thread hooks run inside each turn the runtime processes.
+`BuildAsync()` fixes the composition, registers the code agents, validates each definition against the composition, and runs the start hooks of the shared middleware once. It builds no agent: each agent is built from its definition and the runtime's shared parts the first time it runs or is inspected, then cached. Disposing the runtime runs the stop hooks of the shared middleware and disposes every built agent. Because the runtime runs for its whole lifetime, hosted HTTP/SSE clients, bot adapters, TUI runtimes, externally executed client tools, middleware response routing, background subagents, and other runtime-owned work all reach the same agents.
+
+The start/stop middleware hooks run once per owner:
+
+- Shared middleware registered on `AgentRuntimeBuilder`: `BeforeStartAsync` and `AfterStartedAsync` run during `BuildAsync()`; `BeforeStopAsync` and `AfterStoppedAsync` run when the runtime is disposed.
+- Middleware an agent's definition declares: start hooks run when that agent is built, stop hooks when it is disposed.
+- Message-turn, iteration, function, and thread hooks run inside each turn.
 
 A run without a session starts an ordinary session with its main thread. `AgentTurnResult.SessionId` and `ThreadId` identify it, so the conversation can be continued:
 
 ```csharp
-var first = await agent.RunAsync("Draft a release note.");
-await agent.RunAsync("Make it shorter.", sessionId: first.SessionId);
+var first = await runtime.RunAsync("Draft a release note.");
+await runtime.RunAsync("Make it shorter.", sessionId: first.SessionId);
 ```
 
 ## One Runtime, Many Agents
 
-The runtime runs more than the agent the builder described. It knows three kinds of definition:
+The runtime knows two kinds of definition, both read through `runtime.Agents` as `AgentDefinition` values:
 
 | Source | Examples | Editable |
 | --- | --- | --- |
-| Default | The agent the builder described | No |
-| Code | Harness subagents declared with `FromConfig` or `FromParent` | No |
-| Stored | Definitions in the agent store, created with `agent.Definitions.CreateAsync(...)`, Studio, or HTTP | Yes |
+| `Code` | Agents registered with `AddAgent(id, config)`, and harness subagents declared with `FromConfig` or `FromParent` | No |
+| `Stored` | Definitions in the agent store, created with `runtime.Agents.CreateAsync(id, config)`, Studio, or HTTP | Yes |
+
+A code agent lives in memory and is never written to the agent store. Its id is reserved: creating, updating, or deleting a stored agent with that id throws `AgentDefinitionReadOnlyException`. A code agent may carry process-local parts, such as a chat client instance, native functions, or delegates; `AgentDefinition.Config` is its portable part and `AgentDefinition.ProcessLocal` describes what that part leaves out. To edit one, store a copy of its portable part under a new id with `runtime.Agents.CreateAsync(...)`; the process-local parts do not carry over. A stored agent has no process-local parts, and `CreateAsync` and `UpdateAsync` refuse a definition that has them (`agent_definition_process_local`).
+
+One code agent is the default and runs inputs that name no agent: the only one registered, or the one registered with `isDefault: true` when there are several.
 
 Any of them can answer a turn. Agents are independent of sessions and threads, so a thread keeps one history whichever agent answers:
 
 ```csharp
-var first = await agent.RunAsync("Fix the failing test.");
-await agent.RunAsync("Review that change.", sessionId: first.SessionId, agentId: "reviewer");
+var first = await runtime.RunAsync("Fix the failing test.");
+await runtime.RunAsync("Review that change.", sessionId: first.SessionId, agentId: "reviewer");
 ```
 
-Each execution records the agent that ran it (`ThreadExecutionStartedEvent.AgentId`). The runtime builds every other agent from its own definition plus the runtime's shared parts:
+Each execution records the agent that ran it (`ThreadExecutionStartedEvent.AgentId`), and `ThreadExecution.Models` lists the provider and model pairs it called, in first-use order. The runtime builds every agent from its own definition plus the runtime's shared parts:
 
-- **The definition** supplies instructions, model, harnesses, definition middleware, plan mode, and goals.
-- **The runtime** supplies stores, providers and secrets, host services, events, the execution owner, and every middleware registered on the builder, including permissions and the sandbox.
+- **The definition** supplies instructions, model, harnesses, definition middleware, retry and error policy, PII protection, plan mode, goals, and its process-local parts.
+- **The runtime** supplies stores, providers and secrets, host services, events, the execution owner, and every middleware registered on `AgentRuntimeBuilder`, including permissions and the sandbox.
 
-Builder middleware is one instance shared by every agent, started and stopped once with the runtime. It reads per-agent facts from the hook context. Built agents are cached, reused across sessions and threads, and disposed with the runtime; their events reach `agent.Subscribe(...)` on the agent you built. Updating a stored definition through `agent.Definitions` takes effect on the next run, while a run already in progress finishes on the agent it started with.
+Shared middleware is one instance for every agent, started and stopped once with the runtime. It reads per-agent facts from the hook context. A middleware a definition implies or declares, such as retry from `WithRetry(...)`, belongs to that agent only. Built agents are cached, reused across sessions and threads, and disposed with the runtime; their events reach `runtime.Subscribe(...)`. Updating or deleting a stored definition through `runtime.Agents` retires its built agent, so the change takes effect on the next run, while a run already in progress finishes on the agent it started with.
+
+Definitions are checked against `runtime.Composition`: at `BuildAsync()` for code agents, and on `Validate`, `CreateAsync`, and `UpdateAsync` for stored ones. A provider, harness, harness function, or middleware the composition does not have is refused with `agent_provider_unknown`, `agent_provider_family_unsupported`, `agent_harness_unknown`, `agent_harness_function_unknown`, or `agent_middleware_unknown`, naming the definition path.
 
 ## Capability Map
 
@@ -112,7 +136,7 @@ Builder middleware is one instance shared by every agent, started and stopped on
 The simplest input is a string:
 
 ```csharp
-var result = await agent.RunAsync("Summarize this in one sentence.");
+var result = await runtime.RunAsync("Summarize this in one sentence.");
 Console.WriteLine(result.Text);
 ```
 
@@ -161,7 +185,8 @@ HPD separates state into scopes:
 | Run | Per-call options, runtime middleware, temporary behavior |
 | Thread | Conversation path, thread metadata, thread middleware state, thread event projection |
 | Session | Session metadata, shared middleware state, thread tree, user/workspace grouping |
-| Agent | Agent configuration, tools, clients, stores, middleware, hosted agent definition |
+| Agent | Agent definition: instructions, clients, tools, definition middleware, process-local parts |
+| Runtime | Stores, providers and secrets, shared middleware, events, the composition |
 | Content | Uploaded or generated bytes and references, often scoped to a thread |
 
 This is why thread-aware features such as compaction, audio projection, content upload, subagents, and permissions all need clear `sessionId + threadId` routing.
@@ -205,7 +230,7 @@ The runtime is powerful because these concerns are explicit. Keep the boundary v
 
 ## Related Pages
 
-- [Agent Builder And Agent](agent-builder-and-agent.md)
+- [The Runtime And Its Agents](runtime-and-agents.md)
 - [Getting Started](../getting-started/index.md)
 - [Events Overview](../guides/events/overview.md)
 - [Middleware Overview](../guides/middleware/overview.md)

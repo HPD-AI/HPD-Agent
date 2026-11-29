@@ -14,7 +14,7 @@ using HPD.Agent.Audio;
 ```
 
 ```csharp
-var result = await agent.RunAsync(
+var result = await runtime.RunAsync(
     input,
     runConfig: new AgentRunConfig
     {
@@ -48,7 +48,7 @@ using Microsoft.Extensions.AI;
 ```csharp
 var audio = AudioContent.Wav(wavBytes).ToRealtimeInputAudio();
 
-await agent.RunAsync(new UserMessagesInputEvent
+await runtime.RunAsync(new UserMessagesInputEvent
 {
     Messages =
     [
@@ -88,7 +88,7 @@ speech-to-text first, then select the transport:
 ```csharp
 using HPD.Agent.Audio.LiveKit;
 
-var agent = await new AgentBuilder()
+var assistant = new AgentConfig()
     .WithChatClient(chatClient)
     .WithOpenAISpeechToText("gpt-4o-mini-transcribe")
     .WithOpenAITextToSpeech("gpt-4o-mini-tts", voice: "alloy")
@@ -102,14 +102,23 @@ var agent = await new AgentBuilder()
         audio.AssistantOutputMode =
             AssistantOutputSynthesisMode.ProgressiveWithFinalFallback;
         audio.EnablePlayback = true;
-    })
+    });
+
+await using var runtime = await new AgentRuntimeBuilder()
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 ```
 
 The managed LiveKit artifact is qualified for `osx-arm64` in this release. Other
 runtime identifiers fail closed with `livekit-runtime-unsupported`. The package
 verifies the native artifact before use and resolves room credentials per session;
-credentials are not stored in agent configuration.
+credentials are not stored in agent configuration. The transport selection is
+definition data (`AgentConfig.Audio.Transport`); the credential resolver is a
+process-local part of the definition, so each agent the runtime builds from it
+compiles its own managed session. `WithManagedLiveKitAudio(options)` gives a
+definition a managed LiveKit session authority directly, and
+`services.AddManagedLiveKitAudio(options)` registers the same graph for ASP.NET Core
+hosting.
 
 ## Client Boundaries
 

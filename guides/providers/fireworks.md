@@ -18,11 +18,14 @@ Use fluent chat setup first:
 using HPD.Agent;
 using HPD.Agent.Providers.Fireworks;
 
-var agent = await new AgentBuilder()
-    .WithFireworks(model: "accounts/fireworks/models/llama-v3p1-8b-instruct")
+var assistant = new AgentConfig()
+    .WithFireworks(model: "accounts/fireworks/models/llama-v3p1-8b-instruct");
+
+await using var runtime = await new AgentRuntimeBuilder()
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 
-var result = await agent.RunAsync("Write one sentence about Fireworks AI setup.");
+var result = await runtime.RunAsync("Write one sentence about Fireworks AI setup.");
 Console.WriteLine(result.Text);
 ```
 

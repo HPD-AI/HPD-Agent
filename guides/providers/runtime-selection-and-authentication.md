@@ -6,19 +6,21 @@ models between concurrent invocations.
 
 ## Configure An Optional Default
 
-Builder helpers remain the shortest way to define an agent default:
+`AgentConfig` provider methods are the shortest way to define an agent default:
 
 ```csharp
-var agent = await new AgentBuilder()
-    .WithAnthropic("claude-sonnet-4-5")
-    .BuildAsync();
+var assistant = new AgentConfig()
+    .WithAnthropic("claude-sonnet-4-5");
 ```
 
-The builder records a `ChatClientConfig`; it does not eagerly resolve a credential
-or create an SDK client. An agent may also be built without a chat default:
+The method records a `ChatClientConfig` on the definition; neither it nor
+`AgentRuntimeBuilder.BuildAsync()` resolves a credential or creates an SDK client.
+An agent may also be defined without a chat default:
 
 ```csharp
-var agent = await new AgentBuilder().BuildAsync();
+await using var runtime = await new AgentRuntimeBuilder()
+    .AddAgent("assistant", new AgentConfig { Name = "Assistant" })
+    .BuildAsync();
 ```
 
 That agent must receive a chat selection at run time or inherit one through an
@@ -32,7 +34,7 @@ explicit orchestration policy.
 using HPD.Agent;
 using HPD.Agent.Providers;
 
-await agent.RunAsync("Use OpenAI", runConfig: new AgentRunConfig
+await runtime.RunAsync("Use OpenAI", runConfig: new AgentRunConfig
 {
     Clients = new AgentClientsConfig
     {
@@ -46,7 +48,7 @@ await agent.RunAsync("Use OpenAI", runConfig: new AgentRunConfig
     }
 });
 
-await agent.RunAsync("Use Anthropic", runConfig: new AgentRunConfig
+await runtime.RunAsync("Use Anthropic", runConfig: new AgentRunConfig
 {
     Clients = new AgentClientsConfig
     {
@@ -66,7 +68,11 @@ If it does not, the agent default applies.
 Portable properties such as temperature and maximum output tokens share this object
 with selection because they all describe the same effective chat client. A borrowed
 in-process client can be supplied through `ChatClientConfig.Override`; it is
-runtime-only and is not disposed by HPD.
+process-local and is not disposed by HPD.
+
+A run's `Clients.Chat` selection does not replace a process-local chat client on the
+agent's definition (`WithChatClient(...)`): the definition's client wins. Per-run
+provider selection applies to agents whose chat client comes from a provider.
 
 ## Typed Provider Configuration
 
@@ -153,19 +159,21 @@ secret through `ISecretResolver`, such as `openai:ApiKey` or
 secret sources continue to participate in that resolver chain.
 
 The fluent provider overload accepts a literal in-process key. It copies the
-characters into process-local, clearable storage and never serializes them:
+characters into an `ExplicitApiKeyProviderAuthentication.FromLiteral(...)` selection,
+a process-local part of the definition. The runtime registers the copy in its secret
+registry when it builds the agent and clears it when the runtime is disposed. The key
+is never serialized, so a definition that carries one cannot be stored:
 
 ```csharp
-var agent = await new AgentBuilder()
-    .WithOpenAI(model: "gpt-5-mini", apiKey: temporaryKey)
-    .BuildAsync();
+var assistant = new AgentConfig()
+    .WithOpenAI(model: "gpt-5-mini", apiKey: temporaryKey);
 ```
 
 For a portable key reference, select the secret-resolver key rather than the
 secret value:
 
 ```csharp
-await agent.RunAsync("Use work", runConfig: new AgentRunConfig
+await runtime.RunAsync("Use work", runConfig: new AgentRunConfig
 {
     Clients = new AgentClientsConfig
     {
@@ -188,15 +196,21 @@ await agent.RunAsync("Use work", runConfig: new AgentRunConfig
 Only the secret key is serialized. The receiving host must install an
 `ISecretResolver` that can resolve it.
 
-For a runtime-only explicit key in a later run, register it on the builder before
-building and attach the returned authentication selection to the run:
+To select a process-local key in a later run, create the selection yourself, put it on
+the definition so the runtime registers it when it builds the agent, and attach the
+same selection to the run:
 
 ```csharp
-var builder = new AgentBuilder();
-var authentication = builder.RegisterExplicitApiKey(temporaryKey);
-var agent = await builder.BuildAsync();
+var authentication = ExplicitApiKeyProviderAuthentication.FromLiteral(temporaryKey);
 
-await agent.RunAsync("Use the explicit runtime credential", runConfig: new AgentRunConfig
+var assistant = new AgentConfig()
+    .WithOpenAI("gpt-5-mini", authentication);
+
+await using var runtime = await new AgentRuntimeBuilder()
+    .AddAgent("assistant", assistant)
+    .BuildAsync();
+
+await runtime.RunAsync("Use the explicit runtime credential", runConfig: new AgentRunConfig
 {
     Clients = new AgentClientsConfig
     {
@@ -254,14 +268,23 @@ MCP OAuth remains a separate subsystem for MCP servers.
 the model-visible messages and `ChatOptions`.
 
 ```csharp
-services.AddDistributedMemoryCache();
+var services = new ServiceCollection()
+    .AddDistributedMemoryCache()
+    .BuildServiceProvider();
 
-var agent = await new AgentBuilder()
-    .WithServiceProvider(services)
+var assistant = new AgentConfig()
     .WithOpenAI("gpt-5-mini")
-    .WithDistributedCaching()
+    .WithDistributedCaching();
+
+await using var runtime = await new AgentRuntimeBuilder()
+    .WithServiceProvider(services)
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 ```
+
+`WithDistributedCaching(...)` adds a chat client wrapper to the definition, a process-local
+part that every agent built from the definition gets. Without an explicit cache, the wrapper
+resolves `IDistributedCache` from the runtime's service provider.
 
 The registered `IDistributedCache` owns expiration and storage policy. Pass an explicit cache
 instance through the first argument or configure the wrapper through the second argument when the

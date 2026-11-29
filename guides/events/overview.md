@@ -56,22 +56,23 @@ ordered event stream
 
 ## Push Or Pull
 
-Observation has one verb, `Subscribe`. Pass a handler and the agent calls it for each event; omit
-the handler and you get a bounded inbox you read yourself:
+Observation has one verb, `Subscribe`, on the `AgentRuntime`. Pass a handler and the runtime calls
+it for each event; omit the handler and you get a bounded inbox you read yourself. A subscription
+sees the events of every agent the runtime runs:
 
 ```csharp
 // push: react in-process (print, log, prompt)
-using var text = agent.Subscribe<TextDeltaEvent>(evt => Console.Write(evt.Text));
+using var text = runtime.Subscribe<TextDeltaEvent>(evt => Console.Write(evt.Text));
 
 // pull: forward at your own pace (SSE, WebSocket, a bot)
-await using var events = agent.Subscribe<AgentEvent>(
+await using var events = runtime.Subscribe<AgentEvent>(
     new ThreadKey(sessionId, "main"),
     AgentEventHierarchy.ThreadAndDescendants);
 await foreach (var evt in events)
     await socket.SendAsync(evt);
 ```
 
-Both shapes take the same scope: all same-owner events, one exact thread, or a thread hierarchy.
+Both shapes take the same scope: all of the runtime's own events, one exact thread, or a thread hierarchy.
 The inbox is subscribed when `Subscribe` returns, so nothing emitted before your first read is
 lost. Its policy decides what happens when you fall behind: `EventInboxOptions.Deterministic()`
 (the default shape) makes the agent wait, `LatestOnly()` keeps only the newest event, and

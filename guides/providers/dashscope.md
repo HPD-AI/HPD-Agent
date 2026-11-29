@@ -18,11 +18,14 @@ Use fluent chat setup first:
 using HPD.Agent;
 using HPD.Agent.Providers.DashScope;
 
-var agent = await new AgentBuilder()
-    .WithDashScope(model: "qwen-plus")
+var assistant = new AgentConfig()
+    .WithDashScope(model: "qwen-plus");
+
+await using var runtime = await new AgentRuntimeBuilder()
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 
-var result = await agent.RunAsync("Write one sentence about DashScope setup.");
+var result = await runtime.RunAsync("Write one sentence about DashScope setup.");
 Console.WriteLine(result.Text);
 ```
 
@@ -32,7 +35,7 @@ Provider configuration stay focused on the DashScope connection and endpoint sel
 using HPD.Agent;
 using HPD.Agent.Providers.DashScope;
 
-var agent = await new AgentBuilder()
+var assistant = new AgentConfig()
     .WithDashScope(
         model: "qwen-plus",
         configure: dashScope =>
@@ -40,7 +43,6 @@ var agent = await new AgentBuilder()
             dashScope.WorkspaceId = "your-workspace-id";
             dashScope.TimeoutSeconds = 120;
         })
-
     .WithDashScopeChatRequestOptions(dashScope =>
     {
         dashScope.EnableSearch = true;
@@ -50,8 +52,7 @@ var agent = await new AgentBuilder()
             EnableCitation = true,
             SearchStrategy = DashScopeSearchStrategy.Turbo
         };
-    })
-    .BuildAsync();
+    });
 ```
 
 The provider helper writes the same portable fields, typed `providerConfig`, and typed `providerOptions` into `Clients.Chat`. Use the [runtime selection guide](runtime-selection-and-authentication.md) for the canonical JSON and YAML shape.
@@ -64,9 +65,8 @@ DashScope also registers the embeddings provider family under the same `dashscop
 using HPD.Agent;
 using HPD.Agent.Providers.DashScope;
 
-var agent = await new AgentBuilder()
-    .WithDashScopeEmbeddings(model: "text-embedding-v4")
-    .BuildAsync();
+var assistant = new AgentConfig()
+    .WithDashScopeEmbeddings(model: "text-embedding-v4");
 ```
 
 The equivalent family config is:
@@ -131,15 +131,14 @@ Use `DashScopeChatRequestOptions` for DashScope-only request properties:
 `DashScopeProviderConfig` exposes DashScope connection, multimodal, and embedding settings:
 
 ```csharp
-var agent = await new AgentBuilder()
+var assistant = new AgentConfig()
     .WithDashScope(
         model: "qwen-plus",
         configure: options =>
         {
             options.WorkspaceId = "your-workspace-id";
             options.DefaultUseVl = true;
-        })
-    .BuildAsync();
+        });
 ```
 
 Set `Endpoint` on `ChatClientConfig` or `baseAddress` in provider configuration for a custom HTTP base URL. `websocketBaseAddress`, `workspaceId`, `socketPoolSize`, and `timeoutSeconds` are available when the underlying DashScope SDK needs them.

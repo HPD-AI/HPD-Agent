@@ -5,7 +5,7 @@ Agent runtime owns tool calls and the shared permission interaction. HPD
 Environment owns process placement, workspace projection, provider enforcement,
 and cleanup.
 
-The `HPD-Agent.Framework` package includes `WithSandbox(...)` in the
+The `HPD-Agent.Framework` package includes `AgentRuntimeBuilder.WithSandbox(...)` in the
 `HPD.Agent.Sandbox` namespace. Add the HPD Environment provider package
 for the backend your application uses.
 
@@ -201,10 +201,13 @@ using HPD.Agent.Sandbox;
 using HPD.Environment.HostProcess;
 using HPD.Agent.ToolHarness.Coding;
 
-var agent = await new AgentBuilder()
+var coder = new AgentConfig()
+    .WithToolHarness<CodingToolHarness>();
+
+await using var runtime = await new AgentRuntimeBuilder()
     .WithPermissions()
     .WithSandbox(new HostProcessProviderModule(), HostProcessSandbox.ForDirectory(workspacePath))
-    .WithToolHarness<CodingToolHarness>()
+    .AddAgent("coder", coder)
     .BuildAsync();
 ```
 
@@ -225,10 +228,13 @@ var provider = new HostContainersProviderModule(new HostContainersProviderOption
     EngineSocketPath = "/var/run/docker.sock",
 });
 
-var agent = await new AgentBuilder()
+var coder = new AgentConfig()
+    .WithToolHarness<CodingToolHarness>();
+
+await using var runtime = await new AgentRuntimeBuilder()
     .WithPermissions()
     .WithSandbox(provider, HostContainersSandbox.ForDirectory(workspacePath))
-    .WithToolHarness<CodingToolHarness>()
+    .AddAgent("coder", coder)
     .BuildAsync();
 ```
 
@@ -245,12 +251,15 @@ using HPD.Agent.Sandbox;
 using HPD.Agent.ToolHarness.Coding;
 using HPD.Environment.Virtualization.Apple;
 
-var agent = await new AgentBuilder()
+var coder = new AgentConfig()
+    .WithToolHarness<CodingToolHarness>();
+
+await using var runtime = await new AgentRuntimeBuilder()
     .WithPermissions()
     .WithSandbox(
         new AppleVirtualizationProviderModule(appleOptions),
         AppleVirtualizationSandbox.ForDirectoryWithGuestNetwork(workspacePath))
-    .WithToolHarness<CodingToolHarness>()
+    .AddAgent("coder", coder)
     .BuildAsync();
 ```
 
@@ -258,11 +267,12 @@ Each factory accepts `readOnly: true`. Import `HPD.Environment.Contracts`
 to construct a custom `SandboxSessionRequest` for multiple roots or
 provider-supported isolation policies.
 
-Building the agent does not start the sandbox. The first message turn creates
-the sandbox session, and later turns reuse it; a run that selects another
-workspace gets its own session the first time it is used. Disposing the agent
-releases every session. A sandbox that cannot start therefore fails at the first
-turn, not in `BuildAsync`.
+`WithSandbox(...)` configures the runtime: sandbox provisioning is shared by
+every agent the runtime runs. Building the runtime does not start the sandbox.
+The first message turn creates the sandbox session, and later turns reuse it; a
+run that selects another workspace gets its own session the first time it is
+used. Disposing the runtime releases every session. A sandbox that cannot start
+therefore fails at the first turn, not in `BuildAsync()`.
 
 ## What The Backend Owns
 

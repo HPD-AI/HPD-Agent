@@ -16,11 +16,14 @@ Use fluent chat setup first:
 using HPD.Agent;
 using HPD.Agent.Providers.OVHcloud;
 
-var agent = await new AgentBuilder()
-    .WithOVHcloud(model: "gpt-oss-120b")
+var assistant = new AgentConfig()
+    .WithOVHcloud(model: "gpt-oss-120b");
+
+await using var runtime = await new AgentRuntimeBuilder()
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 
-var result = await agent.RunAsync("Write one sentence about OVHcloud setup.");
+var result = await runtime.RunAsync("Write one sentence about OVHcloud setup.");
 Console.WriteLine(result.Text);
 ```
 

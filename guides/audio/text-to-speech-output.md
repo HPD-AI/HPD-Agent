@@ -29,7 +29,7 @@ using HPD.Agent.Audio;
 ```
 
 ```csharp
-var agent = await new AgentBuilder()
+var assistant = new AgentConfig()
     .WithChatClient(chatClient)
     .WithAudioRuntimeAttachment(audio =>
     {
@@ -38,7 +38,10 @@ var agent = await new AgentBuilder()
         audio.AssistantOutputModelId = "tts-1";
         audio.AssistantOutputVoiceId = "nova";
         audio.AssistantOutputFormat = "mp3";
-    })
+    });
+
+await using var runtime = await new AgentRuntimeBuilder()
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 ```
 
@@ -61,7 +64,7 @@ If no TTS client can be resolved, the turn completes text-only. If synthesis fai
 
 ## Artifacts
 
-Content-store artifact capture is the default assistant-output artifact policy. The builder's default `InMemoryContentStore` can hold synthesized audio artifacts for the life of the process. Use `WithContentStore(...)` to supply a different store.
+Content-store artifact capture is the default assistant-output artifact policy. The runtime's default `InMemoryContentStore` can hold synthesized audio artifacts for the life of the process. Use `WithContentStore(...)` on `AgentRuntimeBuilder` to supply a different store; every agent of the runtime shares it.
 
 Captured assistant audio artifacts are stored with metadata such as output flow id, response id, provider, model, and voice. If content-store artifact capture is requested but no content store is configured, the runtime falls back to text-only with a missing-content-store reason.
 

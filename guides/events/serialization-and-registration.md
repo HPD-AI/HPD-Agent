@@ -34,7 +34,11 @@ composition supplies:
 - allowed JSON contract.
 
 The catalog exposes a structural contract digest for each event. The digest
-covers the serialized property shape rather than the CLR type name.
+covers the serialized property shape rather than the CLR type name. A runtime
+reports the catalog of its composition as `runtime.Composition.Events`
+(`AgentEventCatalog`), and its input catalog as `runtime.Composition.Inputs`;
+hosted runtimes serve them at `GET /composition/events` and
+`GET /composition/inputs`.
 
 Durable events form the replay contract. Live-only events remain observable but
 cannot be appended to a thread journal. Diagnostics, progress, retries, raw
@@ -42,8 +46,8 @@ snapshots, and provider-storage mechanics are live-only; canonical state and
 recovery facts are durable.
 
 An application can override overridable defaults through the
-`AgentBuilder.WithEventDurability(...)` methods before the session store is
-created. Required recovery events reject demotion. The effective policy changes
+`AgentRuntimeBuilder.WithEventDurability(...)` methods, which apply before the
+runtime creates its session store. Required recovery events reject demotion. The effective policy changes
 the composition behavior digest while preserving its structural event catalog.
 
 ## Serialize Output Events
@@ -52,22 +56,24 @@ Local subscriptions receive typed events. Serialize only where a value crosses a
 process, hosted API, log, tool, or client boundary:
 
 ```csharp
-var codec = agent.Config!.EventComposition!.Codec;
+var codec = runtime.SessionStore.EventCodec;
 
-using var all = agent.Subscribe<AgentEvent>(evt =>
+using var all = runtime.Subscribe<AgentEvent>(evt =>
 {
     var json = codec.Serialize(evt);
     stream.Write(json);
 });
 ```
 
+The runtime's session store owns the codec of the selected composition, so
+`runtime.SessionStore.EventCodec` is the codec its journal and live stream use.
 The same codec should be used for live and historical delivery. If another store
 or transport reads the journal, it must use that store's exact codec.
 
 ## Deserialize Output Events
 
 ```csharp
-var codec = agent.Config!.EventComposition!.Codec;
+var codec = runtime.SessionStore.EventCodec;
 AgentEvent evt = codec.DeserializeEvent(json);
 
 if (evt is TextDeltaEvent delta)

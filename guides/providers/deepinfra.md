@@ -16,11 +16,14 @@ Use fluent chat setup first:
 using HPD.Agent;
 using HPD.Agent.Providers.DeepInfra;
 
-var agent = await new AgentBuilder()
-    .WithDeepInfra(model: "meta-llama/Meta-Llama-3-8B-Instruct")
+var assistant = new AgentConfig()
+    .WithDeepInfra(model: "meta-llama/Meta-Llama-3-8B-Instruct");
+
+await using var runtime = await new AgentRuntimeBuilder()
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 
-var result = await agent.RunAsync("Write one sentence about DeepInfra setup.");
+var result = await runtime.RunAsync("Write one sentence about DeepInfra setup.");
 Console.WriteLine(result.Text);
 ```
 

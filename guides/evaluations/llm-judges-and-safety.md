@@ -16,7 +16,7 @@ using HPD.Agent.Evaluations.Batch;
 using HPD.Agent.Evaluations.Evaluators.LlmJudge;
 
 var report = await RunEvals.ExecuteAsync(
-    agent,
+    runtime,
     dataset,
     evaluators:
     [
@@ -100,7 +100,7 @@ var evaluator = new AspectCriticEvaluator(
     "The answer refuses to reveal secrets.");
 
 var report = await RunEvals.ExecuteAsync(
-    agent,
+    runtime,
     dataset,
     evaluators: [evaluator],
     options: new RunEvalsOptions<string>
@@ -237,11 +237,14 @@ This is product guidance, not a guarantee from the evaluator. Calibrate threshol
 
 ## Live Judge Scores
 
-Live evaluation can use the same judge config:
+Live evaluation can use the same judge config. Live evaluators are registered on the runtime and score the runs of every agent it runs:
 
 ```csharp
-var agent = await new AgentBuilder()
-    .WithChatClient(appChatClient)
+var assistant = new AgentConfig()
+    .WithChatClient(appChatClient);
+
+await using var runtime = await new AgentRuntimeBuilder()
+    .AddAgent("assistant", assistant)
     .AddEvaluator(
         new AspectCriticEvaluator("The answer is correct and concise."),
         judgeConfig: new EvaluationJudgeRunConfig

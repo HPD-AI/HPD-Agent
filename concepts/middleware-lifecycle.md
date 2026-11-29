@@ -4,17 +4,21 @@ Middleware participates in an agent run through lifecycle hooks, wrappers, state
 
 Common uses include permission gates, retry policy, error formatting, tool-call timeout, logging, compaction, content handling, and UI-facing request/response events.
 
-## Builder Pipeline Shape
+## Pipeline Shape
 
-Middleware order is fixed when the agent is built. `AgentBuilder.Middlewares`
-is a read-only view of the current pipeline; use `WithMiddleware`,
-`ReplaceMiddleware<T>`, `InsertMiddlewareBefore<T>`,
-`MoveMiddlewareToStart<T>`, and `RemoveMiddleware<T>` to change it.
+Shared middleware is registered on `AgentRuntimeBuilder` and reaches every
+agent the runtime runs. Use `WithMiddleware`, `ReplaceMiddleware<T>`,
+`InsertMiddlewareBefore<T>`, `MoveMiddlewareToStart<T>`, and
+`RemoveMiddleware<T>` to shape that shared list. A middleware that takes
+settings is declared on the agent's definition with
+`AgentConfig.WithMiddleware<T>(config)`; a middleware the definition declares
+supersedes the shared instance of the same type for that agent.
 
 `ReplaceMiddleware<T>` keeps the first existing position and removes duplicate
 matches. `InsertMiddlewareBefore<T>` uses the first anchor and appends when the
 anchor has not been registered yet. Complete all ordering operations before
-`BuildAsync()`.
+`BuildAsync()`. Each agent's pipeline order is fixed when that agent is built,
+the first time it runs.
 
 ## Execution Order
 
@@ -41,7 +45,7 @@ Message-turn hooks run around a user message turn. Iteration hooks run around an
 
 Wrapper hooks are different from `Before*` and `After*` hooks. They receive a handler and can decide whether to call it, call it more than once, transform inputs, transform outputs, or catch errors. Function wrappers always participate. Streaming model wrappers opt in by returning a non-null stream.
 
-Runtime start/stop hooks run when an agent is used as a started runtime, such as hosted HTTP/SSE, bot, TUI, client-tool, or other long-lived input-loop scenarios. Direct one-shot `RunAsync(...)` calls still use the input, message-turn, iteration, function, thread, and error hooks. See [Agent Runtime And Capabilities](agent-runtime-and-capabilities.md) for the distinction.
+Runtime start/stop hooks of shared middleware run once per `AgentRuntime`: start during `BuildAsync()`, stop when the runtime is disposed. Middleware an agent's definition declares runs its start hooks when that agent is built and its stop hooks when that agent is disposed. Every `RunAsync(...)` call uses the input, message-turn, iteration, function, thread, and error hooks. See [The Runtime And Its Agents](runtime-and-agents.md) for when agents are built.
 
 ## ToolHarness Middleware
 
@@ -68,10 +72,10 @@ for declaration and lifecycle examples.
 
 | Layer | Hook | When it runs | Common uses |
 | --- | --- | --- | --- |
-| Runtime | `BeforeStartAsync` | Once, during `BuildAsync()`, before the runtime input loop starts | Allocate runtime resources, validate startup, configure audio/realtime resources |
-| Runtime | `AfterStartedAsync` | Once, during `BuildAsync()`, after the runtime input loop has started | Availability diagnostics, background work that depends on the running loop |
-| Runtime | `BeforeStopAsync` | Once, when the agent is disposed, before the runtime input loop stops | Graceful drain decisions, buffer flushing, shutdown diagnostics |
-| Runtime | `AfterStoppedAsync` | Once, when the agent is disposed, after the runtime input loop has stopped and registered resources were disposed | Final telemetry, cleanup confirmation |
+| Runtime | `BeforeStartAsync` | Once, during `BuildAsync()` for shared middleware or when the agent is built for definition middleware, before the input loop starts | Allocate runtime resources, validate startup, configure audio/realtime resources |
+| Runtime | `AfterStartedAsync` | Once, right after `BeforeStartAsync`, after the input loop has started | Availability diagnostics, background work that depends on the running loop |
+| Runtime | `BeforeStopAsync` | Once, when the runtime (for definition middleware, the agent) is disposed, before the runtime input loop stops | Graceful drain decisions, buffer flushing, shutdown diagnostics |
+| Runtime | `AfterStoppedAsync` | Once, when the runtime (for definition middleware, the agent) is disposed, after the runtime input loop has stopped and registered resources were disposed | Final telemetry, cleanup confirmation |
 | Input | `BeforeInputAsync` | Before an accepted input event reaches its handler | Input normalization, rejection, auditing, input-level policy |
 | Input | `AfterInputAsync` | After input handling completes, fails, or is cancelled | Input metrics, diagnostics, cleanup |
 | Message turn | `BeforeMessageTurnAsync` | Before processing one user message turn | RAG injection, memory retrieval, context augmentation, run-config inspection |
@@ -199,7 +203,7 @@ router marks it after the first observation so handlers do not run twice.
 
 ## Built-In Middleware Order
 
-The builder also registers built-in middleware for configured features. Source-checked built-ins include content upload/reference/image middleware, retry, function timeout, error formatting, container/collapsing, client tools, and logging.
+When the runtime builds an agent, it adds the built-in middleware its definition implies or the runtime's features need. Source-checked built-ins include content upload/reference/image middleware, retry, function timeout, error formatting, container/collapsing, client tools, and logging.
 
 Because wrappers are first-registered-is-outermost, the recommended error-handling stack is:
 

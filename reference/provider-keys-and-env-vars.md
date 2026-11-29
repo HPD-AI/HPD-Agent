@@ -40,7 +40,7 @@ This page lists provider keys and public environment variable aliases for chat s
 | `HPD-Agent.Providers.OnnxRuntime` | `onnx-runtime` | Local ONNX Runtime GenAI model directory | `ONNX_MODEL_PATH` for provider-config setup |
 | `HPD-Agent.Providers.Audio.OpenAI` | `openai` | Audio model id for STT/TTS/realtime families | `OPENAI_API_KEY`; optional endpoint aliases: `OPENAI_ENDPOINT`, `OPENAI_BASE_URL` |
 | `HPD-Agent.Providers.Audio.ElevenLabs` | `elevenlabs` | ElevenLabs STT/TTS model or voice setup | `ELEVENLABS_API_KEY` |
-| `HPD-Agent.Providers.OpenRouter` | `openrouter` | OpenRouter model id | No fluent `AgentBuilder` helper in the current package; `OPENROUTER_API_KEY` |
+| `HPD-Agent.Providers.OpenRouter` | `openrouter` | OpenRouter model id | `OPENROUTER_API_KEY` |
 
 ## Configuration Keys
 

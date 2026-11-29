@@ -2,6 +2,8 @@
 
 Live evaluation scores real agent runs after the agent response has returned. Use it for monitoring, dashboards, review queues, and trend signals from production-like traffic.
 
+Live evaluation belongs to the runtime, not to one agent. `AddEvaluator`, `UseScoreStore`, `UseEvaluationJudgeConfig`, `WithEvalJudgeTraceCapture`, and `AddAnnotationQueue` are `AgentRuntimeBuilder` methods: the evaluators observe the runs of every agent the runtime knows and write into one score store. See [The Runtime And Its Agents](../../concepts/runtime-and-agents.md).
+
 ## Add A Live Evaluator
 
 ```csharp
@@ -12,17 +14,20 @@ using HPD.Agent.Evaluations.Storage;
 
 var store = new InMemoryScoreStore();
 
-var agent = await new AgentBuilder()
-    .WithChatClient(chatClient)
+var assistant = new AgentConfig()
+    .WithChatClient(chatClient);
+
+await using var runtime = await new AgentRuntimeBuilder()
+    .AddAgent("assistant", assistant)
     .UseScoreStore(store)
     .AddEvaluator(Eval.Contains("approved"))
     .BuildAsync();
 ```
 
-When the agent runs, live evaluation starts after the response path. The run can return before the evaluator finishes.
+When an agent runs, live evaluation starts after the response path. The run can return before the evaluator finishes.
 
 ```csharp
-await agent.RunAsync("Draft the approval note.");
+await runtime.RunAsync("Draft the approval note.");
 
 await foreach (var score in store.GetScoresAsync())
 {
@@ -49,7 +54,7 @@ var runConfig = new AgentRunConfig
     }
 };
 
-await agent.RunAsync("Draft the approval note.", runConfig: runConfig);
+await runtime.RunAsync("Draft the approval note.", runConfig: runConfig);
 ```
 
 ## Observe Live Eval Events
@@ -59,12 +64,12 @@ Live evaluation can emit score, failure, and policy-violation events:
 ```csharp
 using HPD.Agent.Evaluations.Integration;
 
-using var scores = agent.Subscribe<EvalScoreEvent>(evt =>
+using var scores = runtime.Subscribe<EvalScoreEvent>(evt =>
 {
     Console.WriteLine($"{evt.EvaluatorName}: {evt.TurnIndex}");
 });
 
-using var failures = agent.Subscribe<EvalFailedEvent>(evt =>
+using var failures = runtime.Subscribe<EvalFailedEvent>(evt =>
 {
     Console.WriteLine($"{evt.EvaluatorName} failed: {evt.ErrorMessage}");
 });
@@ -74,4 +79,4 @@ Use score events for dashboards. Use policy-violation events when a `MustAlwaysP
 
 ## Disable During Batch Runs
 
-Batch evals use their own evaluator list. `RunEvals.ExecuteAsync(...)` disables live evaluators on the run config so batch metrics are not duplicated by the agent's live evaluator configuration.
+Batch evals use their own evaluator list. `RunEvals.ExecuteAsync(...)` disables live evaluators on the run config so batch metrics are not duplicated by the runtime's live evaluator configuration.

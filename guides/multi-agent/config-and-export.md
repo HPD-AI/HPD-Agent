@@ -40,7 +40,7 @@ Multi-agent workflows have a serializable configuration shape for agents, edges,
 Config can include:
 
 - workflow name, description, and version
-- agent node definitions
+- agent node definitions (each node's `agent` is an `AgentConfig`)
 - per-node output mode, timeout, retry, input/output keys, input template, and run configuration
 - routing edges and declarative conditions
 - workflow settings and iteration options
@@ -69,7 +69,7 @@ var workflow = await new MultiAgentFactory()
 
 `AgentWorkflowInstance.ExportConfigJson()` reconstructs a config document from a built workflow.
 
-Export is useful for inspection, tests, generated examples, and config authoring workflows. It does not serialize live agent instances, service providers, delegates, chat clients, runtime state, or in-flight execution state.
+Export is useful for inspection, tests, generated examples, and config authoring workflows. It writes each node's `AgentConfig` as declared, not the copy the workflow runtime registers. It does not serialize the workflow runtime, service providers, delegates, chat clients, runtime state, or in-flight execution state.
 
 ## Round-Trip Boundaries
 
@@ -84,12 +84,11 @@ These pieces export cleanly:
 
 These pieces need care:
 
-- prebuilt agent object state is not serialized
 - predicate edge delegates are non-serializable runtime code; export does not preserve the executable predicate, and re-importing the document does not restore it
 - executable harness dependencies and runtime configuration bindings are not serialized
-- a node's harness override requires a compatible harness registration in that node's built agent
-- inline-builder nodes are runtime-only and make `ExportConfigJson()` fail because they do not expose a declarative `AgentConfig`
-- prebuilt nodes can export only when their built agent exposes an `AgentConfig`
+- a node's harness override requires a compatible harness registration in that node's definition
+- inline nodes (`AddAgent("id", config => ...)`) are runtime-only and make `ExportConfigJson()` fail because they do not expose a declarative `AgentConfig`
+- a node definition with process-local parts (`WithChatClient`, `WithNativeFunction`, `WithMcp`, harness instances, and similar) fails to export with `RuntimeOnlyProviderConfiguration` naming the path; see [The Runtime And Its Agents](../../concepts/runtime-and-agents.md)
 - structured and union type names are represented, but workflows that depend on full `Type` restoration should verify import behavior in their target runtime
 - handoff target descriptions are not fully represented by the current node config shape
 - error/fallback settings exist in config/export, but execution wiring should be validated before relying on them as runtime policy
@@ -112,7 +111,7 @@ Prefer `IterationOptions` for cyclic and change-aware workflows:
 }
 ```
 
-In `0.9.7`, `settings.iterationOptions` and `settings.maxConcurrency` are wired into direct workflow execution. `settings.maxIterations`, `settings.defaultTimeout`, `settings.enableMetrics`, and `settings.streamingMode` are present in the config model but are not applied by `AgentWorkflowInstance`. Use fluent `WithMaxIterations(...)` and `WithTimeout(...)` when the direct runtime must honor those limits.
+Direct workflow execution applies `settings.iterationOptions`, `settings.maxIterations`, `settings.defaultTimeout`, `settings.maxConcurrency`, `settings.enableMetrics` (exposed as `AgentWorkflowInstance.Metrics`), and `settings.streamingMode`. The iteration limit is taken from fluent `WithMaxIterations(...)` first, then `iterationOptions.maxIterations`, then `maxIterations`; fluent `WithTimeout(...)` takes precedence over `defaultTimeout`.
 
 ## Durable Execution
 

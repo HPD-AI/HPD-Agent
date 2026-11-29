@@ -15,8 +15,11 @@ This split lets thread history keep stable references while each model turn stil
 using HPD.Agent;
 using Microsoft.Extensions.AI;
 
-var agent = await new AgentBuilder()
-    .WithChatClient(chatClient)
+var assistant = new AgentConfig()
+    .WithChatClient(chatClient);
+
+await using var runtime = await new AgentRuntimeBuilder()
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 
 var image = new DataContent(await File.ReadAllBytesAsync("diagram.png"), "image/png")
@@ -24,7 +27,7 @@ var image = new DataContent(await File.ReadAllBytesAsync("diagram.png"), "image/
     Name = "diagram.png"
 };
 
-await agent.RunAsync(new UserMessagesInputEvent
+await runtime.RunAsync(new UserMessagesInputEvent
 {
     Messages =
     [
@@ -55,7 +58,7 @@ The upload path depends on the run and provider configuration:
 | `Hosted` | Require a hosted file client. |
 | `Local` | Require an `IContentStore`. |
 
-Hosted upload can come from a provider-created hosted-file client, `AgentRunConfig.OverrideHostedFileClient`, or the agent's resolved client set. Local upload uses the builder's in-memory content store by default. Use `WithContentStore(...)` to select a different store.
+Hosted upload can come from a provider-created hosted-file client, `AgentRunConfig.OverrideHostedFileClient`, or the agent's resolved client set. Local upload uses the runtime's content store, which is in memory by default. Use `AgentRuntimeBuilder.WithContentStore(...)` to select a different store; every agent the runtime runs shares it.
 
 ## Resolve Internal References
 
@@ -97,6 +100,35 @@ sessionId + threadId
 Normal `RunAsync(..., sessionId: ...)` execution supplies that context through the active thread. When you construct `UserMessagesInputEvent` directly, include both `SessionId` and `ThreadId` so upload and resolution use the same durable scope.
 
 Sibling threads do not automatically resolve each other's local content references. Forking and replay should preserve the thread path that owns the content reference.
+
+## Manage A Thread's Files
+
+`runtime.Content` stores, lists, downloads, and deletes files in a thread's scope of the runtime's content store, outside a run. Files uploaded this way are user content, the same as bytes uploaded from a message.
+
+```csharp
+var thread = new ThreadKey(sessionId, "main");
+
+await using var file = File.OpenRead("notes.txt");
+var info = await runtime.Content.UploadAsync(thread, file, "notes.txt", "text/plain");
+
+foreach (var item in await runtime.Content.ListAsync(thread))
+    Console.WriteLine($"{item.Name} {item.ContentType} {item.SizeBytes} bytes");
+
+var download = await runtime.Content.DownloadAsync(thread, info.Address.ContentId);
+if (download is not null)
+    await File.WriteAllBytesAsync("copy.txt", download.Data);
+
+await runtime.Content.DeleteAsync(thread, info.Address.ContentId);
+```
+
+| Method | Returns |
+| --- | --- |
+| `UploadAsync(thread, stream, fileName, contentType)` | The stored file's `ContentInfo`. `contentType` defaults to `application/octet-stream`. |
+| `ListAsync(thread)` | The thread's files. |
+| `DownloadAsync(thread, contentId)` | An `AgentContentFile` with the file's `Info` and `Data`, or null when it does not exist. |
+| `DeleteAsync(thread, contentId)` | Whether a file was deleted. |
+
+Deleting a thread removes its files, and deleting a session removes the files of all its threads. The hosted content routes call the same API.
 
 ## Events
 

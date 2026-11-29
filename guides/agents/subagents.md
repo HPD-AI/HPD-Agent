@@ -1,7 +1,7 @@
 # Subagents
 
 
-A subagent is a real HPD agent exposed to a parent agent as a tool. The parent model sees one generated function with an `input` argument. By default, when the model calls it, HPD builds or loads the child agent, creates an agent-owned child thread using the configured context policy, streams child events through the parent event path, and returns the child answer as the tool result.
+A subagent is a real HPD agent exposed to a parent agent as a tool. The parent model sees one generated function with an `input` argument. By default, when the model calls it, the runtime builds the child agent from its definition (or reuses the one it already built), creates an agent-owned child thread using the configured context policy, streams child events through the parent event path, and returns the child answer as the tool result.
 
 Use subagents when the parent should delegate to a specialist during normal tool calling. Use multi-agent workflows when the whole task should follow an explicit graph of roles and routes.
 
@@ -31,9 +31,12 @@ public sealed class SpecialistTools
 Register the harness like any other tool harness:
 
 ```csharp
-var agent = await new AgentBuilder()
+var assistant = new AgentConfig()
     .WithChatClient(chatClient)
-    .WithToolHarness<SpecialistTools>()
+    .WithToolHarness<SpecialistTools>();
+
+await using var runtime = await new AgentRuntimeBuilder()
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 ```
 
@@ -42,7 +45,7 @@ The first argument is the durable child `AgentId`; the second is the model-facin
 creates a child thread and passes the parent conversation as handoff
 context unless the author selects a different context policy.
 
-`AgentBuilder` provides an in-memory session store by default. Use `WithSessionStore(...)` when subagent threads should survive process restarts or be visible to another host.
+The runtime uses an in-memory session store by default. Use `AgentRuntimeBuilder.WithSessionStore(...)` when subagent threads should survive process restarts or be visible to another host.
 
 ## Tool Shape
 
@@ -316,19 +319,19 @@ runtime's middleware of the same type for that child. Input sent directly to a
 child's thread uses its definition and the runtime only. After a restart or a
 configuration change, a continued child runs with the current settings.
 
-Stored definitions change through `agent.Definitions`:
+Stored definitions change through `runtime.Agents`:
 
 ```csharp
-await agent.Definitions.UpdateAsync("specialist.reviewer", updatedConfig);
+await runtime.Agents.UpdateAsync("specialist.reviewer", updatedConfig);
 ```
 
 - An execution already running keeps the agent it started with and finishes consistently.
 - The next execution builds from the updated definition.
 - `CreateAsync`, `UpdateAsync`, and `DeleteAsync` throw `AgentDefinitionReadOnlyException` for an id that code owns; its `Owner` names what declares it.
 - `CreateAsync` throws `AgentDefinitionExistsException` when the store already has the id. The check and the write are one atomic store operation.
-- `CreateAsync` and `UpdateAsync` validate the definition and throw `ValidationException` with its `Errors`. `agent.Definitions.Validate(config)` returns the same errors without writing.
+- `CreateAsync` and `UpdateAsync` validate the definition, including against the runtime's composition, and throw `ValidationException` with its `Errors`. `runtime.Agents.Validate(config)` returns the same errors without writing.
 
-Code-owned definitions (`FromConfig`, `FromParent`) are never written to the agent store. Change them in code; the next build uses the new definition.
+Code-owned definitions (`FromConfig`, `FromParent`) are never written to the agent store. Change them in code; a new runtime uses the new definition.
 
 ## Invocation Mode
 
@@ -378,9 +381,11 @@ A subagent has three configuration sources. Every source still requires a stable
 | --- | --- | --- |
 | `SubAgent.FromConfig(...)` | The specialist is defined next to the parent harness. | HPD builds a child agent from the inline `AgentConfig`. Missing client families use ordinary immediate-parent inheritance, including configured families not yet constructed. |
 | `SubAgent.FromParent(...)` | The specialist should use the effective parent configuration. | HPD takes an immutable snapshot of the parent configuration as the child definition. Child harnesses can still extend it. |
-| `SubAgent.FromAgentId(...)` | The specialist is stored, managed, or reused outside this harness. | HPD loads the stored agent definition through the parent agent store, then runs it with the selected context, availability, and run-configuration policies. |
+| `SubAgent.FromAgentId(...)` | The specialist is stored, managed, or reused outside this harness. | Names an agent in the runtime's agent store. The runtime builds and caches it like any other agent it runs, then runs it with the selected context, availability, and run-configuration policies. |
 
-`FromConfig` and `FromParent` definitions are code-owned: the runtime keeps them in memory and builds the child from them the first time it is needed. Nothing is written to the agent store, and their ids are reserved. `agent.Definitions.ListAsync()` shows them with `Source = Code` and `IsEditable = false`, next to stored definitions.
+`FromConfig` and `FromParent` definitions are code-owned. When the runtime builds the parent agent, it registers each harness subagent's definition under its `AgentId`, owned by the harness capability that declares it, and builds the child from it the first time it is needed. Nothing is written to the agent store, and the ids are reserved. `runtime.Agents.ListAsync()` shows them with `Source = Code`, `IsEditable = false`, and `Owner` naming the declaring capability, next to stored definitions.
+
+A `FromAgentId` subagent is checked when the parent agent is built: if the agent store has no definition with that id, building the parent fails. Create the stored definition first with `runtime.Agents.CreateAsync(...)`.
 
 Inline config is best for local specialists that belong to one product surface.
 Stored agents are better when specialists are user-created, versioned,
@@ -393,11 +398,11 @@ The runtime builds every child from two parts:
 | From | What |
 | --- | --- |
 | The child's own definition | instructions, model, harnesses, definition middleware (`AgentConfig.Middlewares`), plan mode, goals |
-| The runtime | stores, providers and secrets, host services, events, and every middleware registered on the builder |
+| The runtime | stores, providers and secrets, host services, events, and every middleware registered on `AgentRuntimeBuilder` |
 
-Middleware registered on the builder, including `WithPermissions()` and `WithSandbox(...)`, is one instance shared by every agent the runtime runs. A subagent in a plain console app is checked by the same permission middleware and runs in the same sandbox as its parent. Builder middleware starts and stops once with the runtime, however many agents use it.
+Middleware registered on the runtime builder, including `WithPermissions()` and `WithSandbox(...)`, is one instance shared by every agent the runtime runs. A subagent in a plain console app is checked by the same permission middleware and runs in the same sandbox as its parent. Shared middleware starts and stops once with the runtime, however many agents use it. Policies such as retry or PII protection come from each agent's own definition, so a parent's policies do not run for its children.
 
-Built children are cached and reused across sessions and threads, and disposed with the agent you built. Their events reach `agent.Subscribe(...)` on that agent.
+Built children are cached by the runtime and reused across sessions and threads, and disposed with the runtime. Their events reach `runtime.Subscribe(...)`. See [The Runtime And Its Agents](../../concepts/runtime-and-agents.md) for code and stored agents and when the runtime builds them.
 
 ## Add Child Tools
 
@@ -443,11 +448,11 @@ To find a thread's subagents, list them from the session store:
 
 ```csharp
 var parent = new ThreadKey(sessionId, "main");
-var children = await agent.SessionStore.GetSubAgentsAsync(parent) ?? [];
+var children = await runtime.SessionStore.GetSubAgentsAsync(parent) ?? [];
 
 foreach (var child in children)
 {
-    var activity = await agent.Executions.GetActivityAsync(child.ChildThread);
+    var activity = await runtime.Executions.GetActivityAsync(child.ChildThread);
     Console.WriteLine($"{child.LocalId} {child.ChildAgentId} {child.ChildThread.ThreadId}: {activity.Status}");
 }
 ```
@@ -457,7 +462,7 @@ foreach (var child in children)
 A subagent's thread is an ordinary thread. Send it a message with any agent, or run the subagent's agent on any other thread:
 
 ```csharp
-await agent.RunAsync(new UserMessagesInputEvent
+await runtime.RunAsync(new UserMessagesInputEvent
 {
     AgentId = child.ChildAgentId, SessionId = child.ChildThread.SessionId, ThreadId = child.ChildThread.ThreadId,
     Messages = [new ChatMessage(ChatRole.User, "Check the tests too.")]

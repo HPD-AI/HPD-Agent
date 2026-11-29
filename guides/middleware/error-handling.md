@@ -31,34 +31,35 @@ RetryMiddleware(FunctionTimeoutMiddleware(ErrorFormattingMiddleware(core)))
 
 That means retry wraps timeout, and error formatting sits closest to the core call.
 
+Each of these is a setting on the agent's definition. The `AgentConfig` helpers write the policy; the runtime derives the middleware from that agent's own definition when it builds the agent, in the recommended order, so a policy set on one agent never runs for another:
+
 ```csharp
 using HPD.Agent;
-using HPD.Agent.ErrorHandling;
-using HPD.Agent.Middleware.Function;
 using HPD.Agent.Providers.OpenAI;
 
-var errorHandling = new ErrorHandlingConfig
-{
-    ModelRetries = new()
-    {
-        MaxRetries = 2
-    },
-    FunctionRetries = new()
-    {
-        MaxRetries = 2,
-        RetryDelay = TimeSpan.FromSeconds(1)
-    },
-    SingleFunctionTimeout = TimeSpan.FromSeconds(10),
-    IncludeDetailedErrorsInChat = false
-};
-
-var agent = await new AgentBuilder()
+var assistant = new AgentConfig()
     .WithOpenAI(model: "gpt-5-mini")
-    .WithMiddleware(new RetryMiddleware(errorHandling))
-    .WithMiddleware(new FunctionTimeoutMiddleware(errorHandling.SingleFunctionTimeout!.Value))
-    .WithMiddleware(new ErrorFormattingMiddleware(errorHandling))
+    .WithRetry(retry =>
+    {
+        retry.ModelRetries.MaxRetries = 2;
+        retry.FunctionRetries.MaxRetries = 2;
+        retry.FunctionRetries.RetryDelay = TimeSpan.FromSeconds(1);
+    })
+    .WithFunctionTimeout(TimeSpan.FromSeconds(10))
+    .WithErrorFormatting(includeDetailedErrors: false);
+
+await using var runtime = await new AgentRuntimeBuilder()
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 ```
+
+| Helper | Definition setting | Derived middleware |
+| --- | --- | --- |
+| `WithRetry(...)` | `Resilience.Retry` | `RetryMiddleware` |
+| `WithFunctionTimeout(...)` | `Resilience.FunctionTimeout` | `FunctionTimeoutMiddleware`, inside retry |
+| `WithErrorFormatting(...)` | `ErrorHandling` | `ErrorFormattingMiddleware`, which every agent gets, with secure defaults when `ErrorHandling` is not set |
+
+A definition read from JSON, YAML, or the agent store gets the same middleware from the same settings.
 
 Functions opt into automatic retry explicitly:
 
@@ -71,25 +72,11 @@ Omitting `Replay` also means `Never`; unsafe functions need no annotation.
 Write `Never` explicitly only when overriding an inherited or function-level
 safe policy.
 
-Retry registration is explicit. A configured budget does not install retry middleware, and a positive budget does not make a function replay-safe. A function must resolve to `ReplayPolicy.Idempotent` through its function or action declaration, and application exclusions always win. When these wrappers are enabled, retry should wrap timeout, and formatting should be innermost for exhausted function errors and sanitized model errors.
+Retry is explicit. A function must resolve to `ReplayPolicy.Idempotent` through its function or action declaration, and application exclusions always win; a positive budget does not make a function replay-safe. `WithRetry(...)` can be called more than once; each call adjusts the same `Resilience.Retry` section.
 
-The builder extension helpers are useful for explicit stacks:
+Custom retry strategies are process-local parts of the definition: `WithFunctionRetryStrategy(...)` and `WithModelRetryStrategy(...)` set delegates on `Resilience`. They take effect when retry is enabled on the definition; setting a strategy alone does not enable retry. A definition carrying them cannot be stored.
 
-```csharp
-var agent = await new AgentBuilder()
-    .WithOpenAI(model: "gpt-5-mini")
-    .WithRetry(config =>
-    {
-        config.FunctionRetries.MaxRetries = 2;
-        config.FunctionRetries.RetryDelay = TimeSpan.FromSeconds(1);
-        config.IncludeDetailedErrorsInChat = false;
-    })
-    .WithFunctionTimeout(TimeSpan.FromSeconds(10))
-    .WithErrorFormatting()
-    .BuildAsync();
-```
-
-Manual extension registration uses the generic provider error handler. Hosts that need provider-specific classification can construct `RetryMiddleware` with their provider handler while preserving the same wrapper order.
+When the runtime builds the agent, the derived retry and formatting middleware receive the error handler of the agent's provider, so classification and retry-after parsing are provider-aware.
 
 ## Retry Events
 
@@ -100,7 +87,7 @@ Function retries emit `FunctionRetryEvent`. Model-call retries emit `ModelCallRe
 For streaming UIs, handle `ModelCallRetryEvent` carefully. The event can arrive after partial assistant text has already been displayed. A UI should clear or mark the partial text before showing fresh retry content, otherwise users may see text from a failed attempt mixed with text from the retry.
 
 ```csharp
-using var retryEvents = agent.Subscribe<ModelCallRetryEvent>(evt =>
+using var retryEvents = runtime.Subscribe<ModelCallRetryEvent>(evt =>
 {
     Console.WriteLine(
         $"Model retry {evt.Attempt}/{evt.MaxRetries} after {evt.Delay.TotalMilliseconds:N0} ms");
@@ -112,7 +99,7 @@ using var retryEvents = agent.Subscribe<ModelCallRetryEvent>(evt =>
 Function retry events are simpler because the function result is not streamed token-by-token:
 
 ```csharp
-using var functionRetries = agent.Subscribe<FunctionRetryEvent>(evt =>
+using var functionRetries = runtime.Subscribe<FunctionRetryEvent>(evt =>
 {
     Console.WriteLine(
         $"{evt.FunctionName} retry {evt.Attempt}/{evt.MaxRetries}: {evt.ExceptionType}");
@@ -124,7 +111,7 @@ Function retries require effective `ReplayPolicy.Idempotent` metadata, no matchi
 Exclusions use exact ordinal names and always win over metadata:
 
 ```csharp
-config.ErrorHandling.FunctionRetries.Exclude = new()
+assistant.WithRetry(retry => retry.FunctionRetries.Exclude = new()
 {
     Harnesses = ["ComputerHarness"],
     Functions = ["SendPayment"],
@@ -136,7 +123,7 @@ config.ErrorHandling.FunctionRetries.Exclude = new()
             Action = "delete"
         }
     ]
-};
+});
 ```
 
 An exclusion does not grant permission, change timeout behavior, or affect model retries.
@@ -145,7 +132,7 @@ An exclusion does not grant permission, change timeout behavior, or affect model
 
 `FunctionTimeoutMiddleware` wraps function execution and enforces the configured single-function timeout. It is a function wrapper, so ordering matters.
 
-Function timeouts are opt-in. `ErrorHandlingConfig.SingleFunctionTimeout` defaults to `null`, so ordinary functions—including synchronous subagent tools—run until they complete or the caller cancels them. Set `SingleFunctionTimeout` or call `.WithFunctionTimeout(...)` when an application needs a deadline. The parameterless `.WithFunctionTimeout()` helper uses the configured value when present and otherwise applies its explicit 30-second convenience default.
+Function timeouts are opt-in. `Resilience.FunctionTimeout` defaults to `null`, so ordinary functions—including synchronous subagent tools—run until they complete or the caller cancels them. Set `Resilience.FunctionTimeout` or call `.WithFunctionTimeout(...)` on the agent's definition when an application needs a deadline. The parameterless `.WithFunctionTimeout()` helper uses the configured value when present and otherwise applies its explicit 30-second convenience default.
 
 Place timeout inside retry if you want each retry attempt to receive its own timeout.
 
@@ -178,15 +165,16 @@ context.UpdateState(state => state with
 });
 ```
 
-Common builder helpers:
+Common definition helpers:
 
 ```csharp
-var agent = await new AgentBuilder()
+var assistant = new AgentConfig()
     .WithOpenAI(model: "gpt-5-mini")
     .WithCircuitBreaker(maxConsecutiveCalls: 3)
-    .WithErrorTracking(maxConsecutiveErrors: 3)
-    .BuildAsync();
+    .WithErrorTracking(maxConsecutiveErrors: 3);
 ```
+
+They write `Resilience.CircuitBreaker`, `Resilience.ConsecutiveErrors`, and (for `WithTotalErrorThreshold(...)`) `Resilience.TotalErrors`; the runtime derives each agent's iteration safety middleware from those settings. A custom error detector set with `WithErrorDetector(...)` is a process-local part of the definition.
 
 Use circuit breaker for repeated identical tool calls. Use error tracking for consecutive tool failures. Use total error threshold when the aggregate error count across a run should stop further work.
 
@@ -220,16 +208,14 @@ Use these symptoms to pick the fix:
 | Symptom | Likely cause | Fix |
 | --- | --- | --- |
 | Users see partial text followed by unrelated retry text | UI ignored `ModelCallRetryEvent` | Clear or mark the partial response when the event arrives. |
-| Function timeout retries take longer than expected | Timeout is inside retry, so each attempt gets a full timeout or the tool is not eligible for retry | Lower `SingleFunctionTimeout`, lower `FunctionRetries.MaxRetries`, or add an application-level deadline. |
+| Function timeout retries take longer than expected | Timeout is inside retry, so each attempt gets a full timeout or the tool is not eligible for retry | Lower `Resilience.FunctionTimeout`, lower `FunctionRetries.MaxRetries`, or add an application-level deadline. |
 | Sensitive exception text appears in chat | Detailed errors are enabled or the tool returns sensitive strings itself | Set `IncludeDetailedErrorsInChat = false` and sanitize tool return values. |
 | `OnErrorAsync` receives a formatted model error | `ErrorFormattingMiddleware` finished before the terminal error boundary | Inspect `ErrorContext.Error.InnerException` when the original provider exception is required. |
-| Retry policy ignores provider-specific behavior | Middleware was manually added without a provider handler | Register through builder composition that supplies the provider error handler when provider-specific parsing matters. |
+| Retry policy ignores provider-specific behavior | A `RetryMiddleware` instance was constructed by hand without a provider handler | Configure retry on the definition with `WithRetry(...)`, so the runtime supplies the agent's provider error handler. |
+| Retry configured for one agent does not run for another | Retry is a per-agent definition setting | Call `WithRetry(...)` on each definition that needs it. |
 
 ## What Not To Overclaim
 
 Error middleware improves recovery and presentation; it is not a transactional guarantee. A function that partially mutates an external system before throwing may be retried, so write non-idempotent tools with their own idempotency keys or confirmation boundaries.
 
 Timeout cancellation depends on the function honoring cancellation or completing the awaited task. It prevents the middleware from waiting past the timeout, but it cannot guarantee cleanup of external side effects.
-
-The core composition and policy snippets on this page are compile-checked
-against the published `0.9.7` packages.

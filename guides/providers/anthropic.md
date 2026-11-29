@@ -14,11 +14,14 @@ Use fluent setup first:
 using HPD.Agent;
 using HPD.Agent.Providers.Anthropic;
 
-var agent = await new AgentBuilder()
-    .WithAnthropic(model: "claude-3-5-sonnet-latest")
+var assistant = new AgentConfig()
+    .WithAnthropic(model: "claude-3-5-sonnet-latest");
+
+await using var runtime = await new AgentRuntimeBuilder()
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 
-var result = await agent.RunAsync("Write one sentence about Anthropic setup.");
+var result = await runtime.RunAsync("Write one sentence about Anthropic setup.");
 Console.WriteLine(result.Text);
 ```
 
@@ -46,10 +49,8 @@ Use HPD `ChatClientConfig` for normal model-call behavior. Agent-level defaults 
 ```csharp
 using HPD.Agent;
 using HPD.Agent.Providers.Anthropic;
-var agent = await new AgentBuilder()
-    .WithAnthropic(model: "claude-3-5-sonnet-latest")
-
-    .BuildAsync();
+var assistant = new AgentConfig()
+    .WithAnthropic(model: "claude-3-5-sonnet-latest");
 ```
 
 Use `AgentRunConfig.Clients.Chat.Provider.Key` and `ModelName` for selection. Use runtime chat options for temperature, top-p, max output tokens, stop sequences, response format, tools, tool mode, seed, and generic reasoning options.
@@ -80,7 +81,7 @@ In C#:
 using HPD.Agent;
 using HPD.Agent.Providers.Anthropic;
 
-var agent = await new AgentBuilder()
+var assistant = new AgentConfig()
     .WithAnthropic(model: "claude-3-5-sonnet-latest")
     .WithAnthropicChatRequestOptions(anthropic =>
     {
@@ -90,8 +91,7 @@ var agent = await new AgentBuilder()
             SystemMessages = AnthropicCacheTtl.OneHour,
             LastUserMessage = AnthropicCacheTtl.FiveMinutes
         };
-    })
-    .BuildAsync();
+    });
 ```
 
 Per run:

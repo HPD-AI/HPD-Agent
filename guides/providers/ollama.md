@@ -14,11 +14,14 @@ Use fluent setup:
 using HPD.Agent;
 using HPD.Agent.Providers.Ollama;
 
-var agent = await new AgentBuilder()
-    .WithOllama(model: "llama3.2")
+var assistant = new AgentConfig()
+    .WithOllama(model: "llama3.2");
+
+await using var runtime = await new AgentRuntimeBuilder()
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 
-var result = await agent.RunAsync("Write one sentence about local model setup.");
+var result = await runtime.RunAsync("Write one sentence about local model setup.");
 Console.WriteLine(result.Text);
 ```
 
@@ -28,7 +31,7 @@ Provider configuration stay small. Configure the Ollama server connection on the
 using HPD.Agent;
 using HPD.Agent.Providers.Ollama;
 
-var agent = await new AgentBuilder()
+var assistant = new AgentConfig()
     .WithOllama(
         model: "qwen3:latest",
         endpoint: "http://localhost:11434",
@@ -36,15 +39,13 @@ var agent = await new AgentBuilder()
         {
             ollama.TimeoutMs = 120_000;
         })
-
     .WithOllamaChatRequestOptions(ollama =>
     {
         ollama.KeepAlive = "10m";
         ollama.NumCtx = 8192;
         ollama.NumGpu = 99;
         ollama.UseMlock = true;
-    })
-    .BuildAsync();
+    });
 ```
 
 The provider helper writes the same portable fields, typed `providerConfig`, and typed `providerOptions` into `Clients.Chat`. Use the [runtime selection guide](runtime-selection-and-authentication.md) for the canonical JSON and YAML shape.

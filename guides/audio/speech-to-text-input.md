@@ -20,7 +20,7 @@ using Microsoft.Extensions.AI;
 var audio = AudioContent.Wav(await File.ReadAllBytesAsync("question.wav"));
 audio.Name = "question.wav";
 
-await agent.RunAsync(new UserMessagesInputEvent
+await runtime.RunAsync(new UserMessagesInputEvent
 {
     Messages =
     [
@@ -41,7 +41,7 @@ Mixed input is additive. If the user sends typed text and an audio attachment in
 var audio = AudioContent.Wav(await File.ReadAllBytesAsync("question.wav"));
 audio.Name = "question.wav";
 
-await agent.RunAsync(new UserMessagesInputEvent
+await runtime.RunAsync(new UserMessagesInputEvent
 {
     Messages =
     [
@@ -60,15 +60,18 @@ In finite STT mode, the runtime detects the audio content, resolves or uploads m
 
 ## Configure Speech To Text
 
-Attach audio runtime behavior to the agent:
+Attach audio runtime behavior to the agent's definition:
 
 ```csharp
-var agent = await new AgentBuilder()
+var assistant = new AgentConfig()
     .WithChatClient(chatClient)
     .WithAudio(audio =>
     {
         audio.InputMode = AudioInputMode.BatchSpeechToText;
-    })
+    });
+
+await using var runtime = await new AgentRuntimeBuilder()
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 ```
 
@@ -90,14 +93,13 @@ Configure the STT provider family in app configuration:
 Configure the STT provider with its provider package, then attach the audio runtime:
 
 ```csharp
-var agent = await new AgentBuilder()
+var assistant = new AgentConfig()
     .WithChatClient(chatClient)
     .WithOpenAISpeechToText("whisper-1")
     .WithAudio(audio =>
-{
-    audio.InputMode = AudioInputMode.BatchSpeechToText;
-})
-    .BuildAsync();
+    {
+        audio.InputMode = AudioInputMode.BatchSpeechToText;
+    });
 ```
 
 ## What The Runtime Does

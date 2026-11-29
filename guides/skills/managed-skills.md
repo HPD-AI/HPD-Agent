@@ -41,7 +41,7 @@ var dataPackage = new SkillPackage
 ```
 
 ```csharp
-builder
+new AgentConfig()
     .WithToolHarness<DataTools>(options =>
         options.AddSkillsFromStore(
             SkillQuery.WithTag("domain", "data")))
@@ -65,12 +65,17 @@ var skillStore = serviceProvider.GetRequiredService<ISkillStore>();
 
 await skillStore.InstallAsync(package);
 
-var agent = await new AgentBuilder()
-    .WithServiceProvider(serviceProvider)
+var analyst = new AgentConfig()
     .WithToolHarness<DataTools>(options =>
-        options.AddSkillsFromStore())
+        options.AddSkillsFromStore());
+
+await using var runtime = await new AgentRuntimeBuilder()
+    .WithServiceProvider(serviceProvider)
+    .AddAgent("analyst", analyst)
     .BuildAsync();
 ```
+
+`AddSkillsFromStore()` without a store writes a selector against the runtime's skill store onto the harness reference. The selector is data, so a definition that uses it can be serialized and kept in the agent store; every agent the runtime builds from it, stored agents included, reads the same runtime skill store.
 
 `AddHPDSkills()` preserves existing registrations. Without replacements, it provides an ephemeral `InMemoryContentStore` and a `ContentStoreSkillStore` backed by it.
 
@@ -94,15 +99,18 @@ var skillStore = new ContentStoreSkillStore(
 
 await skillStore.InstallAsync(package);
 
-var agent = await new AgentBuilder()
+var analyst = new AgentConfig()
+    .WithToolHarness<DataTools>(options =>
+        options.AddSkillsFromStore());
+
+await using var runtime = await new AgentRuntimeBuilder()
     .WithContentStore(contentStore)
     .WithSkillStore(skillStore)
-    .WithToolHarness<DataTools>(options =>
-        options.AddSkillsFromStore())
+    .AddAgent("analyst", analyst)
     .BuildAsync();
 ```
 
-The application retains `skillStore` as its management-plane service.
+The skill store belongs to the runtime. The application retains `skillStore` as its management-plane service. `AddSkillsFromStore(store, query)` with an explicit store instead attaches that store to the harness reference as a process-local part of the definition.
 
 ## Install A Package
 
@@ -152,13 +160,14 @@ Watchable stores notify attached agents automatically. HPD rereads and validates
 Manual reload is also available and detects changes made by another store or process:
 
 ```csharp
-var result = await agent.RefreshCapabilitiesAsync();
+var result = await runtime.RefreshCapabilitiesAsync("analyst");
 
 if (!result.Published)
     Console.WriteLine(result.Error);
 ```
 
-`RefreshCapabilitiesAsync()` rereads every attached dynamic source and publishes
-the complete validated capability epoch. There is no skills-only reload method.
+`RefreshCapabilitiesAsync(agentId)` rereads every attached dynamic source of that
+agent, building it first if it has not run yet, and publishes the complete
+validated capability epoch. There is no skills-only reload method.
 
 Hot reload applies to instructions, resources, scripts, and runtime package metadata. Changes to compiled C# methods, generated harnesses, or assemblies require a rebuild and restart.

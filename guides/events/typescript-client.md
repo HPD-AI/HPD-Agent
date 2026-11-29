@@ -112,7 +112,111 @@ const children = graph.threads.filter(child => child.parentThreadId === thread.i
 const usage = await thread.contextUsage();
 ```
 
+Each execution carries `models`, the distinct `{ providerKey, modelId }` pairs the run called, so a
+run list can label each run with the models it used.
+
 `client.api` retains every generated endpoint for administrative or newly generated operations.
+
+## Agent definitions
+
+`client.agents` reads and manages the runtime's agents. `list()` and `get(agentId)` return
+`AgentDefinitionDto` values for code and stored agents together, code agents first:
+
+```typescript
+for (const agent of await client.agents.list()) {
+  const label = agent.config.name ?? agent.id;
+  console.log(`${label} (${agent.source})${agent.isDefault ? ' default' : ''}`);
+  for (const part of agent.processLocal) {
+    console.log(`  code-only ${part.kind} at ${part.path}: ${part.description}`);
+  }
+}
+```
+
+`source` is `Code` or `Stored`. A code agent is read-only (`isEditable: false`), and its
+`processLocal` list describes what its portable `config` leaves out, such as a chat client instance
+or a native function. A stored agent has an empty `processLocal` list.
+
+`create`, `update`, and `delete` change stored agents:
+
+```typescript
+import { HpdApiError } from '@hpd-research/hpd-agent-client';
+
+try {
+  await client.agents.create({
+    agentId: 'researcher',
+    config: {
+      name: 'Researcher',
+      clients: { chat: { provider: { key: 'openai' }, modelName: 'gpt-5-mini' } },
+    },
+  });
+} catch (error) {
+  if (error instanceof HpdApiError && error.status === 400) {
+    // Validation errors keyed by code, each naming its definition path.
+    const errors = (error.problem as { errors?: Record<string, string[]> }).errors ?? {};
+    showErrors(errors['agent_provider_unknown'] ?? [], errors['config'] ?? []);
+  } else if (error instanceof HpdApiError && error.code === 'agent_definition_read_only') {
+    // The id belongs to a code agent.
+  } else {
+    throw error;
+  }
+}
+```
+
+A refused definition rejects with a `400` `HpdApiError` whose problem `errors` are keyed by code:
+`agent_provider_unknown`, `agent_provider_family_unsupported`, `agent_harness_unknown`,
+`agent_harness_function_unknown`, `agent_middleware_unknown`, and `config` for errors without a
+code. A conflict rejects with a `409` whose `code` is `agent_definition_read_only` (a code agent's
+id), `agent_definition_exists` (a taken stored id), or `agent_definition_changed` (a stale update).
+`HpdApiError.code` reads the problem's `code` extension.
+
+`client.agents.capabilities(agentId)` reads what one agent exposes to its model; the server builds
+the agent on first use.
+
+## Composition
+
+`client.composition` reads what the runtime can run agents with, fixed when it was built. Reading
+it builds no agent:
+
+```typescript
+const providers = await client.composition.providers();
+const harnesses = await client.composition.harnesses();
+const middleware = await client.composition.middleware();
+
+const chatProviders = providers.filter(provider => provider.families.includes('Chat'));
+const harnessIdentities = harnesses.map(harness => harness.identity);
+```
+
+| Method | Route | Returns |
+| --- | --- | --- |
+| `providers()` | `GET /composition/providers` | `ProviderDescriptorDto[]`: key, display name, aliases, families, documentation link, secret names, and models |
+| `harnesses()` | `GET /composition/harnesses` | `ToolHarnessDescriptorDto[]`: the exact activation identity a definition names in `toolHarnesses[].name`, and the functions each declares |
+| `middleware()` | `GET /composition/middleware` | `MiddlewareDescriptorDto[]`: the identity a definition names in `middlewares[].name` |
+| `events()` | `GET /composition/events` | `EventCatalogDto` |
+| `inputs()` | `GET /composition/inputs` | `InputCatalogDto` |
+
+A definition that names anything outside these lists is refused when it is saved. A provider's
+`models` is empty unless the server was built with a model catalog.
+
+### Event and input catalogs
+
+The runtime's event and input catalogs describe the contracts its agents use:
+
+```typescript
+const events = await client.composition.events();
+const inputs = await client.composition.inputs();
+
+if (events.digest !== expectedEventDigest) {
+  throw new Error(`Server event catalog ${events.digest} does not match this build.`);
+}
+
+const durable = events.events.filter(entry => entry.durability === 'Durable');
+```
+
+`events()` reads `GET /composition/events` and `inputs()` reads `GET /composition/inputs`. Each
+catalog carries a structural `digest`; compare it with the digest your client was generated
+against before decoding events from an unfamiliar server. Each event entry carries its
+`discriminator`, `contractName`, `moduleId`, `contractDigest`, and `durability` as the enum name
+(`Durable` or `LiveOnly`).
 
 ## Client Setup Failures
 
@@ -271,7 +375,7 @@ The callback receives the raw event and its route.
 
 Use `thread.state()` to restore actionable pending requests. Historical requests
 may appear in replay after they have been answered. Send a reply through the
-thread and agent scope that owns the request.
+thread that owns the request.
 
 ```typescript
 await thread.respond({
@@ -322,7 +426,7 @@ The live observer connects to:
 /sessions/{sessionId}/threads/{threadId}/events?after={sequence}
 ```
 
-Inputs are posted separately. Response events are posted to the hosted `/responses` route for the current agent, session, and thread.
+Inputs are posted separately. Response events are posted to the hosted `/sessions/{sessionId}/threads/{threadId}/responses` route of the current thread.
 
 ## Related Pages
 

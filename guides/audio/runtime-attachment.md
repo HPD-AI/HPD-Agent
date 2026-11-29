@@ -12,9 +12,12 @@ using HPD.Agent.Audio;
 ```
 
 ```csharp
-var agent = await new AgentBuilder()
+var assistant = new AgentConfig()
     .WithChatClient(chatClient)
-    .WithAudio()
+    .WithAudio();
+
+await using var runtime = await new AgentRuntimeBuilder()
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 ```
 
@@ -23,18 +26,19 @@ Use `WithAudio(...)` for the portable input/output policy and
 configuration:
 
 ```csharp
-var agent = await new AgentBuilder()
+var assistant = new AgentConfig()
     .WithChatClient(chatClient)
     .WithAudio(audio =>
     {
         audio.InputMode = AudioInputMode.BatchSpeechToText;
         audio.OutputMode = AudioOutputMode.TextToSpeech;
         audio.AssistantOutputMode = AssistantOutputSynthesisMode.FinalText;
-    })
-    .BuildAsync();
+    });
 ```
 
 There are also `WithAudioRuntimeAttachment(...)` overloads for passing low-level attachment options, a thread projection sink, or a session store. Use the session-store overload when committed transcript and assistant-output projections should be written into durable session history.
+
+`WithAudio(...)` writes `AgentConfig.Audio`, which is portable definition data. The attachment options, sinks, and session stores passed to `WithAudioRuntimeAttachment(...)` are process-local parts of the definition: every agent the runtime builds from it compiles its own copy, and a definition that carries them cannot be written to the agent store.
 
 ## Configuration Precedence
 

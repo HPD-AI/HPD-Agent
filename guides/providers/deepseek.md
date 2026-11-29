@@ -16,11 +16,14 @@ Use fluent chat setup first:
 using HPD.Agent;
 using HPD.Agent.Providers.DeepSeek;
 
-var agent = await new AgentBuilder()
-    .WithDeepSeek(model: "deepseek-v4-flash")
+var assistant = new AgentConfig()
+    .WithDeepSeek(model: "deepseek-v4-flash");
+
+await using var runtime = await new AgentRuntimeBuilder()
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 
-var result = await agent.RunAsync("Write one sentence about DeepSeek setup.");
+var result = await runtime.RunAsync("Write one sentence about DeepSeek setup.");
 Console.WriteLine(result.Text);
 ```
 

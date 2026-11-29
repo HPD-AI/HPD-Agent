@@ -27,12 +27,21 @@ Register the whole harness:
 using HPD.Agent;
 using HPD.Agent.Providers.OpenAI;
 
-var agent = await new AgentBuilder()
+var assistant = new AgentConfig()
     .WithOpenAI(model: "gpt-5-mini")
     .WithInstructions("Use the weather tool when the user asks about weather.")
-    .WithToolHarness<WeatherTools>()
+    .WithToolHarness<WeatherTools>();
+
+await using var runtime = await new AgentRuntimeBuilder()
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 ```
+
+`WithToolHarness<WeatherTools>()` writes a reference named by the harness's exact
+activation identity (`Assembly:Namespace:Name`) onto the definition. The harness
+is part of the runtime's composition because its generated registration is loaded
+in the process; `BuildAsync()` refuses a code agent that names a harness outside
+the composition with `agent_harness_unknown`.
 
 To expose one function instead, use `WithTool<WeatherTools>("get_weather")`.
 This selects that generated function as the harness's tool entry point. Use
@@ -97,13 +106,13 @@ public sealed class WeatherTools(
 Consumers can use application DI:
 
 ```csharp
-builder.WithToolHarness<WeatherTools>();
+assistant.WithToolHarness<WeatherTools>();
 ```
 
 Or override a dependency for this registration:
 
 ```csharp
-builder.WithToolHarness<WeatherTools>(options => options
+assistant.WithToolHarness<WeatherTools>(options => options
     .Configure(new WeatherConfig { Units = "imperial" })
     .UseDependency<IWeatherClient>(customClient));
 ```
@@ -150,7 +159,7 @@ var runConfig = new AgentRunConfig
     },
 };
 
-var result = await agent.RunAsync("Find the setup instructions.", runConfig: runConfig);
+var result = await runtime.RunAsync("Find the setup instructions.", runConfig: runConfig);
 ```
 
 Inside a tool function that takes a `FunctionExecutionContext context`
@@ -188,15 +197,15 @@ for an example using a structured value.
 
 ```csharp
 var tools = new WeatherTools(configurationHandle, client);
-builder.WithToolHarness(tools);
+assistant.WithToolHarness(tools);
 ```
 
 The supplied harness and its captured dependencies retain their current state. Registration-time configuration and dependency customization are rejected for an explicit instance.
 
 ## Shared Agent-owned resources
 
-Harness middleware can use a resource shared for the lifetime of the built
-Agent. Declare the resource on its contract with
+Harness middleware can use a resource shared for the lifetime of the agent the
+runtime built. Declare the resource on its contract with
 `[ToolHarnessAgentResource(typeof(ResourceImplementation))]`, then accept the
 contract in a declared middleware constructor. HPD generates resource creation
 and cleanup. The implementation must have an accessible parameterless

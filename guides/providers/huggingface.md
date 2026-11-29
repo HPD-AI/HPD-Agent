@@ -18,11 +18,14 @@ Use fluent setup first:
 using HPD.Agent;
 using HPD.Agent.Providers.HuggingFace;
 
-var agent = await new AgentBuilder()
-    .WithHuggingFace(model: "meta-llama/Meta-Llama-3-8B-Instruct")
+var assistant = new AgentConfig()
+    .WithHuggingFace(model: "meta-llama/Meta-Llama-3-8B-Instruct");
+
+await using var runtime = await new AgentRuntimeBuilder()
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 
-var result = await agent.RunAsync("Write one sentence about Hugging Face setup.");
+var result = await runtime.RunAsync("Write one sentence about Hugging Face setup.");
 Console.WriteLine(result.Text);
 ```
 
@@ -53,16 +56,14 @@ Use `HuggingFaceChatRequestOptions` only for Hugging Face-specific request field
 using HPD.Agent;
 using HPD.Agent.Providers.HuggingFace;
 
-var agent = await new AgentBuilder()
+var assistant = new AgentConfig()
     .WithHuggingFace(model: "meta-llama/Meta-Llama-3-8B-Instruct")
-
     .WithHuggingFaceChatRequestOptions(options =>
     {
         options.Logprobs = true;
         options.TopLogprobs = 5;
         options.ToolPrompt = "Return tool calls as JSON.";
-    })
-    .BuildAsync();
+    });
 ```
 
 The typed Hugging Face request options are serializable and can also be applied to a run/session chat config:

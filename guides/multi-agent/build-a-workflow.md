@@ -4,7 +4,7 @@ This page shows the normal construction path for workflow graphs. For model-call
 
 ## Add Agents
 
-A workflow can contain config-backed agents, prebuilt agents, or agents configured inline.
+Each node is an agent definition: an `AgentConfig`, or a definition the node writes inline.
 
 ```csharp
 var workflow = await AgentWorkflow.Create()
@@ -23,15 +23,15 @@ var workflow = await AgentWorkflow.Create()
     .BuildAsync();
 ```
 
-`AgentWorkflow.Create()` returns the fluent builder. `BuildAsync()` creates an `AgentWorkflowInstance`, which is the runnable workflow object used by `RunAsync(...)`, `ExecuteStreamingAsync(...)`, subscriptions, and config export.
+`AgentWorkflow.Create()` returns the fluent builder. `BuildAsync()` creates an `AgentWorkflowInstance`, which is the runnable workflow object used by `RunAsync(...)`, `ExecuteStreamingAsync(...)`, subscriptions, and config export. The instance owns the workflow's `AgentRuntime`; dispose it with `await using` or `DisposeAsync()`.
 
 Agent insertion order is not the execution order. Declare edges for the order you want. A workflow with two unrelated agents and no declared edge has two entry nodes, not an automatic `first -> second` chain.
 
-The example above constructs the graph. Direct execution still needs each config-backed node to resolve a provider client. For a standalone workflow, either configure providers on those agents through the host's provider composition or construct prebuilt agents with `AgentBuilder.WithChatClient(...)`. Parent-client inheritance applies when the workflow is invoked from an agent through `[MultiAgent]`.
+The example above constructs the graph. Direct execution still needs each node to resolve a provider client. For a standalone workflow, configure a provider on each definition (for example `.WithOpenAI(model: "gpt-5-mini")`, resolved through the application's provider composition and secrets) or give it a client with `.WithChatClient(chatClient)`. Parent-client inheritance applies when the workflow is invoked from an agent through `[MultiAgent]`.
 
 ## Construction Forms
 
-Use `AgentConfig` when the workflow should build the child agent at execution time:
+Use an `AgentConfig` when the definition is written ahead of the workflow. The workflow registers a copy of it under the node id:
 
 ```csharp
 .AddAgent("review", new AgentConfig
@@ -41,23 +41,17 @@ Use `AgentConfig` when the workflow should build the child agent at execution ti
 })
 ```
 
-Use a prebuilt `Agent` when the child has already been constructed:
+Write the definition inline when it belongs to this node only. The action receives a fresh `AgentConfig`:
 
 ```csharp
-.AddAgent("review", reviewAgent)
+.AddAgent("review", config => config
+    .WithInstructions("Review the answer for accuracy.")
+    .WithToolHarness<ReviewTools>())
 ```
 
-Use inline builder configuration when the node needs local builder customization:
+An inline definition is written when the workflow first runs and can carry process-local parts, so a workflow with an inline node cannot be exported to declarative configuration. Use an `AgentConfig` for nodes that should export.
 
-```csharp
-.AddAgent("review", builder =>
-{
-    builder.WithInstructions("Review the answer for accuracy.");
-    builder.WithToolHarness<ReviewTools>();
-})
-```
-
-Config-backed and inline-built agents are created lazily when the workflow executes. If they do not configure their own provider, they can inherit the invoking parent agent's client when the workflow is called through `[MultiAgent]`. Direct workflow execution has no parent agent from which to inherit.
+On first execution the workflow builds one `AgentRuntime`, registers every node definition under its node id (the first node added is the runtime's default agent), and builds each node agent through it. Node ids are agent ids: a node's executions carry the node id as `AgentId`. If a node does not configure its own provider, it can inherit the invoking parent agent's client when the workflow is called through `[MultiAgent]`. Direct workflow execution has no parent agent from which to inherit.
 
 ## Conversation Policy
 
@@ -81,7 +75,7 @@ var workflow = await AgentWorkflow.Create()
     .BuildAsync();
 ```
 
-`WithSessionStore(...)` stores conversations and threads. The store must use the application's generated event codec. If nodes are prebuilt, configure those agents with the exact same store.
+`WithSessionStore(...)` stores conversations and threads. The store must use the application's generated event codec; the workflow runtime uses it for every node agent. Without a session store the workflow runtime keeps sessions in memory.
 
 Use `SharedWorkflowThread()` for one transcript, `ThreadPerAgent()` for durable agent-local threads, or `ForkThreadPerAgent()` when agents should start from the same request and write into separate threads.
 
@@ -162,6 +156,34 @@ Node options control input, output, structured result handling, retry, timeout, 
 `WithTimeout(...)` is applied to the graph node and the child agent run. `WithRetry(...)` is wired through the graph node retry policy.
 
 Error-mode helpers such as `OnErrorFallback(...)` are part of the configuration/export surface, but validate execution behavior in your workflow before relying on them as runtime policy.
+
+## Host Binding
+
+A standalone workflow builds its runtime over the application's generated provider and event compositions, with the default secret resolution (environment variables and application configuration) and the session store passed to `WithSessionStore(...)`, which must use the application's event codec (in memory when none is set).
+
+A host that owns those pieces supplies a `WorkflowHostBinding` with `WithHost(host)`, `AgentWorkflow.FromFile(path, host)`, or `new MultiAgentFactory(host)`. The binding carries the provider composition, event composition, session store, services, and the security ceiling for node runs. Subclass it to shape the workflow's runtime and its node definitions:
+
+```csharp
+public sealed class AppWorkflowHost(
+    ProviderComposition providers,
+    AgentEventComposition events,
+    ISessionStore sessionStore,
+    AgentSecurityRunConfig authorization,
+    IConfiguration configuration)
+    : WorkflowHostBinding(providers, events, sessionStore, authorization)
+{
+    public override void ConfigureRuntime(string workflowName, AgentRuntimeBuilder builder)
+        => builder
+            .AddSecretResolver(new ConfigurationSecretResolver(configuration))
+            .WithPermissions();
+
+    public override void ConfigureAgent(WorkflowNodeIdentity identity, AgentConfig definition)
+        => definition.WithInstructions(
+            $"{definition.SystemInstructions}\nYou are node '{identity.NodeId}' of {identity.WorkflowName}.");
+}
+```
+
+`ConfigureRuntime(...)` configures what every node agent shares: secrets, shared middleware such as permissions or a sandbox, and stores. The host's event composition, session store, and services are applied after it. `ConfigureAgent(...)` adjusts each node's definition, a copy the workflow owns, before the runtime registers it under the node id.
 
 ## Durable Host Execution
 

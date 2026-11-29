@@ -54,21 +54,26 @@ public sealed class ToolTimingMiddleware : IAgentMiddleware
 }
 ```
 
-Register it with the builder:
+Register it on the runtime builder, which shares it with every agent the runtime runs:
 
 ```csharp
 using HPD.Agent;
 using HPD.Agent.Providers.OpenAI;
 
-var agent = await new AgentBuilder()
+var assistant = new AgentConfig()
     .WithOpenAI(model: "gpt-5-mini")
-    .WithInstructions("You are concise.")
+    .WithInstructions("You are concise.");
+
+await using var runtime = await new AgentRuntimeBuilder()
     .WithMiddleware(new ToolTimingMiddleware())
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 
-var result = await agent.RunAsync("Say hello.");
+var result = await runtime.RunAsync("Say hello.");
 Console.WriteLine(result.Text);
 ```
+
+To give one agent its own instance instead, declare the middleware on that agent's definition: add its identity to `AgentConfig.Middlewares`, or call `AgentConfig.WithMiddleware<T>(config)` for a middleware that takes `IConfig<T>` (see [Agent Config](overview.md#agent-config)). A middleware the definition declares supersedes the shared instance of the same type for that agent.
 
 ## Hook Picker
 
@@ -118,10 +123,10 @@ First.AfterIteration()
 Wrapper hooks are nested with the first registered middleware outermost:
 
 ```csharp
-var agent = await new AgentBuilder()
-    .WithOpenAI(model: "gpt-5-mini")
+await using var runtime = await new AgentRuntimeBuilder()
     .WithMiddleware(new OuterMiddleware())
     .WithMiddleware(new InnerMiddleware())
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 ```
 
@@ -138,11 +143,11 @@ This matters for wrappers such as retry, timeout, and formatting. If retry is re
 Function middleware can be filtered by function, ToolHarness, or active skill:
 
 ```csharp
-var agent = await new AgentBuilder()
-    .WithOpenAI(model: "gpt-5-mini")
+await using var runtime = await new AgentRuntimeBuilder()
     .WithMiddleware(new ReadAuditMiddleware().ForFunction("ReadFile"))
     .WithMiddleware(new FileHarnessPolicyMiddleware().ForToolHarness("FileSystemTools"))
     .WithMiddleware(new AnalysisPolicyMiddleware().ForSkill("analyze_codebase"))
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 ```
 
@@ -157,17 +162,11 @@ relationship to functions revealed by that skill.
 
 ## Change Registration And Order
 
-Inspect `AgentBuilder.Middlewares` without mutating it:
+Use the runtime builder's ordering operations when a feature helper must
+replace or position shared middleware:
 
 ```csharp
-IReadOnlyList<IAgentMiddleware> pipeline = builder.Middlewares;
-```
-
-Use semantic builder operations when a feature helper must replace or position
-middleware:
-
-```csharp
-builder
+runtimeBuilder
     .ReplaceMiddleware<ToolTimingMiddleware>(
         new ToolTimingMiddleware())
     .InsertMiddlewareBefore<ContentLifecycleMiddleware>(
@@ -182,7 +181,8 @@ additional matches. If none exists, it appends the replacement.
 allows the operation to run before automatic middleware composition.
 
 Registration and ordering are construction-time operations. Finish them before
-`BuildAsync()`. The built agent exposes only read-only middleware inspection.
+`BuildAsync()`. Each agent's pipeline is fixed when the runtime builds that agent, the first
+time it runs.
 
 ## Tool And Function Decisions
 

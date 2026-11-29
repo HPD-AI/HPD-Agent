@@ -16,11 +16,14 @@ Use fluent chat setup first:
 using HPD.Agent;
 using HPD.Agent.Providers.Cohere;
 
-var agent = await new AgentBuilder()
-    .WithCohere(model: "command-r-plus")
+var assistant = new AgentConfig()
+    .WithCohere(model: "command-r-plus");
+
+await using var runtime = await new AgentRuntimeBuilder()
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 
-var result = await agent.RunAsync("Write one sentence about Cohere setup.");
+var result = await runtime.RunAsync("Write one sentence about Cohere setup.");
 Console.WriteLine(result.Text);
 ```
 
@@ -30,9 +33,8 @@ Provider construction stays small. Put model behavior on the agent's `Clients.Ch
 using HPD.Agent;
 using HPD.Agent.Providers.Cohere;
 
-var agent = await new AgentBuilder()
+var assistant = new AgentConfig()
     .WithCohere(model: "command-r-plus")
-
     .WithCohereChatRequestOptions(cohere =>
     {
         cohere.StrictTools = true;
@@ -51,8 +53,7 @@ var agent = await new AgentBuilder()
                 }
             }
         ];
-    })
-    .BuildAsync();
+    });
 ```
 
 The provider helper writes the same portable fields, typed `providerConfig`, and typed `providerOptions` into `Clients.Chat`. Use the [runtime selection guide](runtime-selection-and-authentication.md) for the canonical JSON and YAML shape.
@@ -65,9 +66,8 @@ Cohere also registers the embeddings provider family under the same `cohere` key
 using HPD.Agent;
 using HPD.Agent.Providers.Cohere;
 
-var agent = await new AgentBuilder()
-    .WithCohereEmbeddings(model: "embed-english-v3.0")
-    .BuildAsync();
+var assistant = new AgentConfig()
+    .WithCohereEmbeddings(model: "embed-english-v3.0");
 ```
 
 The equivalent family config is:

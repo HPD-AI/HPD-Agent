@@ -16,14 +16,15 @@ skills/
 Register the source on the owning harness:
 
 ```csharp
-var agent = await new AgentBuilder()
+var analyst = new AgentConfig()
     .WithToolHarness<DataTools>(options =>
         options.AddSkillSource(
             new DirectorySkillSource(
                 "./skills",
-                SkillDirectoryImportMode.Strict)))
-    .BuildAsync();
+                SkillDirectoryImportMode.Strict)));
 ```
+
+The skill source travels with the harness reference as a process-local part of the definition, so every agent the runtime builds from it loads the skills, and the definition cannot be written to the agent store.
 
 The root may be one skill directory or a parent containing several skill directories.
 

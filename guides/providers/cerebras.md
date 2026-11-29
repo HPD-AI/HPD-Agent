@@ -16,11 +16,14 @@ Use fluent chat setup first:
 using HPD.Agent;
 using HPD.Agent.Providers.Cerebras;
 
-var agent = await new AgentBuilder()
-    .WithCerebras(model: "gpt-oss-120b")
+var assistant = new AgentConfig()
+    .WithCerebras(model: "gpt-oss-120b");
+
+await using var runtime = await new AgentRuntimeBuilder()
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 
-var result = await agent.RunAsync("Write one sentence about Cerebras setup.");
+var result = await runtime.RunAsync("Write one sentence about Cerebras setup.");
 Console.WriteLine(result.Text);
 ```
 

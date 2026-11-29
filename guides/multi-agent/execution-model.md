@@ -12,15 +12,14 @@ A node is a named HPD agent plus node options.
     .WithTimeout(TimeSpan.FromSeconds(45)))
 ```
 
-The node id is the workflow identity for routing and events. The agent name is the child agent identity used inside child-agent events.
+The node id is the workflow identity for routing and events, and it is the agent id the node's definition is registered under. The agent name is the child agent identity used inside child-agent events.
 
-A node can be backed by:
+A node is backed by an agent definition:
 
 - an `AgentConfig`
-- a prebuilt `Agent`
-- an inline `AgentBuilder` configuration
+- an inline definition, `AddAgent("id", config => config.With...(...))`
 
-Config-backed and inline-built agents are created when the workflow executes. If a child
+A workflow is one runtime. On first execution it builds an `AgentRuntime`, registers every node definition under its node id (the first node is the runtime's default agent), and builds each node agent through it. Node agents are built when the workflow first executes. If a child
 agent does not configure its own provider, it can inherit the parent agent's client when
 the workflow is invoked through `[MultiAgent]`. Direct `RunAsync(...)` and
 `ExecuteStreamingAsync(...)` calls require each node to resolve its own provider client.

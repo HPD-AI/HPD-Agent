@@ -13,7 +13,7 @@ The model layer tells you what happened at the provider boundary. The HPD layer 
 
 ## Logging
 
-Turn on logging with `WithLogging(...)`:
+Logging, telemetry, and tracing are runtime settings on `AgentRuntimeBuilder`; they reach every agent the runtime runs. Turn on logging with `WithLogging(...)`:
 
 ```csharp
 var loggerFactory = LoggerFactory.Create(builder =>
@@ -22,10 +22,13 @@ var loggerFactory = LoggerFactory.Create(builder =>
     builder.SetMinimumLevel(LogLevel.Information);
 });
 
-var agent = await new AgentBuilder()
-    .WithLogging(loggerFactory)
+var assistant = new AgentConfig()
     .WithOpenAI(model: "gpt-5-mini")
-    .WithInstructions("You are concise.")
+    .WithInstructions("You are concise.");
+
+await using var runtime = await new AgentRuntimeBuilder()
+    .WithLogging(loggerFactory)
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 ```
 
@@ -37,18 +40,20 @@ var agent = await new AgentBuilder()
 | HPD `LoggingEventObserver` | Agent events such as message turn start/end, decisions, permission denials, retries, circuit breakers, compaction decisions, nested agent calls, and completion. |
 | HPD `LoggingMiddleware` | Lifecycle hook details from message turns, iterations, functions, and tool harness expansion. |
 
-The lifecycle middleware is registered last by `WithLogging(...)`, so it can log after earlier middleware has shaped messages, tools, and state.
+The lifecycle middleware is registered last in each agent's pipeline, so it can log after earlier middleware has shaped messages, tools, and state.
+
+An agent whose definition sets `Observability.Logging` uses its own logging options instead of the runtime's.
 
 ## Logging Detail
 
 Use logging options when you want less noise:
 
 ```csharp
-var agent = await new AgentBuilder()
+await using var runtime = await new AgentRuntimeBuilder()
     .WithLogging(
         loggerFactory,
         LoggingMiddlewareOptions.Minimal)
-    .WithOpenAI(model: "gpt-5-mini")
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 ```
 
@@ -63,7 +68,7 @@ Built-in presets:
 For custom logging:
 
 ```csharp
-var agent = await new AgentBuilder()
+await using var runtime = await new AgentRuntimeBuilder()
     .WithLogging(
         loggerFactory,
         new LoggingMiddlewareOptions
@@ -75,7 +80,7 @@ var agent = await new AgentBuilder()
             IncludeResults = false,
             MaxStringLength = 500
         })
-    .WithOpenAI(model: "gpt-5-mini")
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 ```
 
@@ -86,10 +91,10 @@ Keep `Trace` logging off in production unless your app has a deliberate data-han
 Turn on telemetry with `WithTelemetry(...)`:
 
 ```csharp
-var agent = await new AgentBuilder()
+await using var runtime = await new AgentRuntimeBuilder()
     .WithServiceProvider(services)
     .WithTelemetry(sourceName: "MyApp.Agent")
-    .WithOpenAI(model: "gpt-5-mini")
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 ```
 
@@ -119,9 +124,9 @@ Use the same source name in `WithTelemetry(...)` and `AddMeter(...)`.
 `WithTracing(...)` converts structural HPD events into OpenTelemetry activities:
 
 ```csharp
-var agent = await new AgentBuilder()
+await using var runtime = await new AgentRuntimeBuilder()
     .WithTracing(sourceName: "MyApp.Agent")
-    .WithOpenAI(model: "gpt-5-mini")
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 ```
 
@@ -159,7 +164,7 @@ limits each string to 4,096 characters by default. Supply `SpanSanitizerOptions`
 limits:
 
 ```csharp
-var agent = await new AgentBuilder()
+await using var runtime = await new AgentRuntimeBuilder()
     .WithTracing(
         sourceName: "MyApp.Agent",
         sanitizerOptions: new SpanSanitizerOptions
@@ -167,7 +172,7 @@ var agent = await new AgentBuilder()
             MaxStringLength = 2_000,
             EnableRedaction = true
         })
-    .WithOpenAI(model: "gpt-5-mini")
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 ```
 
@@ -220,7 +225,7 @@ public Task AfterMessageTurnAsync(
 The completed turn event also carries accumulated usage:
 
 ```csharp
-using var sub = agent.Subscribe<MessageTurnFinishedEvent>(evt =>
+using var sub = runtime.Subscribe<MessageTurnFinishedEvent>(evt =>
 {
     Console.WriteLine(evt.Usage?.TotalTokenCount);
 });

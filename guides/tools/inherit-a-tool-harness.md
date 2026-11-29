@@ -28,7 +28,7 @@ Constructors are ordinary C# forwarding. There is no constructor-selection attri
 Register only the concrete derived owner:
 
 ```csharp
-builder.WithToolHarness<StrategySearchHarness>();
+assistant.WithToolHarness<StrategySearchHarness>();
 ```
 
 The inherited `SearchHarness` tools and the derived `Strategy` tool execute under the `StrategySearchHarness` identity. The base harness is not registered as a second owner.

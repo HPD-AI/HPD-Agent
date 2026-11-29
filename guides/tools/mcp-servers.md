@@ -48,19 +48,28 @@ Register the manifest:
 using HPD.Agent;
 using HPD.Agent.MCP;
 
-await using var agent = await new AgentBuilder(new AgentConfig
-{
-    Name = "assistant"
-})
+var assistant = new AgentConfig { Name = "assistant" }
     .WithChatClient(chatClient)
-    .WithMcp("mcp.json")
+    .WithMcp("mcp.json");
+
+await using var runtime = await new AgentRuntimeBuilder()
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 
-var sessionId = await agent.CreateSessionAsync();
-var result = await agent.RunAsync(
+var sessionId = await runtime.CreateSessionAsync();
+var result = await runtime.RunAsync(
     "List the files available through MCP.",
     sessionId);
 ```
+
+`WithMcp(...)` adds the manifest as an MCP capability source on the agent's
+definition. The source and its options are process-local parts of the
+definition: every agent the runtime builds from it gets them, and the
+definition cannot be written to the agent store. To keep MCP servers in a
+stored definition, declare them in `AgentConfig.mcp` (see
+[Agent Configuration](#agent-configuration)). `BuildAsync()` checks the MCP
+declarations of every code agent, so manifest mistakes surface there with their
+source locations.
 
 The quick-start manifest disables permission so it can run without an approval
 UI. Keep the default permission behavior for real use.
@@ -68,13 +77,13 @@ UI. Keep the default permission behavior for real use.
 ## Permission Defaults
 
 MCP tools require permission by default. A protected source fails publication
-when the agent does not contain permission middleware.
+when the agent's pipeline does not contain permission middleware. Add the
+runtime's shared permission gate:
 
 ```csharp
-await using var agent = await new AgentBuilder(config)
-    .WithChatClient(chatClient)
+await using var runtime = await new AgentRuntimeBuilder()
     .WithPermissions()
-    .WithMcp("mcp.json")
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 ```
 
@@ -142,22 +151,20 @@ revision.
 
 ## Registration Policies
 
-Configure package-wide policy with `WithMcp` or `WithMcpOptions`:
+Configure the agent's MCP policy with `WithMcp` or `WithMcpOptions`:
 
 ```csharp
-await using var agent = await new AgentBuilder(config)
-    .WithChatClient(chatClient)
-    .WithMcp("mcp.json", options =>
-    {
-        options.FailOnServerError = true;
-        options.Protocol.DiscoveryTimeout = TimeSpan.FromSeconds(5);
-        options.Catalog.LoadMode = McpCatalogLoadMode.Eager;
-        options.Catalog.StaleRetention = TimeSpan.FromMinutes(5);
-    })
-    .BuildAsync();
+assistant.WithMcp("mcp.json", options =>
+{
+    options.FailOnServerError = true;
+    options.Protocol.DiscoveryTimeout = TimeSpan.FromSeconds(5);
+    options.Catalog.LoadMode = McpCatalogLoadMode.Eager;
+    options.Catalog.StaleRetention = TimeSpan.FromMinutes(5);
+});
 ```
 
-Required sources load during agent construction. Use
+The options belong to the definition they are set on. Required sources load
+when the runtime builds the agent, the first time it runs. Use
 `McpCatalogLoadMode.Deferred` only when loading at the first capability boundary
 is acceptable.
 
@@ -167,7 +174,7 @@ fails. The default is fail-fast.
 Manifest JSON can be provided directly:
 
 ```csharp
-builder.WithMcpContent(
+assistant.WithMcpContent(
     manifestJson,
     sourceName: "application-mcp",
     options => options.Catalog.LoadMode = McpCatalogLoadMode.Deferred);
@@ -229,7 +236,7 @@ only and requires both:
 ```
 
 Durable authorization state is application-owned. Implement
-`IMcpAuthorizationStore` and pass it to the builder:
+`IMcpAuthorizationStore` and pass it in the agent's MCP options:
 
 ```csharp
 .WithMcp("mcp.json", options =>
@@ -377,7 +384,7 @@ An application-provided `IProcessProvider` is required:
 })
 ```
 
-When isolation is enabled without a provider, agent construction fails closed.
+When isolation is enabled without a provider, building the agent fails closed.
 HTTP servers cannot use process isolation.
 
 ## Harness-Owned Servers
@@ -402,7 +409,7 @@ public sealed class ExternalTools
 }
 ```
 
-Use `WithMcpOptions(...)` for package-wide policy before registering the harness.
+Use `WithMcpOptions(...)` on the agent's definition for its MCP policy.
 Set `CollapseWithinToolHarness = true` when the MCP tools should sit behind their
 own `MCP_{server}` container inside the harness.
 
@@ -412,7 +419,7 @@ Declarative `AgentConfig.mcp` and source-generated `[McpServer]` are the Native
 AOT paths. The package has a publish-and-run Native AOT gate covering discovery,
 tool listing, invocation, permissions, serialization, and shutdown.
 
-Application code should use builder extensions, `McpOptions`, resolver/store
+Application code should use the `AgentConfig` extensions, `McpOptions`, resolver/store
 interfaces, and `AddTasksExtension`. The raw runtime, serializer context,
 projection models, transport framing, and catalog cache are internal.
 

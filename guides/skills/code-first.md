@@ -37,8 +37,11 @@ public sealed partial class DataTools
 Register the harness normally:
 
 ```csharp
-var agent = await new AgentBuilder()
-    .WithToolHarness<DataTools>()
+var analyst = new AgentConfig()
+    .WithToolHarness<DataTools>();
+
+await using var runtime = await new AgentRuntimeBuilder()
+    .AddAgent("analyst", analyst)
     .BuildAsync();
 ```
 
@@ -46,7 +49,7 @@ var agent = await new AgentBuilder()
 
 `name` is the model-visible activation function name. `description` is visible before activation, so keep it short and focused on when to select the skill. `instructions` are returned only after activation.
 
-Use `SkillCapabilities.Function<T>(nameof(Member))` for C# function references. The referenced function may belong to another generated harness, but that harness must be available to the agent. HPD validates missing functions and conflicting model-facing names during generation or agent construction.
+Use `SkillCapabilities.Function<T>(nameof(Member))` for C# function references. The referenced function may belong to another generated harness, but that harness must be part of the runtime's composition. When the runtime builds the agent, it selects the harnesses the skill references by their exact activation identities; a skill that references a harness outside the composition fails the agent's build. HPD validates missing functions and conflicting model-facing names during generation or when the agent is built.
 
 Every model-selectable resource and script requires a useful description. Describe what it returns or changes and when it should be selected; do not merely repeat its filename.
 

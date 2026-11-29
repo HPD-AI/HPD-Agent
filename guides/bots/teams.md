@@ -12,12 +12,12 @@ using HPD.Agent.Providers.OpenAI;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddHPDAgent(
-    "support-agent",
-    new AgentConfig { SystemInstructions = "You help with support requests." },
-    agent => agent.WithOpenAI(
+var support = new AgentConfig { SystemInstructions = "You help with support requests." }
+    .WithOpenAI(
         model: builder.Configuration["Agent:Model"]!,
-        apiKey: builder.Configuration["OpenAI:ApiKey"]));
+        apiKey: builder.Configuration["OpenAI:ApiKey"]);
+
+builder.Services.AddHPDAgent("support-agent", support);
 
 builder.AddTeamsBot(options =>
 {

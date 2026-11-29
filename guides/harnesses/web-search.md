@@ -13,53 +13,53 @@ using HPD.Agent;
 using HPD.Agent.ToolHarness.WebSearch;
 ```
 
-The current WebSearch provider extensions predate the common `IConfig<T>` contract and finalize a configured `WebSearchTools` instance themselves. Use the package extension in this page until WebSearch adopts the shared harness configuration and dependency-registration model described in [Configure A Tool Harness](../tools/configure-a-tool-harness.md).
+The WebSearch provider methods are `AgentConfig` methods. They put a configured `WebSearchTools` instance and its `WebSearchContext` on the web search harness reference as process-local parts of the definition, so every agent the runtime builds from the definition searches with the same connectors. A definition carrying them cannot be written to the agent store.
 
 ## Add Tavily Search
 
-Configure Tavily on `AgentBuilder` before building the agent:
+Configure Tavily on the agent's definition:
 
 ```csharp
-var agent = await new AgentBuilder()
+var researcher = new AgentConfig()
     .WithInstructions("Use web search when current facts or source links matter.")
     .WithOpenAI(model: "gpt-4.1-mini")
     .WithTavilyWebSearch(tavily => tavily
-        .WithApiKey(Environment.GetEnvironmentVariable("TAVILY_API_KEY")!)
-        .WithMaxResults(5))
+        .WithMaxResults(5));
+
+await using var runtime = await new AgentRuntimeBuilder()
+    .AddAgent("researcher", researcher)
     .BuildAsync();
 ```
 
-`WithTavilyWebSearch(...)` creates a Tavily connector, creates a `WebSearchTools` harness with the matching `WebSearchContext`, and registers that configured harness with the agent.
+`WithTavilyWebSearch(...)` creates a Tavily connector, creates a `WebSearchTools` harness with the matching `WebSearchContext`, and adds that configured harness to the definition. `WithDefaultWebSearchProvider(name)` chooses the default provider among the providers already configured on the definition; naming one that is not configured throws `ArgumentException`.
 
-## Configuration Key
+## API Key Secret
 
-The parameterless setup path resolves the key from configuration:
-
-```csharp
-var agent = await new AgentBuilder()
-    .WithTavilyWebSearch()
-    .BuildAsync();
-```
-
-That path reads:
+The Tavily key is a secret of the runtime, never a value on the definition. By default the connector resolves:
 
 ```text
 Tavily:ApiKey
 ```
 
-If no key is available, setup fails with an `InvalidOperationException` whose message includes:
+Name another secret with `WithApiKeySecret(...)`:
+
+```csharp
+researcher.WithTavilyWebSearch(tavily => tavily
+    .WithApiKeySecret("Search:TavilyKey"));
+```
+
+When the runtime builds the agent, it binds the connector to the runtime's secret resolution, so the key comes from any source the runtime reads: `appsettings.json`, user secrets, the `Tavily__ApiKey` environment variable through configuration, or a resolver added with `AgentRuntimeBuilder.AddSecretResolver(...)`. The key is resolved when a search runs. If it is missing, the search fails with an `InvalidOperationException` whose message includes:
 
 ```text
-Tavily API key is required
+The Tavily API key secret 'Tavily:ApiKey' was not found in the runtime's secrets.
 ```
 
 ## Tavily Options
 
-The Tavily builder supports common search controls:
+The Tavily options builder supports common search controls:
 
 ```csharp
 .WithTavilyWebSearch(tavily => tavily
-    .WithApiKey(tavilyApiKey)
     .WithSearchDepth(TavilySearchDepth.Basic)
     .WithMaxResults(5)
     .WithTimeRange("week")
@@ -85,7 +85,7 @@ The harness also contains functions for video, shopping, and enhanced multi-prov
 
 Brave and Bing builder types exist in the WebSearch harness source, but their connector implementations are not a public setup path here. Document and ship Tavily first.
 
-Tavily registration and missing-key behavior can be validated without making a live search call. A real search run still requires a valid Tavily API key and network access at runtime.
+Tavily registration can be validated without making a live search call. A real search run requires the Tavily API key secret and network access.
 
 ## Related Reading
 

@@ -45,14 +45,17 @@ public sealed class RepositoryAuthorizationMiddleware : IToolHarnessMiddleware
 Register the harness normally:
 
 ```csharp
-var agent = await new AgentBuilder()
+var assistant = new AgentConfig()
     .WithOpenAI(model: "gpt-5-mini")
-    .WithToolHarness<RepositoryTools>()
+    .WithToolHarness<RepositoryTools>();
+
+await using var runtime = await new AgentRuntimeBuilder()
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 ```
 
-Selecting the harness registers its eager middleware descriptors during agent
-construction. The middleware instance is not constructed inside `BuildAsync`;
+Selecting the harness registers its eager middleware descriptors when the
+runtime builds the agent. The middleware instance is not constructed then;
 it is created for each accepted input because it may depend on execution-scoped
 services and configuration.
 
@@ -123,11 +126,10 @@ second.
 Eager middleware does not depend on collapsing:
 
 ```csharp
-var agent = await new AgentBuilder()
+var assistant = new AgentConfig()
     .WithOpenAI(model: "gpt-5-mini")
     .WithToolHarness<RepositoryTools>()
-    .WithoutHarnessCollapsing()
-    .BuildAsync();
+    .WithoutHarnessCollapsing();
 ```
 
 Member functions are visible directly and eager middleware still activates for
@@ -311,7 +313,7 @@ public sealed class RepositoryAuthorizationMiddleware(
 Exact-type overrides keep the generated declaration position:
 
 ```csharp
-builder.WithToolHarness<RepositoryTools>(options =>
+assistant.WithToolHarness<RepositoryTools>(options =>
     options.OverrideMiddleware<RepositoryAuthorizationMiddleware>(context =>
         ToolHarnessMiddlewareActivation.ExecutionOwned(
             new RepositoryAuthorizationMiddleware(

@@ -8,14 +8,14 @@ preservation  what history immediately before that point remains verbatim
 strategy      whether selected history is removed or summarized
 ```
 
-Automatic, explicit, and fork compaction use the same `IThreadCompactionEngine`. `CompactionMiddleware` adapts that engine to iteration and fork lifecycle hooks; `Agent` does not contain compaction-specific execution logic.
+Automatic, explicit, and fork compaction use the same `IThreadCompactionEngine`. `CompactionMiddleware` adapts that engine to iteration and fork lifecycle hooks; the agentic loop does not contain compaction-specific execution logic.
 
 ## Configure Compaction
 
-Configure the default automatic and fork policies when building the agent:
+Configure the default automatic and fork policies on the agent's definition:
 
 ```csharp
-builder.WithCompaction(config =>
+var assistant = new AgentConfig().WithCompaction(config =>
 {
     config.Automatic = new AutomaticCompactionPolicy
     {
@@ -142,7 +142,7 @@ The journal is append-only, so the canonical source events remain readable. Mode
 Explicit compaction is a dedicated input operation. It creates no user message and does not enter a model turn:
 
 ```csharp
-await agent.RunAsync(new CompactThreadInputEvent
+await runtime.RunAsync(new CompactThreadInputEvent
 {
     SessionId = sessionId,
     ThreadId = threadId,
@@ -178,7 +178,7 @@ new ApplyThreadForkCompaction(specification)
 Example:
 
 ```csharp
-await agent.ForkThreadAsync(
+await runtime.ForkThreadAsync(
     sessionId,
     sourceThreadId,
     newThreadId,
@@ -196,7 +196,7 @@ await agent.ForkThreadAsync(
     cancellationToken);
 ```
 
-`Inherit` uses `CompactionConfig.ForkCompaction`. `Disabled` skips it. `Enabled` supplies the exact specification. Subagents that fork from a parent thread use this same contract; there is no separate subagent compaction system.
+`Inherit` uses the `CompactionConfig.ForkCompaction` of the agent `ThreadForkOptions.AgentId` names, or of the default agent. `Disabled` skips it. `Enabled` supplies the exact specification. Subagents that fork from a parent thread use this same contract; there is no separate subagent compaction system.
 
 ## Events
 

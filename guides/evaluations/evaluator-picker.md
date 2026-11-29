@@ -26,7 +26,7 @@ Default policy in batch and live evaluation is deterministic evaluators use
 For quick deterministic checks, `HPD.Agent.Evaluations.Eval` provides aliases over the same evaluator classes:
 
 ```csharp
-await agent.CheckAsync(
+await runtime.CheckAsync(
     "What is the capital of France?",
     Eval.Contains("Paris"));
 ```
@@ -157,7 +157,7 @@ or the live evaluation middleware.
 
 ```csharp
 var report = await RunEvals.ExecuteAsync(
-    agent,
+    runtime,
     dataset,
     evaluators:
     [

@@ -16,11 +16,14 @@ Use fluent chat setup first:
 using HPD.Agent;
 using HPD.Agent.Providers.Perplexity;
 
-var agent = await new AgentBuilder()
-    .WithPerplexity(model: "sonar-pro")
+var assistant = new AgentConfig()
+    .WithPerplexity(model: "sonar-pro");
+
+await using var runtime = await new AgentRuntimeBuilder()
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 
-var result = await agent.RunAsync("Write one sentence about Perplexity setup.");
+var result = await runtime.RunAsync("Write one sentence about Perplexity setup.");
 Console.WriteLine(result.Text);
 ```
 

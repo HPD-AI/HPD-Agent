@@ -26,9 +26,9 @@ const sidebar = [
     collapsed: false,
     items: [
       link('Agent Runtime And Capabilities', '/concepts/agent-runtime-and-capabilities'),
+      link('The Runtime And Its Agents', '/concepts/runtime-and-agents'),
       link('Host Profiles And Agents', '/concepts/host-profiles-and-agents'),
       link('Agent Operations And Background Work', '/concepts/background-tasks-and-notifications'),
-      link('Agent Builder And Agent', '/concepts/agent-builder-and-agent'),
       link('Providers, Clients, And Secrets', '/concepts/providers-clients-and-secrets'),
       link('Tools, Functions, And Harnesses', '/concepts/tools-functions-and-harnesses'),
       link('Sessions, Threads, And Events', '/concepts/sessions-threads-and-events'),
@@ -178,6 +178,7 @@ const sidebar = [
       link('Hosted Streaming API', '/guides/hosting/hosted-streaming-api'),
       link('OpenAPI Contract And Client', '/guides/hosting/openapi-contract'),
       link('Stored Agent Definitions', '/guides/hosting/stored-agent-definitions'),
+      link('Agent Studio', '/guides/hosting/agent-studio'),
       link('Hosted Endpoints Reference', '/reference/hosted-endpoints')
     ]
   },
@@ -260,6 +261,7 @@ export default defineConfig({
   cacheDir: './.site-cache',
   cleanUrls: true,
   lastUpdated: true,
+  appearance: 'dark',
 
   themeConfig: {
     logo: { light: '/logo.svg', dark: '/logo-dark.svg', alt: 'HPD-AI' },
@@ -319,8 +321,8 @@ export default defineConfig({
   },
 
   head: [
-    ['link', { rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' }],
-    ['link', { rel: 'icon', href: '/favicon.ico', sizes: '32x32' }],
+    ['link', { rel: 'icon', href: `${base}favicon.svg`, type: 'image/svg+xml' }],
+    ['link', { rel: 'icon', href: `${base}favicon.ico`, sizes: '32x32' }],
     ['meta', { name: 'theme-color', content: '#1766d7' }],
     ['meta', { property: 'og:title', content: 'HPD Agent' }],
     ['meta', { property: 'og:description', content: 'Build production-ready agent applications in .NET' }]

@@ -16,11 +16,14 @@ Use fluent chat setup first:
 using HPD.Agent;
 using HPD.Agent.Providers.Hyperbolic;
 
-var agent = await new AgentBuilder()
-    .WithHyperbolic(model: "Qwen/Qwen2.5-72B-Instruct")
+var assistant = new AgentConfig()
+    .WithHyperbolic(model: "Qwen/Qwen2.5-72B-Instruct");
+
+await using var runtime = await new AgentRuntimeBuilder()
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 
-var result = await agent.RunAsync("Write one sentence about Hyperbolic setup.");
+var result = await runtime.RunAsync("Write one sentence about Hyperbolic setup.");
 Console.WriteLine(result.Text);
 ```
 

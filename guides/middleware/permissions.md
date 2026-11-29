@@ -40,25 +40,31 @@ permission status is ambiguous. Approval wrappers such as
 
 ## Register The Gate
 
-Use `WithPermissions()` for normal applications:
+Use `AgentRuntimeBuilder.WithPermissions()` for normal applications:
 
 ```csharp
 using HPD.Agent;
 using HPD.Agent.Permissions;
 using HPD.Agent.Providers.OpenAI;
 
-var agent = await new AgentBuilder()
+var assistant = new AgentConfig()
     .WithOpenAI(model: "gpt-5-mini")
-    .WithPermissions()
-    .RequirePermissionFor("run_command")
     .WithTool<ShellTools>("run_command")
+    .RequirePermissionFor("run_command");
+
+await using var runtime = await new AgentRuntimeBuilder()
+    .WithPermissions()
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 ```
 
-`WithPermissions()` constructs `PermissionMiddleware` with the builder's stable
-agent identity, permission overrides, and generated policy descriptors.
+`WithPermissions()` adds one shared `PermissionMiddleware` that every agent the
+runtime runs passes through. For each call it takes the agent identity and the
+permission overrides from the calling agent's definition, so one agent's
+overrides never apply to another.
 
-There are two construction-time authorization modes:
+There are two construction-time authorization modes, chosen with
+`WithPermissions(AuthorizationMode)`:
 
 | Mode | Behavior |
 | --- | --- |
@@ -97,7 +103,9 @@ composition; it does not load policy implementations by CLR type name from
 portable configuration.
 
 `RequirePermissionFor(...)`, `DisablePermissionFor(...)`, and
-`ClearPermissionOverride(...)` can add a builder override. A run can use
+`ClearPermissionOverride(...)` are `AgentConfig` methods. They write
+`Permissions.Overrides` on the agent's definition, which is data: it
+serializes and can be kept in a stored definition. A run can use
 `AgentSecurityRunConfig.PermissionOverrides` for an exact function, action, or
 authority selector.
 
@@ -260,10 +268,10 @@ The simple projection requires `allow_once` and `deny_once` in the request.
 Custom choice sets must return the full `PermissionResponseEvent`.
 
 ```csharp
-using var permissionRequests = agent.Subscribe<PermissionRequestEvent>(async ValueTask (request) =>
+using var permissionRequests = runtime.Subscribe<PermissionRequestEvent>(async ValueTask (request) =>
 {
     var allow = request.Choices.Single(choice => choice.Id == "allow_once");
-    await agent.RunAsync(new RespondInputEvent
+    await runtime.RunAsync(new RespondInputEvent
     {
         Response = new PermissionResponseEvent(
             request.PermissionId,
@@ -272,7 +280,7 @@ using var permissionRequests = agent.Subscribe<PermissionRequestEvent>(async Val
     });
 });
 
-var result = await agent.RunAsync("Run the command pwd.");
+var result = await runtime.RunAsync("Run the command pwd.");
 ```
 
 Preserve `PermissionId` and `SourceName`. A response with an unknown choice,
@@ -314,7 +322,7 @@ evaluated:
 | `AgentApprovalPolicy.AutoApprove` | Resolves the Ask as `HostAutoApprove` without prompting. |
 
 ```csharp
-await agent.RunAsync(
+await runtime.RunAsync(
     "Run the trusted maintenance task.",
     runConfig: new AgentRunConfig
     {
@@ -344,8 +352,8 @@ Read `PermissionRequestEvent` from the canonical event stream. Post the matching
 `PermissionResponseEvent` envelope through the runtime route that surfaced the
 request.
 
-For a direct in-process agent, subscribe to the request and answer by running
-a `RespondInputEvent`. A late responder inspects the returned
+In direct in-process code, subscribe to the request on the runtime and answer by
+running a `RespondInputEvent`. A late responder inspects the returned
 `AgentInputResult.Responded` status.
 
 The TUI installs `PermissionRequestInteractionHandler` through
@@ -362,7 +370,3 @@ Resource authorization performed inside a trusted tool remains part of that
 tool or host. For HPD's Coding sandbox escalations, the tool uses the shared
 permission event lifecycle documented in
 [Sandboxing Overview](../sandboxing/overview.md).
-
-The permission declaration, custom policy, request, response, and builder
-examples on this page are compile-checked against the published `0.9.7`
-packages.

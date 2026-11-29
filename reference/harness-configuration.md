@@ -104,7 +104,7 @@ Properties are public and init-only. Required members are rejected. Arrays, muta
 
 ```yaml
 toolHarnesses:
-  - name: SearchHarness
+  - name: MyApp:MyApp.Tools:SearchHarness
     functions:
       - search
     config:
@@ -113,7 +113,11 @@ toolHarnesses:
       provider: internal
 ```
 
-The property names are case-sensitive camelCase. `functions` and `metadata` are optional.
+The property names are case-sensitive camelCase. `name` is the harness's exact activation identity
+(`Assembly:Namespace:Name`), as `runtime.Composition.ToolHarnesses` lists it; a class name alone is
+refused with `agent_harness_unknown`, and the error suggests the identity. Each `functions` entry
+must be a function the harness declares (`agent_harness_function_unknown` otherwise). `functions`
+and `metadata` are optional.
 
 ### Middleware Configuration
 
@@ -121,7 +125,7 @@ Declaring a configurable middleware on a harness adds its configuration to the h
 
 ```yaml
 toolHarnesses:
-  - name: DatabaseHarness
+  - name: MyApp:MyApp.Data:DatabaseHarness
     config:
       middlewares:
         - name: rateLimit
@@ -137,17 +141,20 @@ middlewares:
 
 Each scope owns its own effective configuration, even when the same middleware type is used globally and in several harnesses.
 
-### Builder Registration
+### Code Registration
 
 ```csharp
-builder
+var definition = new AgentConfig()
     .WithToolHarness<DatabaseHarness>(options => options
         .Configure(new DatabaseConfig { MaxRows = 500 })
         .ConfigureMiddleware<RateLimitMiddleware>(new RateLimitConfig { RequestsPerMinute = 20 }))
     .WithMiddleware<RateLimitMiddleware>(new RateLimitConfig { RequestsPerMinute = 60 });
 ```
 
-`WithMiddleware(instance)` is for middleware without configuration. Builder-registered middleware is added after `AgentConfig` middleware.
+These `AgentConfig` methods write the same `toolHarnesses` and `middlewares` entries as the YAML
+above. `AgentRuntimeBuilder.WithMiddleware(instance)` registers a shared middleware instance
+without configuration for every agent of the runtime; a middleware a definition declares
+supersedes the shared instance of the same type for that agent.
 
 ## Run Wire Shape
 
@@ -234,8 +241,8 @@ runConfig.Middlewares
 
 ```text
 library defaults
-  → AgentConfig
-  → builder (Configure, ConfigureMiddleware, WithMiddleware<T>(config))
+  → AgentConfig (toolHarnesses[].config and middlewares[].config, written in a file or by
+    Configure, ConfigureMiddleware, and WithMiddleware<T>(config))
   → run override
 ```
 
@@ -333,8 +340,8 @@ Runtime configuration handles, built-agent tokens, dependency instances, middlew
 
 | Object | Owner |
 | --- | --- |
-| Generated harness | Built `Agent` |
-| Dependency created by HPD default | Built `Agent` |
+| Generated harness | The built agent, disposed with the runtime |
+| Dependency created by HPD default | The built agent, disposed with the runtime |
 | `UseDependency` instance | Caller |
 | DI-created dependency | DI container |
 | Explicit harness instance | Caller |
@@ -346,12 +353,12 @@ Agent-owned harness objects are released before agent-owned resources.
 `[ToolHarnessAgentResource(typeof(TImplementation))]` declares a resource
 contract for generated harness middleware activation. The generator creates
 the implementation with a parameterless constructor. Resources are created
-once per built Agent that selects the declaring harness, can be requested by
-middleware constructors using the declared contract, and are disposed with the
-Agent after its owned harness objects. This is separate from
+once per built agent that selects the declaring harness, can be requested by
+middleware constructors using the declared contract, and are disposed with that
+agent after its owned harness objects. This is separate from
 `[ToolHarnessDependency]`, which supplies a constructor dependency to the
 harness itself through the normal dependency resolver.
 
 ## Deferred
 
-The current contract does not provide live `Agent` configuration mutation, file watching, resource hot swapping, runtime dependency replacement, capability-graph revision APIs, or implicit subagent harness-override propagation. Explicit subagent overrides are supported.
+The current contract does not provide live mutation of a built agent's configuration (updating a stored definition retires the built agent instead), file watching, resource hot swapping, runtime dependency replacement, capability-graph revision APIs, or implicit subagent harness-override propagation. Explicit subagent overrides are supported.

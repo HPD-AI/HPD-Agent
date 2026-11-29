@@ -37,7 +37,7 @@ Registration-local UseDependency
 Override one service for this harness registration:
 
 ```csharp
-builder.WithToolHarness<SearchHarness>(options => options
+assistant.WithToolHarness<SearchHarness>(options => options
     .UseDependency<ISearchClient>(customClient));
 ```
 
@@ -46,7 +46,7 @@ The supplied instance is borrowed. The application remains responsible for its l
 `UseDependency(...)` affects constructor activation. It does not populate typed metadata for capabilities such as `[AIFunction<TMetadata>]`. Supply metadata through the registration context argument when the harness needs both:
 
 ```csharp
-builder.WithToolHarness<SearchHarness>(
+assistant.WithToolHarness<SearchHarness>(
     options => options.UseDependency<ISearchClient>(customClient),
     metadata);
 ```
@@ -56,12 +56,17 @@ builder.WithToolHarness<SearchHarness>(
 ```csharp
 services.AddSingleton<ISearchClient, CustomSearchClient>();
 
-builder
-    .WithServiceProvider(serviceProvider)
+var assistant = new AgentConfig()
+    .WithOpenAI(model: "gpt-5-mini")
     .WithToolHarness<SearchHarness>();
+
+await using var runtime = await new AgentRuntimeBuilder()
+    .WithServiceProvider(serviceProvider)
+    .AddAgent("assistant", assistant)
+    .BuildAsync();
 ```
 
-Objects created by DI belong to the DI container. HPD does not dispose them.
+The service provider belongs to the runtime, so every agent it builds resolves harness dependencies from it. Objects created by DI belong to the DI container. HPD does not dispose them.
 
 ## Declare A Library Default
 
@@ -82,7 +87,7 @@ Two declarations for the same service contract are a configuration conflict. A d
 
 ```csharp
 var harness = new SearchHarness(configurationHandle, client);
-builder.WithToolHarness(harness);
+assistant.WithToolHarness(harness);
 ```
 
 An explicit instance uses its current dependencies and captured state. Registration-time `.Configure(...)` and `.UseDependency(...)` are rejected for that instance. The caller owns it.
@@ -92,18 +97,20 @@ Explicit-instance registration validates immediately:
 - A null instance throws `ArgumentNullException`.
 - Registering the same harness instance slot twice throws
   `InvalidOperationException`.
-- A harness without a generated registration fails before the agent is built.
+- A harness without a generated registration fails when it is registered.
 
-Instance registration is builder state. It is not exposed as a mutable public
-collection; use `WithToolHarness(instance)` and optional registration metadata
-through the context argument.
+The instance, supplied dependencies, and middleware overrides are process-local
+parts of the harness reference on the definition. Every agent the runtime builds
+from that definition uses them, and the definition cannot be written to the
+agent store. `runtime.Agents` lists them as `harnessInstance`,
+`harnessDependency`, and `harnessMiddlewareOverride` parts.
 
 ## Lifetime Rules
 
 | Object | Owner |
 | --- | --- |
-| Generated harness | Built `Agent` |
-| Dependency created from `[ToolHarnessDependency]` | Built `Agent` |
+| Generated harness | The agent the runtime built |
+| Dependency created from `[ToolHarnessDependency]` | The agent the runtime built |
 | `.UseDependency(...)` instance | Caller |
 | DI-created service | DI container |
 | Explicit harness instance | Caller |

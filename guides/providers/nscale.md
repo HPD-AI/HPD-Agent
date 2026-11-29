@@ -16,11 +16,14 @@ Use fluent chat setup first:
 using HPD.Agent;
 using HPD.Agent.Providers.Nscale;
 
-var agent = await new AgentBuilder()
-    .WithNscale(model: "Qwen/Qwen3-Coder-480B-A35B-Instruct-FP8")
+var assistant = new AgentConfig()
+    .WithNscale(model: "Qwen/Qwen3-Coder-480B-A35B-Instruct-FP8");
+
+await using var runtime = await new AgentRuntimeBuilder()
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 
-var result = await agent.RunAsync("Write one sentence about Nscale setup.");
+var result = await runtime.RunAsync("Write one sentence about Nscale setup.");
 Console.WriteLine(result.Text);
 ```
 

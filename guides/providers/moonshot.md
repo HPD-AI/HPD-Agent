@@ -16,11 +16,14 @@ Use fluent chat setup first:
 using HPD.Agent;
 using HPD.Agent.Providers.Moonshot;
 
-var agent = await new AgentBuilder()
-    .WithMoonshot(model: "kimi-k2.5")
+var assistant = new AgentConfig()
+    .WithMoonshot(model: "kimi-k2.5");
+
+await using var runtime = await new AgentRuntimeBuilder()
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 
-var result = await agent.RunAsync("Write one sentence about Moonshot setup.");
+var result = await runtime.RunAsync("Write one sentence about Moonshot setup.");
 Console.WriteLine(result.Text);
 ```
 
@@ -30,14 +33,12 @@ Provider construction stays small. Put model behavior on the agent's `Clients.Ch
 using HPD.Agent;
 using HPD.Agent.Providers.Moonshot;
 
-var agent = await new AgentBuilder()
+var assistant = new AgentConfig()
     .WithMoonshot(model: "kimi-k2.6")
-
     .WithMoonshotChatRequestOptions(moonshot =>
     {
         moonshot.ThinkingKeep = MoonshotThinkingKeep.All;
-    })
-    .BuildAsync();
+    });
 ```
 
 The provider helper writes the same portable fields, typed `providerConfig`, and typed `providerOptions` into `Clients.Chat`. Use the [runtime selection guide](runtime-selection-and-authentication.md) for the canonical JSON and YAML shape.

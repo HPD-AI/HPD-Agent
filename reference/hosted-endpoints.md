@@ -11,18 +11,19 @@ A run is `agentId + sessionId + threadId`, and the three are independent. Routes
 - session and thread routes name the session and thread, never an agent
 - input names the agent that runs it in its body, and fork names the agent whose fork defaults
   apply in its body; either one left out uses the runtime's default agent
-- stored agent definitions and their capabilities live under `/agents`
+- agent definitions, code and stored, and their capabilities live under `/agents`
+- what the runtime can run agents with lives under `/composition`
 
 ## Mapping Surfaces
 
 `MapHPDAgent(...)` maps the complete surface. Its `HPDAgentEndpointOptions` overload sets a
-`RoutePrefix` and turns individual surfaces off with flags such as `MapAgents`,
-`MapClientToolProviders`, `MapContent`, or `MapStreaming`. Applications can instead map separate
+`RoutePrefix` and turns individual surfaces off with flags such as `MapAgents`, `MapComposition`,
+`MapCapabilities`, `MapClientToolProviders`, `MapContent`, or `MapStreaming`; each is on by default. Applications can instead map separate
 groups:
 
 | Mapper | Surface |
 | --- | --- |
-| `MapHPDAgentRuntimeApi(...)` | sessions, threads, content, streaming, runtime state, executions, responses, compatibility catalogs, and storage capabilities |
+| `MapHPDAgentRuntimeApi(...)` | sessions, threads, executions, agent capabilities, composition, content, streaming, runtime state, responses, and the runtime-extension catalog |
 | `MapHPDAgentClientToolProvidersApi()` | client-tool provider inspection and development attachment |
 | `MapHPDAgentAdministrationApi(...)` | agent definitions and runtime-extension schema management; select either with `HPDAgentAdministrationEndpointOptions` |
 
@@ -99,6 +100,11 @@ carries that thread's `parentSessionId` and `parentThreadId`.
 required; `sessionId` limits the list to one session; `limit` caps how many come back and must be
 positive. The agent is a filter on runs, not a route segment: a thread has no agent of its own.
 
+`ThreadExecutionDto` carries `threadExecutionId`, `agentId`, `sessionId`, `threadId`, `status`,
+`startedAt`, `finishedAt`, `error`, `operations`, and `models`: the distinct `{ providerKey, modelId }`
+pairs the run called, in the order it first used them. Either field is null when the client did not
+report it.
+
 Projected execution status values are `active`, `succeeded`, `failed`, `cancelled`, and recovery-only `interrupted`.
 
 Only one active hosted thread execution is allowed for a given `sessionId + threadId`. The session
@@ -113,30 +119,83 @@ fact. Messages that joined the cancelled turn before it read them are answered i
 
 | Method | Route | Body | Success | Common failures |
 | --- | --- | --- | --- | --- |
-| `POST` | `/agents` | `CreateAgentRequest` | `201 StoredAgentDto` | `400`, `409` |
-| `GET` | `/agents` | none | `200 List<AgentSummaryDto>` | `400` |
-| `GET` | `/agents/{agentId}` | none | `200 StoredAgentDto` | `404`, `400` |
-| `PATCH` | `/agents/{agentId}` | `UpdateAgentRequest` | `200 StoredAgentDto` | `404`, `409`, `400` |
+| `POST` | `/agents` | `CreateAgentRequest` | `201 AgentDefinitionDto` | `400`, `409` |
+| `GET` | `/agents` | none | `200 List<AgentDefinitionDto>` | `400` |
+| `GET` | `/agents/{agentId}` | none | `200 AgentDefinitionDto` | `404`, `400` |
+| `PATCH` | `/agents/{agentId}` | `UpdateAgentRequest` | `200 AgentDefinitionDto` | `404`, `409`, `400` |
 | `DELETE` | `/agents/{agentId}` | none | `204` | `404`, `409`, `400` |
+| `GET` | `/agents/{agentId}/capabilities` | none | `200 AgentCapabilitiesDto` | `404`, `500 agent_build_failed` |
 
-`CreateAgentRequest` requires `agentId` and `config`, with optional metadata. Creating an id that
-already exists, in code or in the agent store, returns `409 AgentAlreadyExists`. Create and update
-validate `AgentConfig` against the runtime's validation limits, set with
-`WithDefinitionValidationLimits(...)`, and return `400` with the errors. `UpdateAgentRequest` is a patch:
-omitted sections stay unchanged.
+Each route is the `runtime.Agents` read or write of the same name; the capability route is
+`runtime.InspectCapabilitiesAsync(agentId)`, which builds the agent on first use. The definition
+routes are mapped by `MapHPDAgentAdministrationApi(...)`; the capability route by
+`MapHPDAgentRuntimeApi(...)`.
 
-Listing returns summaries that omit config. It includes code-owned definitions first (the default
-agent and harness subagents, with `source` `Code`, `isEditable: false`, and null `createdAt` and
-`updatedAt`), then stored definitions (`source` `Stored`, `isEditable: true`). The default agent,
-which runs inputs that name no agent, has `isDefault: true`. Updating or deleting
-a code-owned id returns `409 AgentDefinitionReadOnly`. Updates use optimistic concurrency; a
-definition changed after it was read returns `409 AgentDefinitionConcurrencyConflict`. An updated
-stored definition takes effect on that agent's next run.
+`AgentDefinitionDto` carries `id`, `source` (`Code` or `Stored`), `config` (the definition's
+portable part; the agent's name is `config.name`), `processLocal` (one `{ path, kind, description,
+details }` entry per process-local part of a code agent; empty for a stored agent), `isDefault`,
+and `isEditable`, plus `createdAt` and `updatedAt` (stored agents), `owner` (code agents:
+`runtime` or the declaring harness capability), and `metadata`. The list returns full definitions,
+code agents first.
+
+`CreateAgentRequest` requires `agentId` and `config`, with optional `metadata`. `UpdateAgentRequest`
+is a patch: omitted sections stay unchanged, `metadata` replaces the metadata, and `clearMetadata:
+true` clears it. Create and update validate the definition against the runtime's validation limits
+(`WithDefinitionValidationLimits(...)`) and against the runtime's composition. A refused definition
+returns a `400` validation problem whose errors are keyed by code, each message naming its
+definition path (for example `'toolHarnesses[0].name'`):
+
+| Key | Meaning |
+| --- | --- |
+| `agent_provider_unknown` | `clients.{family}.provider.key` names no provider of the composition |
+| `agent_provider_family_unsupported` | The provider does not implement the family |
+| `agent_harness_unknown` | `toolHarnesses[i].name` is not the exact activation identity of a harness of the composition |
+| `agent_harness_function_unknown` | `toolHarnesses[i].functions[j]` is not declared by the harness |
+| `agent_middleware_unknown` | `middlewares[i].name` names no middleware of the composition |
+| `agent_definition_process_local` | The definition carries a process-local part (in-process only; such members do not deserialize) |
+| `config` | Errors without a code, such as shape errors and validation limits |
+
+Conflicts return `409` problems with a `code` extension:
+
+| `code` | When |
+| --- | --- |
+| `agent_definition_read_only` | `POST`, `PATCH`, or `DELETE` names a code agent's id |
+| `agent_definition_exists` | `POST` names an id the agent store already has |
+| `agent_definition_changed` | The stored agent changed between the read and the write of a `PATCH` |
+
+An updated stored agent takes effect on its next run.
 
 Each `AddHPDAgent(...)` registration hosts one runtime with one agent store. Its default agent is
 the `AgentConfig` passed at registration, with the registration name as its id (`default` for the
-unnamed registration) unless the recipe calls `WithAgentId(...)`. Runtime requests resolve
-code-owned and stored definitions only and never synthesize, persist, or recreate one.
+unnamed registration). Code agents are never written to the agent store. Runtime requests resolve
+code and stored agents only and never synthesize, persist, or recreate one.
+
+## Composition
+
+| Method | Route | Success | Operation id |
+| --- | --- | --- | --- |
+| `GET` | `/composition/providers` | `200 List<ProviderDescriptorDto>` | `ListCompositionProviders` |
+| `GET` | `/composition/harnesses` | `200 List<ToolHarnessDescriptorDto>` | `ListCompositionHarnesses` |
+| `GET` | `/composition/middleware` | `200 List<MiddlewareDescriptorDto>` | `ListCompositionMiddleware` |
+| `GET` | `/composition/events` | `200 EventCatalogDto` | `GetCompositionEvents` |
+| `GET` | `/composition/inputs` | `200 InputCatalogDto` | `GetCompositionInputs` |
+
+Each route is the `runtime.Composition` read of the same name: what the runtime was built with.
+Reading it builds no agent and reads no storage. The routes carry the OpenAPI tag `Composition`.
+
+| DTO | Fields |
+| --- | --- |
+| `ProviderDescriptorDto` | `key`, `displayName`, `aliases`, `families` (enum names such as `Chat`), `documentationUri`, `secretNames`, `models` |
+| `ProviderModelDescriptorDto` | `id`, `displayName`, `modelFamily`, `contextWindow`, `maxInputTokens`, `maxOutputTokens`, `inputModalities`, `outputModalities`, `supportsReasoning`, `supportsToolCalls`, `supportsAttachments`, `releaseDate`, `status` |
+| `ToolHarnessDescriptorDto` | `identity` (the exact activation identity a definition names), `name`, `description`, `inheritedHarnessIdentities`, `functions` (`name`, `description`, `requiresApproval`), `configType` |
+| `MiddlewareDescriptorDto` | `identity`, `name`, `configType`, `keepsSessionState`, `keepsThreadState` |
+| `EventCatalogDto` | `events` (`discriminator`, `contractName`, `durability` as an enum name such as `Durable`, `moduleId`, `contractDigest`) and `digest` |
+| `InputCatalogDto` | `inputs` (`discriminator`, `contractName`, `moduleId`, `isPublic`) and `digest` |
+
+A provider's `models` is empty unless the runtime was built with a model catalog
+(`WithProviderModelCatalog(...)` or `WithModelsDev(...)`). The event and input catalogs are the
+runtime's own composition, so a profile with its own event composition reports its own. Clients
+compare `digest` with the digest they were generated against before decoding events.
 
 ## Content
 

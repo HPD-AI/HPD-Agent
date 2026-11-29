@@ -16,11 +16,14 @@ Use fluent chat setup first:
 using HPD.Agent;
 using HPD.Agent.Providers.Xai;
 
-var agent = await new AgentBuilder()
-    .WithXai(model: "grok-4.3")
+var assistant = new AgentConfig()
+    .WithXai(model: "grok-4.3");
+
+await using var runtime = await new AgentRuntimeBuilder()
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 
-var result = await agent.RunAsync("Write one sentence about xAI setup.");
+var result = await runtime.RunAsync("Write one sentence about xAI setup.");
 Console.WriteLine(result.Text);
 ```
 

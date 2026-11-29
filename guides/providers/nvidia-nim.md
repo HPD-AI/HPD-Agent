@@ -16,11 +16,14 @@ Use fluent chat setup first:
 using HPD.Agent;
 using HPD.Agent.Providers.NvidiaNim;
 
-var agent = await new AgentBuilder()
-    .WithNvidiaNim(model: "meta/llama-3.1-70b-instruct")
+var assistant = new AgentConfig()
+    .WithNvidiaNim(model: "meta/llama-3.1-70b-instruct");
+
+await using var runtime = await new AgentRuntimeBuilder()
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 
-var result = await agent.RunAsync("Write one sentence about NVIDIA NIM setup.");
+var result = await runtime.RunAsync("Write one sentence about NVIDIA NIM setup.");
 Console.WriteLine(result.Text);
 ```
 

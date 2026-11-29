@@ -2,7 +2,7 @@
 
 `HPD-Agent.TUI` is a reusable terminal shell for an HPD agent runtime. It does not define what every agent event means in your product. It gives you the shell, prompt loop, runtime boundary, transcript surface, command registry, and interaction hooks; your application decides how domain events are rendered and how user-facing policies should behave.
 
-The same shell can run against an in-process agent or against an ASP.NET Core hosted HPD Agent API. In both cases the TUI works from an `agentId`, `sessionId`, and `threadId`.
+The same shell can run against an in-process `AgentRuntime` or against an ASP.NET Core hosted HPD Agent API. In both cases the TUI works from an `agentId`, `sessionId`, and `threadId`.
 
 ## Core Pieces
 
@@ -12,7 +12,7 @@ The same shell can run against an in-process agent or against an ASP.NET Core ho
 
 `AgentTuiRuntimeScope` identifies the current `AgentId`, `SessionId`, and `ThreadId`.
 
-`InMemoryAgentTuiRuntime` wraps a local `Agent` in-process.
+`InMemoryAgentTuiRuntime` wraps a local `AgentRuntime` in-process.
 
 `HostedAgentTuiRuntime` talks to the hosted HPD Agent API with relative HTTP paths.
 
@@ -25,7 +25,7 @@ alongside the selected runtime when creating the app.
 
 ```csharp
 var scope = new AgentTuiRuntimeScope(agentId, sessionId, "main");
-await using var runtime = new InMemoryAgentTuiRuntime(agent, scope);
+await using var runtime = new InMemoryAgentTuiRuntime(agentRuntime, scope);
 await using var app = HpdAgentTuiApp.Create(
     runtime,
     new DirectAgentTuiExecutionTarget(scope),
@@ -40,9 +40,9 @@ await app.RunAsync();
 
 ## Runtime Choice
 
-Use the local runtime when your terminal app owns the `Agent` instance directly. This is the smallest development loop and is useful for internal tools, prototypes, and agent diagnostics.
+Use the local runtime when your terminal app owns the `AgentRuntime` directly. This is the smallest development loop and is useful for internal tools, prototypes, and agent diagnostics.
 
-Use the hosted runtime when the terminal is a client of an ASP.NET Core HPD Agent API. This keeps session, thread, agent definition, active run, and middleware response behavior on the server.
+Use the hosted runtime when the terminal is a client of an ASP.NET Core HPD Agent API. This keeps session, thread, agent, active run, and middleware response behavior on the server.
 
 ## Event And Interaction Ownership
 
@@ -52,7 +52,7 @@ Built-in interaction handlers exist for common request types such as permissions
 
 ## Related Pages
 
-Start with [Local Runtime](local-runtime.md) when the TUI is embedded in the same process as an agent.
+Start with [Local Runtime](local-runtime.md) when the TUI is embedded in the same process as the agent runtime.
 
 Use [Hosted Runtime](hosted-runtime.md) when the TUI connects to a mapped HPD Agent API.
 

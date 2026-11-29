@@ -1,7 +1,8 @@
 # Application Composition
 
-An agent application has one immutable event composition. It is the complete
-compile-time schema used for:
+An agent application has one immutable event composition. The `AgentRuntime`
+selects it when it is built, and every agent the runtime runs uses it. It is the
+complete compile-time schema used for:
 
 - live event publication;
 - durable thread journals and replay;
@@ -46,14 +47,15 @@ composition own different codecs.
 
 ## Host Durability Policy
 
-An application may override generated event defaults while building its agent.
-The resulting policy is immutable for that agent and its session store:
+An application may override generated event defaults while building its
+runtime. The resulting policy is immutable for that runtime, every agent it runs,
+and its session store:
 
 ```csharp
-await using var agent = await new AgentBuilder(agentConfig)
+await using var runtime = await new AgentRuntimeBuilder()
     .WithEventDurability<ContentReadEvent>(AgentEventDurability.Durable)
     .WithEventDurability<MyAuditEvent>(AgentEventDurability.LiveOnly)
-    .WithChatClient(chatClient)
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 ```
 
@@ -70,23 +72,23 @@ var policy = AgentEventDurabilityPolicy.Empty
     .Set<ContentReadEvent>(AgentEventDurability.Durable)
     .Set("STATE_SNAPSHOT", AgentEventDurability.Durable);
 
-await using var agent = await new AgentBuilder(agentConfig)
+await using var runtime = await new AgentRuntimeBuilder()
     .WithEventDurabilityPolicy(policy)
-    .WithChatClient(chatClient)
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 ```
 
-The builder applies the policy after selecting the generated application
-composition and before creating a builder-owned session store. Therefore the
-store and agent share the effective codec. Unknown event types or
-discriminators fail construction rather than being ignored.
+`BuildAsync()` applies the policy after selecting the generated application
+composition and before creating a runtime-owned session store. Therefore the
+store and every agent share the effective codec. Unknown event types or
+discriminators fail rather than being ignored.
 
 Recovery-critical events marked `[DurableEvent(Required = true)]` cannot be
 demoted to live-only. Libraries can opt into this protection when journal
 admission is required for their subsystem to recover correctly.
 
 Changing durability changes the composition's behavior digest, not its
-structural event-catalog digest. A TUI or protocol client can continue decoding
+structural event catalog digest (`AgentEventCatalog.Digest`). A TUI or protocol client can continue decoding
 the same event schema while the host chooses where events are persisted.
 
 ## Normal Applications Need No Setup
@@ -105,13 +107,13 @@ composition and registers it under the application assembly name.
 An automatically selected application needs no builder call:
 
 ```csharp
-await using var agent = await new AgentBuilder(agentConfig)
-    .WithChatClient(chatClient)
+await using var runtime = await new AgentRuntimeBuilder()
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 ```
 
-If exactly one generated application composition is present, `AgentBuilder`
-selects it.
+If exactly one generated application composition is present,
+`AgentRuntimeBuilder` selects it.
 
 ## Libraries Contribute Modules
 
@@ -124,8 +126,8 @@ A library normally generates an event module rather than a complete application:
 ```
 
 Libraries still define and generate their concrete `AgentEvent` records. When no
-complete application composition exists, `AgentBuilder` composes the generated
-modules loaded by the process.
+complete application composition exists, `AgentRuntimeBuilder` composes the
+generated modules loaded by the process.
 
 An application composition includes its referenced library modules. A module
 that is not part of the selected composition is not a valid runtime or
@@ -133,9 +135,10 @@ persistence contract.
 
 ## Selection Order
 
-`AgentBuilder` resolves the output event composition in this order:
+`AgentRuntimeBuilder.BuildAsync()` resolves the output event composition in this
+order:
 
-1. An explicit `WithEventComposition(...)` or `AgentConfig.EventComposition`.
+1. An explicit `WithEventComposition(...)`.
 2. The exact identity passed to `WithEventApplicationIdentity(...)`.
 3. The registered application whose codec is owned by the configured session
    store.
@@ -144,9 +147,9 @@ persistence contract.
 6. The combined generated library modules when no application composition is
    available.
 
-If none is available, construction fails with an actionable error. If several
-applications are registered and no rule selects one, construction also fails
-rather than guessing.
+If none is available, `BuildAsync()` fails with an actionable error. If several
+applications are registered and no rule selects one, it also fails rather than
+guessing.
 
 ## Multiple Applications In One Process
 
@@ -154,15 +157,15 @@ Use `WithEventApplicationIdentity(...)` only when more than one complete
 generated application composition is loaded in the same process:
 
 ```csharp
-await using var agent = await new AgentBuilder(agentConfig)
+await using var runtime = await new AgentRuntimeBuilder()
     .WithEventApplicationIdentity(typeof(Contoso.WorkerApp).Assembly.GetName().Name!)
-    .WithChatClient(chatClient)
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 ```
 
 The value is the generated application assembly identity. It is not an agent ID,
 tenant ID, model ID, or arbitrary display name. If no composition is registered
-under that identity, construction fails.
+under that identity, `BuildAsync()` fails.
 
 The session store and selected composition must share the exact event codec.
 Changing compositions can make an existing journal incompatible even when both
@@ -176,19 +179,43 @@ such as a core-only surface or an application-defined composition:
 ```csharp
 var composition = AgentEventComposition.Create([...]);
 
-await using var agent = await new AgentBuilder(agentConfig)
+await using var runtime = await new AgentRuntimeBuilder()
     .WithEventComposition(composition)
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 ```
 
-The builder creates the default in-memory session store with the selected composition's codec. If you supply a custom store, the builder validates that it uses the same codec instance.
+The runtime creates its default in-memory session store, or the store of
+`WithFileSessionStore(...)` and `WithInMemorySessionStore()`, with the selected
+composition's codec. If you supply a custom store with `WithSessionStore(...)`,
+`BuildAsync()` validates that it uses the same codec instance.
+
+## Reading The Composition
+
+The runtime reports what it selected through `runtime.Composition`:
+
+```csharp
+AgentEventCatalog events = runtime.Composition.Events;
+AgentInputCatalog inputs = runtime.Composition.Inputs;
+
+Console.WriteLine($"{events.Events.Count} events, digest {events.Digest}");
+```
+
+Each `AgentEventCatalogEntry` carries the discriminator, contract name,
+effective durability, owning module, and contract digest. The catalogs are
+captured by `BuildAsync()`; reading them builds no agent. Hosted runtimes serve
+the same catalogs at `GET /composition/events` and `GET /composition/inputs`.
+
+The input catalog comes from the application's generated input composition.
+Select another one with `AgentRuntimeBuilder.WithInputComposition(...)`.
 
 ## Serialization
 
-Serialize output events through the selected composition codec:
+Serialize output events through the selected composition codec, which the
+runtime's session store owns:
 
 ```csharp
-var codec = agent.Config!.EventComposition!.Codec;
+var codec = runtime.SessionStore.EventCodec;
 var json = codec.Serialize(new TextDeltaEvent("hello", "message-1"));
 var evt = codec.DeserializeEvent(json);
 ```

@@ -10,15 +10,15 @@ thread: a replayable transcript path with thread state, its relations to other t
 event: the canonical vocabulary for rendering, replay, tools, middleware, and nested work
 ```
 
-In direct in-process code, the built `Agent` owns the runtime and methods such as `CreateSessionAsync(...)`, `RunAsync(...)`, and `ForkThreadAsync(...)` operate against the configured session store.
+In direct in-process code, the `AgentRuntime` owns the session store, and methods such as `CreateSessionAsync(...)`, `RunAsync(...)`, and `ForkThreadAsync(...)` operate against it. An input names the agent that runs it, or runs the runtime's default agent.
 
-In ASP.NET Core hosted applications, a runtime scope is selected by:
+In ASP.NET Core hosted applications, routes select the thread and each input selects its agent:
 
 ```text
-agentId + sessionId + threadId
+/sessions/{sessionId}/threads/{threadId}/inputs   { "text": "...", "agentId": "reviewer" }
 ```
 
-The `agentId` selects a stored hosted agent definition. The `sessionId` and `threadId` select the state and thread path used by that runtime agent.
+The `sessionId` and `threadId` select the state and thread path. The input's optional `agentId` selects an agent definition of the hosted runtime, a code agent or a stored one; without it the default agent runs.
 
 ## Sessions
 
@@ -30,7 +30,7 @@ application configures a durable session store. It has:
 - metadata
 - session-scoped middleware state
 
-Hosted session creation and `Agent.CreateSessionAsync(...)` create an initial thread named `main`.
+Hosted session creation and `AgentRuntime.CreateSessionAsync(...)` create an initial thread named `main`.
 The lower-level session store can also create a session without any threads. Session metadata
 updates are merge patches: new keys are added, existing keys are overwritten, and null values
 remove keys.

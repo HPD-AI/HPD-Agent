@@ -12,28 +12,34 @@ using HPD.Agent.Sandbox;
 using HPD.Environment.HostProcess;
 using HPD.Agent.ToolHarness.Coding;
 
-var agent = await new AgentBuilder()
-    .WithOpenRouter(model, apiKey)
+var coder = new AgentConfig()
+    .WithOpenRouter(model)
     .WithInstructions("Inspect before editing. Stay inside the configured workspace.")
+    .WithToolHarness<CodingToolHarness>();
+
+await using var runtime = await new AgentRuntimeBuilder()
     .WithPermissions()
     .WithSandbox(new HostProcessProviderModule(), HostProcessSandbox.ForDirectory(Path.GetFullPath("sample-workspace")))
-    .WithToolHarness<CodingToolHarness>()
+    .AddAgent("coder", coder)
     .BuildAsync();
 ```
 
-The full coding harness requires `WithPermissions()`. Connect your app's
+The full coding harness requires the runtime's shared permission gate, `WithPermissions()`. Connect your app's
 approval handler before running protected tools, or use the default approval
 dialog in the [Coding TUI](coding-tui.md).
-`WithSandbox(...)` publishes the process and workspace bindings used by
-the Environment-backed coding tools.
+`WithSandbox(...)` on the runtime builder publishes the process and workspace
+bindings used by the Environment-backed coding tools, for every agent the
+runtime runs.
 
 ## Configure The Harness
 
 `CodingToolHarness` uses the common `IConfig<CodingHarnessConfig>` contract. Its portable settings cover command limits, glob traversal, environment selection, and language-server policy.
 
+A serialized definition names the harness by its activation identity, as `runtime.Composition.ToolHarnesses` lists it:
+
 ```yaml
 toolHarnesses:
-  - name: CodingToolHarness
+  - name: HPD-Agent.Harness.Coding::CodingToolHarness
     config:
       commands:
         maxActiveBackgroundCommands: 4
@@ -59,7 +65,7 @@ Command, glob, edit, and file-mutation settings are run-overridable. Environment
 
 Edit settings control batch and candidate limits plus optional deterministic recovery strategies. File settings apply to both `EditFile` and `WriteFile` and control mutation size and event/diff budgets. Read-before-edit enforcement, source-version validation, overlap protection, and atomic failure behavior remain mandatory and cannot be disabled through settings.
 
-For one run:
+For one run, the class name is enough when it is unique among the agent's harnesses:
 
 ```yaml
 harnesses:
@@ -73,19 +79,19 @@ See [Configure A Tool Harness](../tools/configure-a-tool-harness.md) and [Config
 
 ## Provide A Workspace
 
-A fixed workspace is configured on the builder. For a workspace picker, pass
-a host-owned resolver to `WithSandbox` before building. Select a registered
-workspace with `AgentRunConfig.Workspace` when you run the agent.
+A fixed workspace is configured on the runtime builder. For a workspace picker,
+pass a host-owned resolver to `WithSandbox` before `BuildAsync()`. Select a
+registered workspace with `AgentRunConfig.Workspace` when you run the agent.
 
 ```csharp
-builder.WithSandbox(environment, resolveWorkspace: resolveWorkspace);
+runtimeBuilder.WithSandbox(environment, resolveWorkspace: resolveWorkspace);
 
 var runConfig = new AgentRunConfig
 {
     Workspace = new AgentWorkspaceReference("repo-a"),
 };
 
-var result = await agent.RunAsync(
+var result = await runtime.RunAsync(
     "Find where provider keys are documented.",
     sessionId,
     runConfig: runConfig);

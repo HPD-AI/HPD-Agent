@@ -10,31 +10,34 @@ Use a thread when you want to explore a different answer, draft, tool path, or s
 using HPD.Agent;
 using HPD.Agent.Providers.OpenAI;
 
-var agent = await new AgentBuilder()
+var assistant = new AgentConfig()
     .WithOpenAI(model: "gpt-5-mini")
-    .WithInstructions("You are a concise product writing assistant.")
+    .WithInstructions("You are a concise product writing assistant.");
+
+await using var runtime = await new AgentRuntimeBuilder()
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 
-var sessionId = await agent.CreateSessionAsync("getting-started-threads");
+var sessionId = await runtime.CreateSessionAsync("getting-started-threads");
 const string mainThreadId = "main";
 
-await agent.RunAsync(
+await runtime.RunAsync(
     "We are launching a developer SDK for agent apps.",
     sessionId,
     mainThreadId);
 
-var fork = await agent.ForkThreadAsync(
+var fork = await runtime.ForkThreadAsync(
     sessionId,
     sourceThreadId: mainThreadId,
     newThreadId: "playful-draft");
 var forkThreadId = fork.Target.ThreadId;
 
-var direct = await agent.RunAsync(
+var direct = await runtime.RunAsync(
     "Write the launch note in a direct professional tone.",
     sessionId,
     mainThreadId);
 
-var playful = await agent.RunAsync(
+var playful = await runtime.RunAsync(
     "Write the launch note in a warmer, more playful tone.",
     sessionId,
     forkThreadId);

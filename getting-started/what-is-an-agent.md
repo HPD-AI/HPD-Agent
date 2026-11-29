@@ -15,13 +15,15 @@ user message
 HPD Agent gives that loop a .NET shape:
 
 ```text
-AgentBuilder configures the agent
-Agent runs turns
+AgentConfig defines an agent
+AgentRuntime runs agents and their turns
 tools expose C# methods
 sessions and threads hold history
 events show what is happening while the turn runs
 middleware adds behavior around turns and tool calls
 ```
+
+An agent is a definition, not an object you build: you describe it with an `AgentConfig`, register it with an `AgentRuntimeBuilder`, and the `AgentRuntime` builds and runs it. See [The Runtime And Its Agents](../concepts/runtime-and-agents.md) for the full model.
 
 ## When To Use An Agent
 

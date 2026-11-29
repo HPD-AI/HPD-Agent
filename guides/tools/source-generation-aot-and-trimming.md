@@ -97,13 +97,14 @@ Application code should not create a parallel `JsonSerializerContext` for these 
 A harness can live in a referenced assembly or NuGet package:
 
 ```csharp
-var agent = await new AgentBuilder()
+var assistant = new AgentConfig()
     .WithOpenAI(model: "gpt-5-mini")
-    .WithToolHarness<CodingToolHarness>()
-    .BuildAsync();
+    .WithToolHarness<CodingToolHarness>();
 ```
 
-`WithToolHarness<T>()` loads that assembly's generated registry and resolves the exact owner type.
+`WithToolHarness<T>()` runs that assembly's generated module initializer, resolves the exact owner type, and writes its activation identity onto the definition.
+
+A definition read from JSON or the agent store names harnesses by identity without referencing their types in code. Load such an assembly into the runtime's composition with `AgentRuntimeBuilder.WithToolHarnessCatalogFrom<T>()`, passing any type from it.
 
 An external base class and immutable base settings type communicate their generated contracts through compiled metadata. The consumer does not need source code, but the library must have been built with the current generator.
 
@@ -115,7 +116,7 @@ Construction JSON uses `toolHarnesses`:
 {
   "toolHarnesses": [
     {
-      "name": "SearchHarness",
+      "name": "MyApp:MyApp.Tools:SearchHarness",
       "config": {
         "maxResults": 20
       }
@@ -124,7 +125,7 @@ Construction JSON uses `toolHarnesses`:
 }
 ```
 
-Run JSON uses `harnesses`:
+Run JSON uses `harnesses`, where a unique class name is also accepted:
 
 ```json
 {
@@ -146,10 +147,10 @@ The outer HPD serializer parses the envelope. The registered harness library sup
 `WithToolHarness<T>()`:
 
 - runs the target assembly's generated module initializer;
-- loads its registry;
-- resolves the exact concrete type;
-- activates one owner instance;
-- retains it for the built agent.
+- resolves the exact concrete type from its generated registry;
+- writes the type's activation identity onto the definition.
+
+`AgentRuntimeBuilder.BuildAsync()` captures the runtime's composition: the generated harness, middleware, and middleware-state registrations loaded in the process, plus the assemblies `WithToolHarnessCatalogFrom<T>()` loaded. Nothing reads the process-wide generated registry after `BuildAsync()`. When the runtime builds an agent, the first time it runs, it activates one owner instance per selected harness from that capture and retains it for that agent.
 
 `WithTool<T>("FunctionName")` uses the generated function-name list to validate the selected capability from that owner.
 
@@ -178,7 +179,7 @@ External integration packages use the same generated composition boundary:
 
 The MCP qualification job publishes and executes a native binary covering
 discovery, tool listing, invocation, permissions, and serialization. The OpenAPI
-test suite exercises flat and collapsed builder registration on every supported
+test suite exercises flat and collapsed `WithOpenApi` registration on every supported
 .NET target.
 
 The AOT fixture covers both policies:
@@ -207,7 +208,7 @@ Important source-generation diagnostics:
 - `HPDAG0301`–`HPDAG0304`: MCP source problems.
 - `HPDAG0401`–`HPDAG0403`: OpenAPI source problems.
 
-Runtime configuration errors include `HarnessNotRegistered`, `HarnessConfigUnknownProperty`, `HarnessRunOverrideNotSupported`, `HarnessResetConflict`, and `HarnessConfigurationOwnerMismatch`.
+A definition that names a harness outside the runtime's composition is refused with `agent_harness_unknown` (at `BuildAsync()` for a code agent, on save for a stored one). Runtime configuration errors include `HarnessNotRegistered`, `HarnessConfigUnknownProperty`, `HarnessRunOverrideNotSupported`, `HarnessResetConflict`, and `HarnessConfigurationOwnerMismatch`.
 
 ## Troubleshooting
 

@@ -29,7 +29,7 @@ the result through polling. Enable that behavior at the agent level:
 using HPD.Agent;
 using HPD.Agent.Providers.OpenAI;
 
-var agent = await new AgentBuilder()
+var assistant = new AgentConfig()
     .WithOpenAI("gpt-5-mini")
     .WithBackgroundResponses(config =>
     {
@@ -37,7 +37,10 @@ var agent = await new AgentBuilder()
         config.AutoPollToCompletion = true;
         config.DefaultPollingInterval = TimeSpan.FromSeconds(3);
         config.DefaultTimeout = TimeSpan.FromMinutes(10);
-    })
+    });
+
+await using var runtime = await new AgentRuntimeBuilder()
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 ```
 

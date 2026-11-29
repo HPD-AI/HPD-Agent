@@ -12,13 +12,16 @@ using HPD.Agent.Middleware;
 using HPD.Agent.Providers.OpenAI;
 using Microsoft.Extensions.AI;
 
-var agent = await new AgentBuilder()
+var assistant = new AgentConfig()
     .WithOpenAI(model: "gpt-5-mini")
-    .WithInstructions("Use retrieved context when it is relevant.")
+    .WithInstructions("Use retrieved context when it is relevant.");
+
+await using var runtime = await new AgentRuntimeBuilder()
     .WithMiddleware(new ProductDocsContext())
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 
-var result = await agent.RunAsync("What is HPD Agent good for?");
+var result = await runtime.RunAsync("What is HPD Agent good for?");
 Console.WriteLine(result.Text);
 
 public class ProductDocsContext : IAgentMiddleware
@@ -58,11 +61,14 @@ dotnet run
 
 ## What Happens
 
-`WithMiddleware(...)` registers behavior around each turn.
+`AgentRuntimeBuilder.WithMiddleware(...)` registers a shared middleware
+instance: it runs around each turn of every agent the runtime runs.
 
 It rejects null middleware immediately. Registration order determines the
 outermost-to-innermost pipeline. Finish all middleware registration and
-ordering before `BuildAsync()`.
+ordering before `BuildAsync()`. A middleware that one agent declares with
+settings belongs on that agent's definition instead, through
+`AgentConfig.WithMiddleware<T>(config)`.
 
 `BeforeMessageTurnAsync(...)` runs before the model call.
 

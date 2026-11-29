@@ -37,11 +37,16 @@ public sealed class WorkflowTools
 Register the harness like any other tool harness:
 
 ```csharp
-var agent = await new AgentBuilder()
+var assistant = new AgentConfig()
     .WithChatClient(chatClient)
-    .WithToolHarness<WorkflowTools>()
+    .WithToolHarness<WorkflowTools>();
+
+await using var runtime = await new AgentRuntimeBuilder()
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 ```
+
+The workflow has its own runtime: on its first execution it registers each node definition under its node id and builds the node agents through that runtime.
 
 ## Generated Tool Shape
 

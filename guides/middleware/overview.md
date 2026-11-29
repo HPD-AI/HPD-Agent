@@ -10,50 +10,52 @@ The main DX question is not only "how do I write middleware?" It is "where shoul
 
 | Use this when | Attach middleware here |
 | --- | --- |
-| Every run of this built agent should get the behavior | `AgentBuilder.WithMiddleware(...)` |
+| Every agent the runtime runs should get the behavior | `AgentRuntimeBuilder.WithMiddleware(...)` |
 | Only one call to `RunAsync` should get the behavior | `AgentRunConfig.RuntimeMiddleware` |
-| The behavior should come from JSON or hosted agent config | `middlewares` in `AgentConfig` |
+| One agent should get the behavior, from code, JSON, or a stored definition | `middlewares` in that agent's `AgentConfig`, or `AgentConfig.WithMiddleware<T>(config)` |
 | Every selected ToolHarness input should get the behavior, even before expansion | `[ToolHarnessMiddleware]` |
 | The behavior only matters while a collapsed ToolHarness is expanded | `[Collapse(Middlewares = ...)]` |
-| The behavior is a built-in product feature | A builder helper such as `WithPermissions(...)`, `WithCircuitBreaker(...)`, or error-handling helpers |
+| The behavior is a built-in product feature | A helper: `AgentRuntimeBuilder.WithPermissions(...)` for the shared permission gate, or `AgentConfig` policy helpers such as `WithCircuitBreaker(...)` and the error-handling helpers for one agent |
 
-Start with the smallest attachment point that matches the behavior. If the middleware is just temporary telemetry for one request, do not make it part of the agent definition. If it protects the whole agent, register it on the builder or in config. If it protects one tool harness, scope it to that harness.
+Start with the smallest attachment point that matches the behavior. If the middleware is just temporary telemetry for one request, do not make it part of the agent definition. If it protects one agent, declare it on that agent's definition. If it protects every agent of the application, register it on the runtime builder. If it protects one tool harness, scope it to that harness.
 
 Memory and context enrichment usually starts as ordinary middleware. Retrieve context before the model turn, add it to the thread history for that turn, then store any small memory pointers or policy state through middleware state after the turn. Keep raw documents, embeddings, and large memory payloads in an application store or content store.
 
-## Agent Builder
+## Shared Runtime Middleware
 
-Builder registration is the usual path for app code. The middleware becomes part of the agent's default pipeline when the agent is built.
+Shared middleware is registered on `AgentRuntimeBuilder`. One instance runs for every agent the runtime runs: the default agent, other code agents, stored agents, and subagents. Each agent's pipeline is assembled when the runtime builds that agent, the first time it runs.
 
 ```csharp
-var agent = await new AgentBuilder()
+var assistant = new AgentConfig()
     .WithOpenAI(model: "gpt-5-mini")
-    .WithInstructions("You are concise.")
+    .WithInstructions("You are concise.");
+
+await using var runtime = await new AgentRuntimeBuilder()
     .WithMiddleware(new RequestLoggingMiddleware())
     .WithMiddleware(new RateLimitMiddleware(limitPerMinute: 60))
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 ```
 
 You can also register a middleware type with a parameterless constructor:
 
 ```csharp
-var agent = await new AgentBuilder()
-    .WithOpenAI(model: "gpt-5-mini")
+await using var runtime = await new AgentRuntimeBuilder()
     .WithMiddleware<RequestLoggingMiddleware>()
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 ```
 
-Builder-registered middleware is reusable and testable because dependencies can be passed in directly or resolved through the builder's service provider.
+Shared middleware is reusable and testable because dependencies can be passed in directly or resolved through the runtime's service provider. A middleware that takes `IConfig<T>` cannot be shared this way; `WithMiddleware(instance)` throws and points to `AgentConfig.WithMiddleware<T>(config)`, because the framework constructs configurable middleware for each agent from its definition.
 
-### Inspect And Adjust The Pipeline
+A middleware an agent's definition declares supersedes the shared instance of the same type for that agent. For what the runtime shares and what each definition carries, see [The Runtime And Its Agents](../../concepts/runtime-and-agents.md).
 
-`AgentBuilder.Middlewares` is an `IReadOnlyList<IAgentMiddleware>`. Use it to
-inspect the current order, but change the pipeline through builder methods:
+### Adjust The Shared Pipeline
+
+Change the order of the shared list with the runtime builder methods:
 
 ```csharp
-IReadOnlyList<IAgentMiddleware> middleware = builder.Middlewares;
-
-builder
+runtimeBuilder
     .ReplaceMiddleware<RateLimitMiddleware>(
         new RateLimitMiddleware(limitPerMinute: 120))
     .InsertMiddlewareBefore<ContentLifecycleMiddleware>(
@@ -70,16 +72,16 @@ builder
 | `MoveMiddlewareToStart<T>()` | Moves the first matching middleware to the outermost position. |
 | `RemoveMiddleware<T>()` | Removes every matching middleware. |
 
-The replacement type must be assignable to `T`. Configure the pipeline before
-`BuildAsync()`. Mutating builder state after a build cannot reshape the already
-created agent. The built `Agent.Middlewares` surface remains read-only.
+The replacement type must be assignable to `T`. Configure the shared list
+before `BuildAsync()`; an `AgentRuntimeBuilder` builds one runtime, and the
+runtime keeps the list it was built with.
 
 ## Runtime Middleware
 
 Use runtime middleware when a single run needs extra behavior that should not become part of the agent definition. `RuntimeMiddleware` is C# only and is ignored by JSON serialization.
 
 ```csharp
-var result = await agent.RunAsync(
+var result = await runtime.RunAsync(
     "Summarize this trace.",
     runConfig: new AgentRunConfig
     {
@@ -94,7 +96,7 @@ Runtime middleware is applied outside the configured middleware for that run. Th
 
 ## Agent Config
 
-Use config registration when middleware belongs to a deployable agent definition. Config middleware is resolved through the generated middleware registry at build time, so custom middleware must be available to the app and declared with `[Middleware("stableName")]`.
+Use config registration when middleware belongs to one agent's definition, whether the definition is written in code, read from a file, or kept in the agent store. Every agent built from the definition constructs its own instance. Custom middleware must be available to the app and declared with `[Middleware("stableName")]`, so the runtime's composition contains it.
 
 ```csharp
 [Middleware("RateLimit")]
@@ -110,6 +112,24 @@ public sealed class RateLimitMiddleware : IAgentMiddleware
 ```
 
 The declared identity is the exact, case-sensitive name used in configuration.
+
+In code, `AgentConfig.WithMiddleware<T>(config)` declares a middleware that takes `IConfig<T>`. It appends the middleware's identity and its configuration, encoded through its generated contract, to the definition:
+
+```csharp
+[Middleware("requestBudget")]
+public sealed class RequestBudgetMiddleware(IConfig<RequestBudgetConfig> config) : IAgentMiddleware
+{
+}
+
+public sealed record RequestBudgetConfig
+{
+    public int MaxRequestsPerTurn { get; init; } = 10;
+}
+
+var assistant = new AgentConfig()
+    .WithOpenAI(model: "gpt-5-mini")
+    .WithMiddleware<RequestBudgetMiddleware>(new RequestBudgetConfig { MaxRequestsPerTurn = 5 });
+```
 
 Simple config:
 
@@ -140,10 +160,15 @@ Config with middleware-specific options:
 
 Middleware listed in config is resolved in the order it appears in the `middlewares` array.
 
-Every configured middleware reference is required. Agent construction fails with a
-structured `AgentRunConfigurationException` when:
+Every configured middleware reference is required. A name that is not a middleware of
+the runtime's composition is refused with `agent_middleware_unknown`, naming the path
+(`middlewares[0].name`) and the closest valid name: at `BuildAsync()` for a code agent,
+and when a stored definition is created or updated. `runtime.Composition.Middleware`
+lists the middleware a definition can declare.
 
-- the generated registry does not contain the name;
+Building the agent, the first time it runs, fails with a structured
+`AgentRunConfigurationException` when:
+
 - a constructor dependency cannot be resolved;
 - the middleware constructor throws; or
 - the supplied middleware-config payload cannot be materialized.
@@ -154,17 +179,20 @@ configured middleware.
 
 ## Scoped Function Middleware
 
-Use scoped registration when one middleware instance should run only for a
+Use scoped registration when one shared middleware instance should run only for a
 function, ToolHarness, or active skill:
 
 ```csharp
-var agent = await new AgentBuilder()
-    .WithOpenAI(model: "gpt-5-mini")
+await using var runtime = await new AgentRuntimeBuilder()
     .WithMiddleware(new ToolLimitMiddleware().ForFunction("WriteFile"))
     .WithMiddleware(new FileAuditMiddleware().ForToolHarness("FileSystemTools"))
     .WithMiddleware(new AnalysisPolicyMiddleware().ForSkill("analyze_codebase"))
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 ```
+
+A harness scope names the harness class; it matches the harness of that name among the
+harnesses the running agent selects.
 
 Scopes filter `BeforeFunctionAsync`, `WrapFunctionCallAsync`, and
 `AfterFunctionAsync`. They do not filter model or turn hooks, which remain global.
@@ -228,17 +256,16 @@ lifecycle.
 Use an exact-type activation override when declared middleware needs services:
 
 ```csharp
-var agent = await new AgentBuilder()
+var assistant = new AgentConfig()
     .WithOpenAI(model: "gpt-5-mini")
     .WithToolHarness<DatabaseToolHarness>(opts =>
         opts.OverrideMiddleware<DatabaseAuditMiddleware>(context =>
             ToolHarnessMiddlewareActivation.ExecutionOwned(
                 new DatabaseAuditMiddleware(
-                    context.GetRequiredService<IAuditLog>()))))
-    .BuildAsync();
+                    context.GetRequiredService<IAuditLog>()))));
 ```
 
-The override replaces the middleware at its declared position. It cannot add an undeclared type.
+The override replaces the middleware at its declared position. It cannot add an undeclared type. The override is a process-local part of the harness reference: agents the runtime builds from this definition use it, and the definition cannot be stored.
 
 Configurable middleware takes `IConfig<T>` and declares its identity once. Declaring it on a harness adds its configuration to the harness configuration; the harness config record does not repeat it:
 
@@ -260,7 +287,7 @@ Consumers configure it with the same `name` and `config` entry used globally:
 {
   "toolHarnesses": [
     {
-      "name": "DatabaseToolHarness",
+      "name": "MyApp:MyApp.Tools:DatabaseToolHarness",
       "config": {
         "middlewares": [
           {
@@ -274,19 +301,24 @@ Consumers configure it with the same `name` and `config` entry used globally:
 }
 ```
 
-A harness entry only configures middleware the harness declares. See [Harness Configuration](../../reference/harness-configuration.md) for run overrides and resets.
+The harness entry names the harness by its exact activation identity (`Assembly:Namespace:Name`). A harness entry only configures middleware the harness declares. See [Harness Configuration](../../reference/harness-configuration.md) for run overrides and resets.
 
 ## Built-In Helpers
 
 Some middleware is easier to add through feature helpers than by constructing the middleware yourself. Prefer the helper when it exists because it usually wires the matching options and state correctly.
 
 ```csharp
-var agent = await new AgentBuilder()
+var assistant = new AgentConfig()
     .WithOpenAI(model: "gpt-5-mini")
+    .WithCircuitBreaker(maxConsecutiveCalls: 3);
+
+await using var runtime = await new AgentRuntimeBuilder()
     .WithPermissions()
-    .WithCircuitBreaker(maxConsecutiveCalls: 3)
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 ```
+
+`WithPermissions()` adds the one shared permission gate every agent passes through. Policy helpers on `AgentConfig`, such as `WithCircuitBreaker(...)`, `WithRetry(...)`, and `WithPIIProtection(...)`, write the agent's definition only; the runtime derives the matching middleware from each agent's own definition when it builds that agent, so a policy set on one agent never runs for another.
 
 Use the focused guide for the feature you are enabling:
 

@@ -47,7 +47,7 @@ The public parameterless constructor supplies the library defaults. Settings pro
 ## Configure In C#
 
 ```csharp
-builder.WithToolHarness<SearchHarness>(options => options
+assistant.WithToolHarness<SearchHarness>(options => options
     .Configure(new SearchConfig
     {
         MaxResults = 20,
@@ -55,13 +55,15 @@ builder.WithToolHarness<SearchHarness>(options => options
     }));
 ```
 
-`.Configure(...)` supplies a complete construction setting. A builder configuration replaces an `AgentConfig` setting for the same harness owner.
+`.Configure(...)` writes a complete construction setting onto the harness reference in the definition, through the harness's generated contract. It replaces a setting the definition already holds for the same harness owner. Because the setting is JSON on the definition, it is kept when the definition is serialized or stored.
 
 ## Configure From YAML
 
+The harness is named by its exact activation identity (`Assembly:Namespace:Name`):
+
 ```yaml
 toolHarnesses:
-  - name: SearchHarness
+  - name: MyApp:MyApp.Tools:SearchHarness
     config:
       maxResults: 20
       endpoint: https://search.internal
@@ -73,7 +75,7 @@ The equivalent JSON is:
 {
   "toolHarnesses": [
     {
-      "name": "SearchHarness",
+      "name": "MyApp:MyApp.Tools:SearchHarness",
       "config": {
         "maxResults": 20,
         "endpoint": "https://search.internal"
@@ -90,7 +92,7 @@ String values are not coerced into numbers or booleans. Duplicate and unknown pr
 ```text
 Library defaults
     → AgentConfig document
-    → explicit builder Configure
+    → explicit WithToolHarness<T>(options => options.Configure(...))
     → per-run override
 ```
 

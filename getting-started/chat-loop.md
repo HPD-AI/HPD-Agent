@@ -10,16 +10,19 @@ Continue in the same `HpdAgentQuickstart` folder from [Hello Agent](hello-agent.
 using HPD.Agent;
 using HPD.Agent.Providers.OpenAI;
 
-var agent = await new AgentBuilder()
+var assistant = new AgentConfig()
     .WithOpenAI(model: "gpt-5-mini")
-    .WithInstructions("You are a concise helpful assistant.")
+    .WithInstructions("You are a concise helpful assistant.");
+
+await using var runtime = await new AgentRuntimeBuilder()
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 
-var sessionId = await agent.CreateSessionAsync("getting-started-chat-loop");
+var sessionId = await runtime.CreateSessionAsync("getting-started-chat-loop");
 const string threadId = "main";
 
-using var output = agent.Subscribe<TextDeltaEvent>(evt => Console.Write(evt.Text));
-using var finished = agent.Subscribe<MessageTurnFinishedEvent>(_ => Console.WriteLine());
+using var output = runtime.Subscribe<TextDeltaEvent>(evt => Console.Write(evt.Text));
+using var finished = runtime.Subscribe<MessageTurnFinishedEvent>(_ => Console.WriteLine());
 
 while (true)
 {
@@ -30,7 +33,7 @@ while (true)
         break;
 
     Console.Write("Agent: ");
-    _ = await agent.RunAsync(input, sessionId, threadId);
+    _ = await runtime.RunAsync(input, sessionId, threadId);
 }
 ```
 

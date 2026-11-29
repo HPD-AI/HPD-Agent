@@ -6,17 +6,19 @@ Use hosting when a web app, TypeScript client, TUI, or another process needs to 
 
 ## What You Are Creating
 
-`AddHPDAgent("getting-started-agent", definition, recipe)` creates one **hosted agent**. The
-definition is the default agent; the recipe is the same `AgentBuilder` chain a console app uses,
-including its stores. Hosting builds one `Agent` from them when the app starts, and that agent
-serves every session and thread. It can also run additional stored agent definitions created over
-HTTP; this first sample uses only the default agent, whose id is `getting-started-agent`.
+`AddHPDAgent("getting-started-agent", definition, recipe)` creates one **host profile**. The
+definition is the runtime's default agent; the recipe is the same `AgentRuntimeBuilder` chain a
+console app uses, including its stores. Hosting builds one `AgentRuntime` from them when the app
+starts, and that runtime serves every session and thread. It can also run stored agent definitions
+created over HTTP; this first sample uses only the default agent, whose id is
+`getting-started-agent`.
 
 The resulting identities form a hierarchy:
 
 ```text
 ASP.NET application
-└── hosted agent: getting-started-agent
+└── host profile: getting-started-agent
+    ├── AgentRuntime
     ├── default and stored agent definitions
     ├── sessions
     └── threads
@@ -50,17 +52,13 @@ var builder = WebApplication.CreateBuilder(args);
 
 var dataRoot = Path.Combine(Directory.GetCurrentDirectory(), ".hpd-hosting");
 
-builder.Services.AddHPDAgent(
-    "getting-started-agent",
-    new AgentConfig
-    {
-        Name = "Getting Started Agent",
-        SystemInstructions = "You are a hosted HPD Agent. Be concise and helpful."
-    },
-    agent => agent
-        .WithOpenAI(model: "gpt-5-mini")
-        .WithFileSessionStore(Path.Combine(dataRoot, "sessions"))
-        .WithAgentStore(new JsonAgentStore(Path.Combine(dataRoot, "agents")), persistOnBuild: false));
+var definition = new AgentConfig { Name = "Getting Started Agent" }
+    .WithOpenAI(model: "gpt-5-mini")
+    .WithInstructions("You are a hosted HPD Agent. Be concise and helpful.");
+
+builder.Services.AddHPDAgent("getting-started-agent", definition, runtime => runtime
+    .WithFileSessionStore(Path.Combine(dataRoot, "sessions"))
+    .WithAgentStore(new JsonAgentStore(Path.Combine(dataRoot, "agents"))));
 
 var app = builder.Build();
 
@@ -94,14 +92,14 @@ Before exposing hosted routes outside local development, decide how your app wil
 ## Send The First Request
 
 The root endpoint only proves that ASP.NET started. Complete one hosted-agent flow to verify that
-the hosted agent, session, thread, and model are wired together.
+the runtime, session, thread, and model are wired together.
 
-Create a session using the default agent:
+Create a session:
 
 ```bash
 curl -X POST http://localhost:5000/hpd/sessions \
   -H "Content-Type: application/json" \
-  -d '{"agentId":"getting-started-agent"}'
+  -d '{}'
 ```
 
 Copy the returned session `id`, then list its threads:
@@ -110,11 +108,13 @@ Copy the returned session `id`, then list its threads:
 curl http://localhost:5000/hpd/sessions/{sessionId}/threads
 ```
 
-Copy the thread `id` from the returned `main` thread and submit a message:
+Copy the thread `id` from the returned `main` thread and submit a message. The input names no
+agent, so the runtime's default agent, `getting-started-agent`, answers; add `"agentId"` to the body
+to run another agent of the runtime:
 
 ```bash
 curl -X POST \
-  http://localhost:5000/hpd/agents/getting-started-agent/sessions/{sessionId}/threads/{threadId}/inputs \
+  http://localhost:5000/hpd/sessions/{sessionId}/threads/{threadId}/inputs \
   -H "Content-Type: application/json" \
   -d '{"text":"Explain what a hosted agent is in one sentence."}'
 ```
@@ -123,43 +123,47 @@ The request returns `202 Accepted`. Read authoritative control state:
 
 ```bash
 curl \
-  http://localhost:5000/hpd/agents/getting-started-agent/sessions/{sessionId}/threads/{threadId}/state
+  http://localhost:5000/hpd/sessions/{sessionId}/threads/{threadId}/state
 ```
 
 Open the committed event stream for transcript and live output:
 
 ```bash
 curl -N \
-  "http://localhost:5000/hpd/agents/getting-started-agent/sessions/{sessionId}/threads/{threadId}/events?after=1:0"
+  "http://localhost:5000/hpd/sessions/{sessionId}/threads/{threadId}/events?after=1:0"
 ```
 
 You have now exercised the hosted path end to end. The deeper [Hosted Streaming API](../guides/hosting/hosted-streaming-api.md) explains cursor recovery, steering, interruption, and middleware responses.
 
 ## What Happens
 
-`AddHPDAgent(...)` registers a named hosted agent and installs the immutable provider composition
-generated from the provider packages referenced by this application. A hosted service builds the
-agent when the app starts and disposes it when the app stops.
+`AddHPDAgent(...)` registers a named host profile and installs the immutable provider composition
+generated from the provider packages referenced by this application. A hosted service calls
+`BuildAsync()` on the runtime when the app starts and disposes the runtime when the app stops.
+`BuildAsync()` validates the default agent against that composition, so a definition that names a
+provider the application does not reference stops the app at startup. The agent itself is built
+the first time it runs.
 
-The `AgentConfig` is the default agent. Its id is the registration name, `getting-started-agent`,
-unless the recipe calls `WithAgentId(...)`.
+The `AgentConfig` is the default agent. Its id is the registration name, `getting-started-agent`.
+It is a code agent: read-only over HTTP and never written to the agent store. `WithOpenAI(...)`
+selects its chat provider; agent settings belong on the definition.
 
-The recipe is applied once to build the hosted runtime. `WithOpenAI(...)` selects the chat
-provider. `WithFileSessionStore(...)` creates a segmented `FileSessionStore` for hosted sessions
+The recipe is applied once to build the runtime. `WithFileSessionStore(...)` creates a segmented `FileSessionStore` for hosted sessions
 and canonical thread journals, with a file-backed content store beside it.
 `WithAgentStore(...)` stores agent definitions created over HTTP; this sample uses
 `JsonAgentStore`. Without these calls the runtime uses in-memory stores.
 
 `MapHPDAgent(...)` maps the built-in HPD Agent endpoints under `/hpd`.
 
-Route `agentId` values select the default agent or a stored definition on the same runtime.
-Unknown agent ids return `404` and are never synthesized.
+An input's `agentId` selects the default agent or a stored definition on the same runtime; an input
+without one runs the default agent. `GET /hpd/agents` lists both, each with its `source` (`Code` or
+`Stored`). Unknown agent ids return `404` and are never synthesized.
 
-When a hosted input request arrives, hosting resolves the route `agentId`, reserves thread-run ownership, commits the start fact, and queues the input into that runtime. The backend owns committed events, middleware responses, client tools, permissions, and interruptions. Hosted clients read control state from `/state` and use one `/events?after={appliedCursor}` SSE stream for catch-up and future commits. For the direct-run versus started-runtime model, see [Agent Runtime And Capabilities](../concepts/agent-runtime-and-capabilities.md).
+When a hosted input request arrives, hosting resolves the agent the input names, reserves thread-run ownership, commits the start fact, and queues the input into that runtime. The backend owns committed events, middleware responses, client tools, permissions, and interruptions. Hosted clients read control state from `/state` and use one `/events?after={appliedCursor}` SSE stream for catch-up and future commits. For the runtime and the agents it runs, see [The Runtime And Its Agents](../concepts/runtime-and-agents.md).
 
 ## Next
 
-At this point, the first path is complete: build an agent, stream it, add a tool, keep session history, save state, and host the runtime.
+At this point, the first path is complete: define an agent, run and stream it, add a tool, keep session history, save state, and host the runtime.
 
 Choose a next track:
 

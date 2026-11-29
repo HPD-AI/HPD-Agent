@@ -24,9 +24,12 @@ public sealed class MathTools
 Register it like any other harness:
 
 ```csharp
-var agent = await new AgentBuilder()
+var assistant = new AgentConfig()
     .WithOpenAI(model: "gpt-5-mini")
-    .WithToolHarness<MathTools>()
+    .WithToolHarness<MathTools>();
+
+await using var runtime = await new AgentRuntimeBuilder()
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 ```
 
@@ -39,14 +42,13 @@ After the model calls `MathTools`, the container is hidden and `Add` and `Multip
 Use `WithoutHarnessCollapsing()` when the model should see member functions directly:
 
 ```csharp
-var agent = await new AgentBuilder()
+var assistant = new AgentConfig()
     .WithOpenAI(model: "gpt-5-mini")
     .WithToolHarness<MathTools>()
-    .WithoutHarnessCollapsing()
-    .BuildAsync();
+    .WithoutHarnessCollapsing();
 ```
 
-When collapsing is disabled, container functions are removed during build and member functions are exposed directly.
+When collapsing is disabled, container functions are removed when the runtime builds the agent and member functions are exposed directly. The setting belongs to this agent's definition; other agents of the runtime keep their own.
 
 ## Customize Collapsing
 
@@ -54,14 +56,13 @@ Collapsing is already enabled, so customization does not require an enable call.
 `ConfigureHarnessCollapsing(...)` to change its options:
 
 ```csharp
-var agent = await new AgentBuilder()
+var assistant = new AgentConfig()
     .WithOpenAI(model: "gpt-5-mini")
     .WithToolHarness<MathTools>()
     .ConfigureHarnessCollapsing(options =>
     {
         options.NeverCollapse.Add(nameof(MathTools));
-    })
-    .BuildAsync();
+    });
 ```
 
 ## Serialized Agent Configuration

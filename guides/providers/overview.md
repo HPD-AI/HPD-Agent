@@ -5,9 +5,9 @@ Provider setup has one shape:
 1. Install the provider package.
 2. Let the source generator include its provider manifest in the application.
 3. For DI hosts, call `AddHpdGeneratedProviders()`.
-4. Configure an optional agent default or provide `Clients.*` per run.
+4. Configure an optional default on the agent's `AgentConfig` or provide `Clients.*` per run.
 5. Put secrets in environment variables or an explicit secret resolver.
-6. Run the agent with `RunAsync(...)`.
+6. Register the agent on an `AgentRuntimeBuilder` and run it with `runtime.RunAsync(...)`.
 
 ## Provider Capability Snapshot
 
@@ -59,11 +59,14 @@ Fluent setup should be the first choice in application code:
 using HPD.Agent;
 using HPD.Agent.Providers.Anthropic;
 
-var agent = await new AgentBuilder()
-    .WithAnthropic(model: "claude-3-5-sonnet-latest")
+var assistant = new AgentConfig()
+    .WithAnthropic(model: "claude-3-5-sonnet-latest");
+
+await using var runtime = await new AgentRuntimeBuilder()
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 
-var result = await agent.RunAsync("Summarize provider setup in one sentence.");
+var result = await runtime.RunAsync("Summarize provider setup in one sentence.");
 Console.WriteLine(result.Text);
 ```
 
@@ -90,22 +93,21 @@ In C# code, use the provider's typed config with `SetProviderConfig(...)` when a
 
 ## Fluent Helpers And Family Config
 
-Most application code should use provider builder extensions because they keep setup short and strongly typed:
+Most application code should use the provider methods on `AgentConfig` because they keep setup short and strongly typed:
 
 ```csharp
 using HPD.Agent;
 using HPD.Agent.Providers.Audio.OpenAI;
 
-var agent = await new AgentBuilder()
-    .WithOpenAITextToSpeech(model: "tts-1", voice: "nova")
-    .BuildAsync();
+var assistant = new AgentConfig()
+    .WithOpenAITextToSpeech(model: "tts-1", voice: "nova");
 ```
 
 Those helpers do not create a different system. They populate the same `Clients.*` family config that JSON uses:
 
 | Setup style | Best for | Tradeoff |
 | --- | --- | --- |
-| Fluent builder extension | Normal C# apps, samples, tests, local setup. | Requires referencing the provider package in code. |
+| `AgentConfig` provider method | Normal C# apps, samples, tests, local setup. | Requires referencing the provider package in code. |
 | `Clients.*` JSON/config | Stored agent definitions, FFI, generated configs, control planes. | More verbose; provider configurations are stored in `ProviderConfig`. |
 | Manual `ChatClientConfig` + `SetProviderConfig(...)` | Advanced C# composition or dynamic family wiring. | More ceremony, but exact control over the family slot. |
 
@@ -154,19 +156,21 @@ Use these current chat provider keys:
 | OpenAI audio | `openai` | [OpenAI Audio](openai-audio.md) |
 | ElevenLabs audio | `elevenlabs` | [ElevenLabs Audio](elevenlabs-audio.md) |
 
-OpenRouter and Azure AI Inference legacy are outside the primary setup path. OpenRouter currently has a provider implementation but no package-level fluent `AgentBuilder` helper. Azure AI Inference is obsolete and should be treated as legacy-only.
+OpenRouter and Azure AI Inference legacy are outside the primary setup path. OpenRouter has a provider package with an `AgentConfig.WithOpenRouter(...)` method but no setup page. Azure AI Inference is obsolete and should be treated as legacy-only.
 
 ## Agent Definition Style
 
 HPD separates provider selection from agent definition.
 
-Use `AgentBuilder` when the app owns the agent definition in code. Use stored agent definitions when a hosted app needs to create, update, list, or select agent configs at runtime. When construction depends on application services or policy that should not be stored as JSON, put it in the hosted agent's builder recipe: `AddHPDAgent(definition, agent => ...)` applies the same `AgentBuilder` chain a console app uses, and the builder's `ServiceProvider` resolves application services.
+Use an `AgentConfig` registered with `AgentRuntimeBuilder.AddAgent(...)` when the app owns the agent definition in code. Use stored agent definitions when a hosted app needs to create, update, list, or select agent configs at runtime. Both are the same `AgentConfig`, and both are checked against the runtime's provider composition: a definition whose `clients.{Family}.provider.key` names a provider the application does not reference is refused with `agent_provider_unknown`, and a provider that does not implement the family with `agent_provider_family_unsupported` (for example `clients.Chat.provider.key`). A code agent is checked at `BuildAsync()`; a stored agent when it is created or updated. `runtime.Composition.Providers` lists the providers the runtime can use, with their families and secret names; hosted apps read the same list from `GET /composition/providers`. Model lists are empty unless the runtime is built with a model catalog: `AgentRuntimeBuilder.WithProviderModelCatalog(...)`, or `WithModelsDev(catalog)` from `HPD-Agent.ModelsDev`. The catalog is read once, at `BuildAsync()`; a failing catalog leaves the lists empty instead of failing the build.
 
-This is different from frameworks where each provider produces a different agent subclass. In HPD, provider packages create family-specific clients; the `Agent` runtime still owns sessions, threads, middleware, events, tools, and hosting behavior.
+When construction depends on application services or policy that should not be stored as JSON, put it in the hosted runtime's recipe: `AddHPDAgent(definition, runtime => ...)` applies the same `AgentRuntimeBuilder` chain a console app uses, and services come from the runtime's service provider. Live parts such as an existing `IChatClient` (`WithChatClient(...)`) or a client wrapper are process-local parts of the `AgentConfig`; a definition that carries them is a code agent and cannot be stored. See [The Runtime And Its Agents](../../concepts/runtime-and-agents.md).
+
+This is different from frameworks where each provider produces a different agent subclass. In HPD, provider packages create family-specific clients; the `AgentRuntime` still owns sessions, threads, middleware, events, tools, and hosting behavior.
 
 ## Setup Caveats
 
-Agent construction validates provider-independent structure. Provider-specific configuration is validated and credentials are resolved when a run acquires its provider client. Secret resolution can use explicit runtime secrets, environment variables, custom resolvers, or configuration.
+`BuildAsync()` validates each code agent's structure and checks that the providers it names are in the runtime's composition. Provider-specific configuration is validated and credentials are resolved when a run acquires its provider client. Secret resolution can use explicit runtime secrets, environment variables, custom resolvers, or configuration.
 
 | Setup path | Behavior |
 | --- | --- |

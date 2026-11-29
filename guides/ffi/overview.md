@@ -94,7 +94,10 @@ enum, callback signature, subscription status values, and disposal status values
 
 ## JSON Contracts
 
-Agent creation receives JSON for `AgentConfig` plus native function metadata.
+Agent creation receives JSON for `AgentConfig` plus native function metadata. The FFI layer builds
+one `AgentRuntime` per handle, with the definition registered as its default agent under the
+definition's `name` (or `agent` when it has none). The definition is validated against the FFI
+build's composition when the handle is created.
 Thread messages use `ChatMessage` JSON. Streaming events use the generated
 application composition selected inside `HPD-Agent.FFI`.
 

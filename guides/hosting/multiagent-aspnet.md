@@ -180,15 +180,15 @@ Keep the following identities separate:
 workflowId       installed graph definition
 executionId      logical graph execution
 activationId     durable Base activation attempt chain
-nodeId           one agent node inside the graph
-agentId          the agent identity used inside that node
+nodeId           one agent node inside the graph; also the agent id the workflow runtime
+                 registers that node's definition under
 ```
 
 ## Application UI Versus Workflow UI
 
-Use a normal host profile plus stored agent definitions when the UI should show several independent
-agent chats side by side. Each agent has its own `agentId + sessionId + threadId` runtime and SSE
-stream.
+Use a normal host profile plus its code and stored agents when the UI should show several independent
+agent chats side by side. Each chat runs one agent of the profile's runtime, addressed by
+`agentId + sessionId + threadId`, with its own SSE stream.
 
 Use the multi-agent activation surface when the application starts a graph run and the UI needs to
 show workflow topology, layer progress, node status, and graph results. That UI must add run

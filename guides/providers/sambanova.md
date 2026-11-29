@@ -16,11 +16,14 @@ Use fluent chat setup first:
 using HPD.Agent;
 using HPD.Agent.Providers.SambaNova;
 
-var agent = await new AgentBuilder()
-    .WithSambaNova(model: "Meta-Llama-3.3-70B-Instruct")
+var assistant = new AgentConfig()
+    .WithSambaNova(model: "Meta-Llama-3.3-70B-Instruct");
+
+await using var runtime = await new AgentRuntimeBuilder()
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 
-var result = await agent.RunAsync("Write one sentence about SambaNova setup.");
+var result = await runtime.RunAsync("Write one sentence about SambaNova setup.");
 Console.WriteLine(result.Text);
 ```
 

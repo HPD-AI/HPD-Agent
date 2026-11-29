@@ -94,7 +94,7 @@ using HPD.Agent.Evaluations.Storage;
 var datasetStore = new InMemoryDatasetStore();
 
 var report = await RunEvals.ExecuteAsync(
-    agent,
+    runtime,
     dataset,
     evaluators: [Eval.EqualsGroundTruth()],
     options: new RunEvalsOptions<string>

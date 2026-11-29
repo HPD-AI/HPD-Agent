@@ -18,9 +18,8 @@ using HPD.Agent.Providers.OnnxRuntime;
 The fluent setup requires a real directory path:
 
 ```csharp
-var agent = await new AgentBuilder()
-    .WithOnnxRuntime("/absolute/path/to/onnx-genai-model")
-    .BuildAsync();
+var assistant = new AgentConfig()
+    .WithOnnxRuntime("/absolute/path/to/onnx-genai-model");
 ```
 
 The path must point to an ONNX Runtime GenAI model directory. A placeholder directory can prove configuration validation, but it is not enough for real inference.
@@ -40,7 +39,7 @@ The provider can opt into HPD structured tool calling for compatible local instr
 The provider config type is `OnnxRuntimeProviderConfig`. The fluent helper sets `ModelPath` from the path argument. Use provider config for model loading, execution providers, and client construction:
 
 ```csharp
-var agent = await new AgentBuilder()
+var assistant = new AgentConfig()
     .WithOnnxRuntime(
         "/absolute/path/to/onnx-genai-model",
         options =>
@@ -53,8 +52,7 @@ var agent = await new AgentBuilder()
                     ["device_id"] = "0"
                 }
             };
-        })
-    .BuildAsync();
+        });
 ```
 
 The provider-config path can also resolve `ONNX_MODEL_PATH` when `ModelPath` is not supplied in config. The fluent helper still requires the `modelPath` argument.
@@ -75,16 +73,14 @@ The provider-config path can also resolve `ONNX_MODEL_PATH` when `ModelPath` is 
 Use HPD `ChatClientConfig` for shared runtime behavior. The ONNX Runtime GenAI MEAI chat client maps common chat options to generator search options:
 
 ```csharp
-var agent = await new AgentBuilder()
-    .WithOnnxRuntime("/absolute/path/to/onnx-genai-model")
-
-    .BuildAsync();
+var assistant = new AgentConfig()
+    .WithOnnxRuntime("/absolute/path/to/onnx-genai-model");
 ```
 
 Use `OnnxRuntimeChatRequestOptions` for ONNX Runtime GenAI search options that do not have generic chat fields:
 
 ```csharp
-var agent = await new AgentBuilder()
+var assistant = new AgentConfig()
     .WithOnnxRuntime("/absolute/path/to/onnx-genai-model")
     .WithOnnxRuntimeChatRequestOptions(onnx =>
     {
@@ -92,8 +88,7 @@ var agent = await new AgentBuilder()
         onnx.NumBeams = 4;
         onnx.NumReturnSequences = 2;
         onnx.LengthPenalty = 1.2f;
-    })
-    .BuildAsync();
+    });
 ```
 
 | Option | Search option |
@@ -118,15 +113,13 @@ The stock ONNX Runtime GenAI chat client supports JSON-schema guidance through g
 Use `EnableStructuredToolCalling` when the local model can follow a tool-call JSON contract:
 
 ```csharp
-var agent = await new AgentBuilder()
+var assistant = new AgentConfig()
     .WithOnnxRuntime(
         "/absolute/path/to/onnx-genai-model",
         options =>
         {
             options.EnableStructuredToolCalling = true;
-        })
-
-    .BuildAsync();
+        });
 ```
 
 Tool definitions still come from HPD tools, generated harnesses, MCP, OpenAPI, or native functions. ONNX does not execute tools. HPD executes `FunctionCallContent` the same way it does for remote providers.

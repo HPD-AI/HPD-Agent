@@ -16,11 +16,14 @@ Use fluent chat setup first:
 using HPD.Agent;
 using HPD.Agent.Providers.Zai;
 
-var agent = await new AgentBuilder()
-    .WithZai(model: "glm-4.7")
+var assistant = new AgentConfig()
+    .WithZai(model: "glm-4.7");
+
+await using var runtime = await new AgentRuntimeBuilder()
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 
-var result = await agent.RunAsync("Write one sentence about Z.AI setup.");
+var result = await runtime.RunAsync("Write one sentence about Z.AI setup.");
 Console.WriteLine(result.Text);
 ```
 

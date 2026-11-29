@@ -16,40 +16,40 @@ Use fluent setup first:
 using HPD.Agent;
 using HPD.Agent.Providers.GoogleAI;
 
-var agent = await new AgentBuilder()
-    .WithGoogleAI(model: "gemini-2.0-flash")
+var assistant = new AgentConfig()
+    .WithGoogleAI(model: "gemini-2.0-flash");
+
+await using var runtime = await new AgentRuntimeBuilder()
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 
-var result = await agent.RunAsync("Write one sentence about Google AI setup.");
+var result = await runtime.RunAsync("Write one sentence about Google AI setup.");
 Console.WriteLine(result.Text);
 ```
 
 Runtime chat behavior such as temperature, top-p, top-k, max output tokens, stop sequences, JSON output, tools, and reasoning belongs in `Clients.Chat` or per-run `AgentRunConfig.Clients.Chat`:
 
 ```csharp
-var agent = await new AgentBuilder()
-    .WithGoogleAI(model: "gemini-2.0-flash")
-
-    .BuildAsync();
+var assistant = new AgentConfig()
+    .WithGoogleAI(model: "gemini-2.0-flash");
 ```
 
 `GoogleAIProviderConfig` is for Google-native provider construction:
 
 ```csharp
-var agent = await new AgentBuilder()
+var assistant = new AgentConfig()
     .WithGoogleAI(
         model: "gemini-2.0-flash",
         configure: google =>
         {
             google.ApiVersion = "v1beta";
-        })
-    .BuildAsync();
+        });
 ```
 
 For Vertex AI:
 
 ```csharp
-var agent = await new AgentBuilder()
+var assistant = new AgentConfig()
     .WithGoogleAI(
         model: "gemini-2.0-flash",
         configure: google =>
@@ -59,8 +59,7 @@ var agent = await new AgentBuilder()
             google.Region = "us-central1";
             google.ApiVersion = "v1beta1";
             google.CredentialsFile = "/path/to/application_default_credentials.json";
-        })
-    .BuildAsync();
+        });
 ```
 
 Use `ExpressMode = true` for Vertex AI Express mode. Express mode uses API-key authentication, so configure an API key the same way as the Gemini Developer API path.

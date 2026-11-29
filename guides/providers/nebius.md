@@ -16,11 +16,14 @@ Use fluent chat setup first:
 using HPD.Agent;
 using HPD.Agent.Providers.Nebius;
 
-var agent = await new AgentBuilder()
-    .WithNebius(model: "meta-llama/Meta-Llama-3.1-70B-Instruct")
+var assistant = new AgentConfig()
+    .WithNebius(model: "meta-llama/Meta-Llama-3.1-70B-Instruct");
+
+await using var runtime = await new AgentRuntimeBuilder()
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 
-var result = await agent.RunAsync("Write one sentence about Nebius Token Factory setup.");
+var result = await runtime.RunAsync("Write one sentence about Nebius Token Factory setup.");
 Console.WriteLine(result.Text);
 ```
 

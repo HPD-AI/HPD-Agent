@@ -21,11 +21,14 @@ Then configure the agent with the fluent helper:
 using HPD.Agent;
 using HPD.Agent.Providers.OpenAI;
 
-var agent = await new AgentBuilder()
-    .WithOpenAI(model: "gpt-5-mini")
+var assistant = new AgentConfig()
+    .WithOpenAI(model: "gpt-5-mini");
+
+await using var runtime = await new AgentRuntimeBuilder()
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 
-var result = await agent.RunAsync("Write one sentence about OpenAI setup.");
+var result = await runtime.RunAsync("Write one sentence about OpenAI setup.");
 Console.WriteLine(result.Text);
 ```
 
@@ -73,14 +76,13 @@ In C#:
 using HPD.Agent;
 using HPD.Agent.Providers.OpenAI;
 
-var agent = await new AgentBuilder()
+var assistant = new AgentConfig()
     .WithOpenAI("gpt-4.1", configure: openAI =>
     {
         openAI.ChatApi = OpenAIChatApi.ChatCompletions;
         openAI.ProjectId = "proj_...";
         openAI.UserAgentApplicationId = "hpdos";
-    })
-    .BuildAsync();
+    });
 ```
 
 In stored config:
@@ -116,14 +118,17 @@ Then configure the agent with the deployment name:
 using HPD.Agent;
 using HPD.Agent.Providers.OpenAI;
 
-var agent = await new AgentBuilder()
+var assistant = new AgentConfig()
     .WithAzureOpenAI(
         endpoint: "https://YOUR-RESOURCE.openai.azure.com/",
         apiKey: Environment.GetEnvironmentVariable("AZURE_OPENAI_API_KEY"),
-        model: "YOUR-DEPLOYMENT-NAME")
+        model: "YOUR-DEPLOYMENT-NAME");
+
+await using var runtime = await new AgentRuntimeBuilder()
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 
-var result = await agent.RunAsync("Write one sentence about Azure OpenAI setup.");
+var result = await runtime.RunAsync("Write one sentence about Azure OpenAI setup.");
 Console.WriteLine(result.Text);
 ```
 
@@ -167,7 +172,7 @@ The Azure OpenAI provider package also contributes image generation, embeddings,
 | `EnableDistributedTracing` | Enables or disables SDK distributed tracing. |
 
 ```csharp
-var agent = await new AgentBuilder()
+var assistant = new AgentConfig()
     .WithAzureOpenAI(
         endpoint: "https://YOUR-RESOURCE.openai.azure.com/",
         model: "YOUR-DEPLOYMENT-NAME",
@@ -177,8 +182,7 @@ var agent = await new AgentBuilder()
             azure.ServiceVersion = AzureOpenAIServiceVersion.V2025_04_01_Preview;
             azure.UserAgentApplicationId = "hpdos";
             azure.NetworkTimeoutMs = 120000;
-        })
-    .BuildAsync();
+        });
 ```
 
 Stored config uses the same names:

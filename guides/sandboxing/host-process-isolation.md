@@ -9,10 +9,13 @@ using HPD.Agent.Sandbox;
 using HPD.Environment.HostProcess;
 using HPD.Agent.ToolHarness.Coding;
 
-var agent = await new AgentBuilder()
+var coder = new AgentConfig()
+    .WithToolHarness<CodingToolHarness>();
+
+await using var runtime = await new AgentRuntimeBuilder()
     .WithPermissions()
     .WithSandbox(new HostProcessProviderModule(), HostProcessSandbox.ForDirectory(workspacePath))
-    .WithToolHarness<CodingToolHarness>()
+    .AddAgent("coder", coder)
     .BuildAsync();
 ```
 

@@ -19,14 +19,14 @@ platform event, update, interaction, or activity
   -> platform-specific thread key
   -> PlatformSessionMapper.ResolveAsync(platformKey)
   -> HPD sessionId + threadId
-  -> HPDAgentHost.Agent, the hosted runtime
-  -> Agent.RunAsync(...) with the adapter's AgentId in that session and thread scope
+  -> HPDAgentHost.Runtime, the hosted AgentRuntime
+  -> runtime.RunAsync(...) with the adapter's AgentId in that session and thread scope
   -> platform-specific streaming/output callbacks
 ```
 
 The platform adapter owns incoming transport details. HPD owns the agent run, session, thread, event stream, tools, and middleware behavior.
 
-Adapters run on the hosted agent registered with `AddHPDAgent(...)`. They resolve `HPDAgentHost` from dependency injection and use its one `Agent` for every platform conversation, so bot traffic shares stores, middleware, and agent definitions with the HTTP and UI surfaces.
+Adapters run on the hosted runtime registered with `AddHPDAgent(...)`. They resolve `HPDAgentHost` from dependency injection and use its one `AgentRuntime` (`host.Runtime`) for every platform conversation, so bot traffic shares stores, middleware, and agent definitions with the HTTP and UI surfaces. See [The Runtime And Its Agents](../../concepts/runtime-and-agents.md).
 
 Most hosted examples use ASP.NET because webhooks are the common deployment shape. The adapter core is transport-neutral: generated adapters implement `IBotAdapter.HandleAsync(BotInboundEnvelope, ...)`, and the ASP.NET route is a generated bridge that converts `HttpContext` into that envelope. Polling, socket, worker, or custom hosts can dispatch the same adapter without making the bot logic depend on ASP.NET.
 
@@ -34,7 +34,7 @@ Most hosted examples use ASP.NET because webhooks are the common deployment shap
 
 A platform key is an opaque string that identifies a conversation thread from the platform's point of view. Examples include a Slack channel and thread timestamp, a Discord interaction/thread identity, a Telegram chat/topic identity, a WhatsApp phone/user pair, or a Teams conversation identity.
 
-`PlatformSessionMapper` maps that key to an HPD session and thread. It takes the `HPDAgentHost` and works against the hosted agent's session store. On a miss, it creates a session through the hosted agent, which also creates the default `main` thread. The platform packages register it; a custom host registers it with `services.TryAddPlatformSessionMapper()`.
+`PlatformSessionMapper` maps that key to an HPD session and thread. It takes the `HPDAgentHost` and works against the hosted runtime's session store. On a miss, it creates a session through `host.Runtime`, which also creates the default `main` thread. The platform packages register it; a custom host registers it with `services.TryAddPlatformSessionMapper()`.
 
 The mapper stores the primary key in session metadata as `platformKey`. It can also bind aliases through `platformKeyAliases` when a platform changes thread identity after the initial message.
 
@@ -68,7 +68,7 @@ Prefer these package extensions over the bare generated overloads because they r
 
 ## Streaming Runner
 
-Adapters can use `BotStreamingRunner` to run an agent and send output back through platform callbacks. The runner takes the `HPDAgentHost`, claims the platform thread so only one adapter stream runs per platform thread at a time, subscribes to the thread's events on the hosted agent, runs the scoped input with the configured `AgentId`, and releases the claim when the run finishes. When another adapter stream already holds the thread, `RunAsync` returns `false` instead of starting a second one.
+Adapters can use `BotStreamingRunner` to run an agent and send output back through platform callbacks. The runner takes the `HPDAgentHost`, claims the platform thread so only one adapter stream runs per platform thread at a time, subscribes to the thread's events on the hosted runtime, runs the scoped input with the configured `AgentId`, and releases the claim when the run finishes. When another adapter stream already holds the thread, `RunAsync` returns `false` instead of starting a second one.
 
 The shared output callbacks cover text deltas, final text, cards, and permission requests. Each platform still decides how those primitives become platform-native messages, edits, cards, buttons, or no-op behavior.
 

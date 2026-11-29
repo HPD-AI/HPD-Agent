@@ -25,16 +25,12 @@ using HPD.MultiAgent;
 
 var workflow = await AgentWorkflow.Create()
     .WithName("launch-note")
-    .AddAgent("researcher", agent =>
-    {
-        agent.WithOpenAI(model: "gpt-5-mini")
-             .WithInstructions("Find the most important points. Keep the research concise.");
-    })
-    .AddAgent("writer", agent =>
-    {
-        agent.WithOpenAI(model: "gpt-5-mini")
-             .WithInstructions("Turn the research into a short, friendly launch note.");
-    })
+    .AddAgent("researcher", new AgentConfig()
+        .WithOpenAI(model: "gpt-5-mini")
+        .WithInstructions("Find the most important points. Keep the research concise."))
+    .AddAgent("writer", new AgentConfig()
+        .WithOpenAI(model: "gpt-5-mini")
+        .WithInstructions("Turn the research into a short, friendly launch note."))
     .From("researcher").To("writer")
     .BuildAsync();
 
@@ -64,7 +60,10 @@ dotnet run
 
 `AgentWorkflow.Create()` starts a workflow graph.
 
-`AddAgent(...)` adds named agent nodes.
+`AddAgent(...)` adds named agent nodes. Each node is an agent definition, an `AgentConfig`, like
+the one in [Hello Agent](hello-agent.md). The workflow builds one `AgentRuntime` the first time it
+runs and registers every node's definition under its node id, so `researcher` and `writer` are the
+agent ids its events report.
 
 `From("researcher").To("writer")` connects the researcher output to the writer input.
 

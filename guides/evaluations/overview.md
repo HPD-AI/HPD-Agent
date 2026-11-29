@@ -13,7 +13,7 @@ Use evaluations to keep agent behavior from drifting. Start with a small batch e
 | Grade subjective quality or safety | [LLM Judges And Safety](llm-judges-and-safety.md) |
 | Try adversarial prompts against an agent | [Red Team](red-team.md) |
 
-Batch evals are the fastest first win. You can run one without provider credentials by giving the agent a fixed or fake `IChatClient`.
+Batch evals are the fastest first win. You can run one without provider credentials by giving the agent's definition a fixed or fake `IChatClient`.
 
 ## Smallest Shape
 
@@ -21,7 +21,7 @@ Batch evals are the fastest first win. You can run one without provider credenti
 using HPD.Agent.Evaluations;
 using HPD.Agent.Evaluations.Integration;
 
-var report = await agent.EvaluateAsync(
+var report = await runtime.EvaluateAsync(
     ["What is the capital of France?"],
     [Eval.Contains("Paris")],
     experimentName: "capital-smoke");
@@ -29,7 +29,7 @@ var report = await agent.EvaluateAsync(
 Console.WriteLine(report.PassRate("Output Contains"));
 ```
 
-That gives you one report with case results, metric values, pass-rate helpers, and JSON output for CI artifacts. When cases need stable ids, dataset versions, per-case metadata, or YAML/JSON files, use the full `Dataset<string>` + `RunEvals.ExecuteAsync(...)` shape in [Batch Evals](batch-evals.md).
+`EvaluateAsync` is an `AgentRuntime` extension: it runs the runtime's default agent unless `RunEvalsOptions.AgentId` names another one. That gives you one report with case results, metric values, pass-rate helpers, and JSON output for CI artifacts. When cases need stable ids, dataset versions, per-case metadata, or YAML/JSON files, use the full `Dataset<string>` + `RunEvals.ExecuteAsync(...)` shape in [Batch Evals](batch-evals.md).
 
 ## Evaluator Choice
 

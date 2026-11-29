@@ -2,7 +2,7 @@
 
 Batch evals are the shortest path from "does this agent still behave?" to a repeatable regression check. Start with one deterministic case, make the output visible, then wire the same run into CI.
 
-The examples below are grounded in the current `HPD-Agent.Evaluations` source: the quick `agent.EvaluateAsync(...)` helpers build a `Dataset<string>` for you, then call `RunEvals.ExecuteAsync(...)`. `RunEvals.ExecuteAsync(...)` runs each dataset case through an `Agent`, evaluates the captured turn, returns an `EvaluationReport`, and disables live evaluators for that batch turn so the evaluator list you pass to the batch run is the report source of truth.
+The examples below are grounded in the current `HPD-Agent.Evaluations` source: the quick `runtime.EvaluateAsync(...)` helpers build a `Dataset<string>` for you, then call `RunEvals.ExecuteAsync(...)`. `RunEvals.ExecuteAsync(...)` runs each dataset case through one agent of an `AgentRuntime` (the default agent, or the one `RunEvalsOptions.AgentId` names), evaluates the captured turn, returns an `EvaluationReport`, and disables live evaluators for that batch turn so the evaluator list you pass to the batch run is the report source of truth.
 
 ## Add References
 
@@ -39,12 +39,15 @@ Add `using HPD.Agent.Evaluations.Evaluators.LlmJudge;` when you use judge evalua
 This sample uses a fixed `IChatClient`, so it runs without a model key and is safe to paste into a console app, test, or scratch file. Swap the fixed client for your provider-backed client after the batch wiring works.
 
 ```csharp
-var agent = await new AgentBuilder()
+var evalAgent = new AgentConfig()
     .WithName("EvalAgent")
-    .WithChatClient(new FixedResponseChatClient("Paris"))
+    .WithChatClient(new FixedResponseChatClient("Paris"));
+
+await using var runtime = await new AgentRuntimeBuilder()
+    .AddAgent("eval-agent", evalAgent)
     .BuildAsync();
 
-var report = await agent.EvaluateAsync(
+var report = await runtime.EvaluateAsync(
     [("What is the capital of France?", "Paris")],
     [Eval.EqualsGroundTruth(), Eval.Contains("Paris")],
     experimentName: "local-smoke");
@@ -120,7 +123,7 @@ var dataset = new Dataset<string>
 };
 
 var report = await RunEvals.ExecuteAsync(
-    agent,
+    runtime,
     dataset,
     evaluators: [Eval.EqualsGroundTruth(), Eval.Contains("Paris")],
     experimentName: "local-smoke");
@@ -139,7 +142,7 @@ xUnit style:
 public async Task Capital_eval_still_passes()
 {
     var report = await RunEvals.ExecuteAsync(
-        agent,
+        runtime,
         dataset,
         evaluators: [Eval.EqualsGroundTruth(), Eval.Contains("Paris")],
         experimentName: "capital-ci");
@@ -197,7 +200,7 @@ var dataset = Dataset<string>.FromYaml(
     node => node?.GetValue<string>() ?? string.Empty);
 
 var report = await RunEvals.ExecuteAsync(
-    agent,
+    runtime,
     dataset,
     experimentName: "capital-yaml");
 ```
@@ -206,20 +209,24 @@ Supported YAML evaluator names are explicit factory mappings, not arbitrary type
 
 ## Run Against A Real Agent
 
-The batch API does not require a special eval agent. Build your normal agent, then pass it to `RunEvals.ExecuteAsync(...)`.
+The batch API does not require a special eval agent. Pass your application's runtime to `RunEvals.ExecuteAsync(...)` and name the agent under test with `RunEvalsOptions.AgentId`; when it is null, the runtime's default agent runs.
 
 ```csharp
-var agent = await new AgentBuilder()
+var support = new AgentConfig()
     .WithName("SupportAgent")
-    .WithChatClient(appChatClient)
+    .WithChatClient(appChatClient);
+
+await using var runtime = await new AgentRuntimeBuilder()
+    .AddAgent("support", support)
     .BuildAsync();
 
 var report = await RunEvals.ExecuteAsync(
-    agent,
+    runtime,
     dataset,
     evaluators: [Eval.Contains("refund policy")],
     options: new RunEvalsOptions<string>
     {
+        AgentId = "support",
         BaseRunConfig = new AgentRunConfig
         {
             Clients = new AgentClientsConfig
@@ -247,7 +254,7 @@ Use `PersistResults` when you want score records and run records outside the ret
 var store = new InMemoryScoreStore();
 
 var report = await RunEvals.ExecuteAsync(
-    agent,
+    runtime,
     dataset,
     evaluators: [Eval.Contains("Paris")],
     options: new RunEvalsOptions<string>
@@ -270,7 +277,7 @@ Deterministic evaluators do not need judge configuration. LLM judge and safety e
 
 ```csharp
 var report = await RunEvals.ExecuteAsync(
-    agent,
+    runtime,
     dataset,
     evaluators: [new AspectCriticEvaluator("The answer is correct and concise.")],
     options: new RunEvalsOptions<string>

@@ -16,11 +16,14 @@ Use fluent chat setup first:
 using HPD.Agent;
 using HPD.Agent.Providers.Venice;
 
-var agent = await new AgentBuilder()
-    .WithVenice(model: "venice-uncensored")
+var assistant = new AgentConfig()
+    .WithVenice(model: "venice-uncensored");
+
+await using var runtime = await new AgentRuntimeBuilder()
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 
-var result = await agent.RunAsync("Write one sentence about Venice setup.");
+var result = await runtime.RunAsync("Write one sentence about Venice setup.");
 Console.WriteLine(result.Text);
 ```
 

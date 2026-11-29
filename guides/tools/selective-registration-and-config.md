@@ -12,28 +12,21 @@ This page covers function selection and the serialized harness reference. Config
 Use `WithTool<T>()` when the model should see one generated function:
 
 ```csharp
-var agent = await new AgentBuilder()
+var assistant = new AgentConfig()
     .WithOpenAI(model: "gpt-5-mini")
-    .WithTool<WeatherTools>("get_weather")
-    .BuildAsync();
+    .WithTool<WeatherTools>("get_weather");
 ```
 
-Qualified references are also supported:
-
-```csharp
-.WithTool<WeatherTools>("WeatherTools.get_weather")
-```
-
-Multiple registrations for the same harness merge their function filters. Unknown names fail with the generated function list.
+The function name is exactly the name the harness declares. Multiple registrations for the same harness merge their function filters. Unknown names fail with the generated function list.
 
 ## Serialized Harness Reference
 
-`AgentConfig.ToolHarnesses` supports the shorthand string form:
+A serialized reference names its harness by the exact activation identity, `Assembly:Namespace:Name`, the identity `WithToolHarness<T>()` writes. `runtime.Composition.ToolHarnesses` lists the identities a definition can use. `AgentConfig.ToolHarnesses` supports the shorthand string form:
 
 ```json
 {
   "toolHarnesses": [
-    "WeatherTools"
+    "MyApp:MyApp.Tools:WeatherTools"
   ]
 }
 ```
@@ -44,7 +37,7 @@ Use object syntax to select functions:
 {
   "toolHarnesses": [
     {
-      "name": "WeatherTools",
+      "name": "MyApp:MyApp.Tools:WeatherTools",
       "functions": [
         "get_weather"
       ]
@@ -55,13 +48,15 @@ Use object syntax to select functions:
 
 `functions: null` exposes every generated function.
 
+A reference outside the composition is refused with `agent_harness_unknown`, and a `functions` entry the harness does not declare with `agent_harness_function_unknown`. Each error names the path, such as `toolHarnesses[0].functions[0]`, and the closest valid name. A code agent is checked at `BuildAsync()`; a stored definition is checked when it is created or updated.
+
 Property names are case-sensitive camelCase. Unknown and duplicate reference properties fail instead of being skipped.
 
 ## Serialized Construction Config
 
 ```yaml
 toolHarnesses:
-  - name: SearchHarness
+  - name: MyApp:MyApp.Tools:SearchHarness
     config:
       maxResults: 20
       endpoint: https://search.internal
@@ -88,7 +83,7 @@ Per-run settings use a separate `harnesses` property:
 }
 ```
 
-This is a partial execution override, not another construction document. See [Configure A Harness Per Run](configure-a-harness-per-run.md).
+This is a partial execution override, not another construction document. A run override may name the harness by its class name when that name is unique among the agent's selected harnesses. See [Configure A Harness Per Run](configure-a-harness-per-run.md).
 
 ## Typed Metadata
 
@@ -98,7 +93,7 @@ Generic metadata remains separate from construction settings:
 {
   "toolHarnesses": [
     {
-      "name": "SearchHarness",
+      "name": "MyApp:MyApp.Tools:SearchHarness",
       "metadata": {
         "defaultProvider": "tavily",
         "hasTavilyProvider": true
@@ -116,7 +111,7 @@ Settings for middleware a harness declares go in the harness `config`, addressed
 
 ```yaml
 toolHarnesses:
-  - name: DatabaseToolHarness
+  - name: MyApp:MyApp.Tools:DatabaseToolHarness
     config:
       middlewares:
         - name: databaseRateLimit
@@ -128,10 +123,10 @@ The entry configures declared middleware only; it does not activate or reorder i
 
 ## Composition
 
-- A builder-selected harness and its serialized reference resolve to one exact owner.
-- A builder `.Configure(...)` replaces serialized harness-owned settings. Serialized `middlewares` entries are kept.
+- A harness selected in code and its serialized reference resolve to one exact owner.
+- `.Configure(...)` in `WithToolHarness<T>(opts => ...)` replaces serialized harness-owned settings. Serialized `middlewares` entries are kept.
 - A run override patches the effective agent setting.
-- Duplicate harness entries and duplicate builder owner registrations fail.
+- Duplicate harness entries and duplicate owner registrations fail.
 - Explicit instances retain their existing settings and dependencies.
 
 ## Native AOT

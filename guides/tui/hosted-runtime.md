@@ -15,28 +15,24 @@ var builder = WebApplication.CreateBuilder(args);
 var dataRoot = Path.Combine(Directory.GetCurrentDirectory(), ".hpd-tui");
 
 builder.Services.AddHPD();
-builder.Services.AddHPDAgent(
-    "tui-agent",
-    new AgentConfig
-    {
-        Name = "Hosted TUI Agent",
-        SystemInstructions = "You are concise and helpful."
-    },
-    agent => agent
-        .WithOpenAI(model: "gpt-5-mini")
-        .WithFileSessionStore(Path.Combine(dataRoot, "sessions"))
-        .WithAgentStore(new JsonAgentStore(Path.Combine(dataRoot, "agents")), persistOnBuild: false));
+var agent = new AgentConfig { Name = "Hosted TUI Agent" }
+    .WithOpenAI(model: "gpt-5-mini")
+    .WithInstructions("You are concise and helpful.");
+
+builder.Services.AddHPDAgent("tui-agent", agent, runtime => runtime
+    .WithFileSessionStore(Path.Combine(dataRoot, "sessions"))
+    .WithAgentStore(new JsonAgentStore(Path.Combine(dataRoot, "agents"))));
 
 var app = builder.Build();
 app.MapGroup("/hpd").MapHPDAgent("tui-agent");
 await app.RunAsync();
 ```
 
-The server hosts one `Agent` for `tui-agent`, built from the definition and the recipe when the
-server starts. The recipe's stores keep sessions, thread journals, and stored definitions on disk
-across restarts.
+The server hosts one `AgentRuntime` for `tui-agent`, built from the recipe when the server starts,
+with the definition as its default agent under the id `tui-agent`. The recipe's stores keep
+sessions, thread journals, and stored agents on disk across restarts.
 
-The TUI's hosted runtime does not call an in-process `Agent`. It sends HTTP requests to the mapped HPD Agent API.
+The TUI's hosted runtime does not call an in-process `AgentRuntime`. It sends HTTP requests to the mapped HPD Agent API.
 
 Keep provider composition in the hosted app. The terminal client connects to the mapped API and
 does not create the model client itself. If the terminal sends typed provider options, give its
@@ -78,7 +74,9 @@ await tui.RunAsync();
 The TUI executable needs the same generated provider and output-event compositions as the host.
 The source-generated application composition registers both. A custom event or provider used by
 the server must also be present in the client composition, or the client cannot serialize inputs
-or decode the server's event stream.
+or decode the server's event stream. Before it observes a thread, the hosted runtime reads
+`GET /composition/events` and refuses to continue when the server's event catalog digest differs
+from the client's.
 
 ## Route-Base Warning
 
@@ -116,7 +114,7 @@ Do not point the hosted TUI at `http://127.0.0.1:5057/` when the HPD API is actu
 
 The hosted runtime uses the hosted API for:
 
-- listing, loading, creating, updating, and deleting stored agent definitions
+- listing code and stored agents (each with its `Source`, and the agent's name from `config.name`), and loading, creating, updating, and deleting stored agents
 - listing, searching, loading, creating, renaming, and deleting sessions
 - listing, creating, forking, renaming, and deleting threads
 - loading authoritative runtime control state with the journal boundary, active run, and pending interactions
@@ -133,7 +131,7 @@ Hosted TUI middleware responses go through hosted response endpoints. Interactiv
 
 The hosted TUI observes the server's session, thread, and compaction behavior. Its thread-fork API
 carries the same metadata-oriented fork request supported by the TUI runtime; it does not expose a
-compaction toggle. Configure fork-target compaction through the backend agent.
+compaction toggle. Configure fork-target compaction on the backend agent's definition.
 
 Compaction arrives on the same observation stream as an appended `THREAD_HISTORY_COMPACTION_CHECKPOINT`, which the transcript projection applies. `CompactionEvent` is lifecycle information; the checkpoint defines the semantic change.
 

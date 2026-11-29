@@ -7,9 +7,9 @@ Built-in harnesses are ready-made tool groups for common agent capabilities.
 | Coding | Workspace-aware read, search, edit, and command workflows | Use with permissions and sandboxing |
 | FileSystem | Legacy explicit filesystem operations | Deprecated in `0.9.7`; migrate to Coding or an application-owned harness |
 | Coding TUI | TUI renderers and controls for coding harness events | Compose into the TUI registry |
-| WebSearch | Public web search through Tavily | Use with an explicit Tavily key or `Tavily:ApiKey` configuration |
+| WebSearch | Public web search through Tavily | Use with the `Tavily:ApiKey` secret, or a secret named with `WithApiKeySecret(...)` |
 
-Use built-in harnesses the same way you use your own harnesses: register them on `AgentBuilder`, then configure the runtime context they require.
+Use built-in harnesses the same way you use your own harnesses: add them to an agent's `AgentConfig`, then configure on `AgentRuntimeBuilder` the shared parts they require, such as permissions and sandboxing.
 
 Built-in harnesses follow the common native harness contract:
 
@@ -19,7 +19,7 @@ Built-in harnesses follow the common native harness contract:
 - optional per-run settings for fields the library marks run-overridable.
 
 ```csharp
-var agent = await new AgentBuilder()
+var coder = new AgentConfig()
     .WithToolHarness<CodingToolHarness>(options => options
         .Configure(new CodingHarnessConfig
         {
@@ -27,8 +27,7 @@ var agent = await new AgentBuilder()
             {
                 MaxActiveBackgroundCommands = 4
             }
-        }))
-    .BuildAsync();
+        }));
 ```
 
 See [Configure A Tool Harness](../tools/configure-a-tool-harness.md), [Inject Harness Dependencies](../tools/inject-harness-dependencies.md), and [Configure A Harness Per Run](../tools/configure-a-harness-per-run.md).
@@ -38,8 +37,8 @@ See [Configure A Tool Harness](../tools/configure-a-tool-harness.md), [Inject Ha
 Filesystem and coding tools can mutate files or run processes. Start with:
 
 - an explicit workspace root
-- `WithPermissions()`
-- `WithSandbox(...)` when command execution is available
+- `AgentRuntimeBuilder.WithPermissions()`
+- `AgentRuntimeBuilder.WithSandbox(...)` when command execution is available
 - shell disabled unless the workflow truly needs it
 
 Do not use the legacy `HPD-Agent.ToolHarness.FileSystem` package as a sandbox. Its
@@ -47,13 +46,18 @@ Do not use the legacy `HPD-Agent.ToolHarness.FileSystem` package as a sandbox. I
 reliable physical path containment, symlink protection, or safe shell isolation.
 
 ```csharp
-var agent = await new AgentBuilder()
+var coder = new AgentConfig()
     .WithInstructions("Stay inside the configured workspace.")
+    .WithToolHarness<CodingToolHarness>();
+
+await using var runtime = await new AgentRuntimeBuilder()
     .WithPermissions()
     .WithSandbox(new HostProcessProviderModule(), HostProcessSandbox.ForDirectory(workspacePath))
-    .WithToolHarness<CodingToolHarness>()
+    .AddAgent("coder", coder)
     .BuildAsync();
 ```
+
+Permissions and sandbox provisioning are shared by every agent the runtime runs.
 
 ## Recommended Reading
 

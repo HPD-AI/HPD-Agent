@@ -1,10 +1,10 @@
 # Local TUI Runtime
 
-`InMemoryAgentTuiRuntime` adapts a local `Agent` to the TUI runtime interface. The terminal app and the agent run in the same process.
+`InMemoryAgentTuiRuntime` adapts a local `AgentRuntime` to the TUI runtime interface. The terminal app and the runtime run in the same process.
 
-Use this mode when you want the shortest path from `AgentBuilder` to an interactive terminal.
+Use this mode when you want the shortest path from an agent definition to an interactive terminal.
 
-## Build The Agent
+## Build The Runtime
 
 ```csharp
 using HPD.Agent;
@@ -15,20 +15,22 @@ using HPD.Agent.TUI.Runtime;
 var agentId = "local-tui-agent";
 var sessionId = "local-session";
 
-var agent = await new AgentBuilder()
-    .WithAgentId(agentId)
+var assistant = new AgentConfig()
     .WithOpenAI(model: "gpt-5-mini")
-    .WithInstructions("You are concise and helpful.")
+    .WithInstructions("You are concise and helpful.");
+
+await using var agentRuntime = await new AgentRuntimeBuilder()
+    .AddAgent(agentId, assistant)
     .BuildAsync();
 ```
 
-The important part is that the runtime receives a built `Agent`. Provider setup, tools, middleware, stores, and instructions are still configured through the normal agent builder path.
+The TUI runtime receives a built `AgentRuntime`. Provider setup, tools, and instructions belong on the `AgentConfig`; stores and shared middleware belong on the `AgentRuntimeBuilder`.
 
 ## Run The TUI
 
 ```csharp
 var scope = new AgentTuiRuntimeScope(agentId, sessionId, "main");
-await using var runtime = new InMemoryAgentTuiRuntime(agent, scope);
+await using var runtime = new InMemoryAgentTuiRuntime(agentRuntime, scope);
 await using var app = HpdAgentTuiApp.Create(
     runtime,
     new DirectAgentTuiExecutionTarget(scope),
@@ -47,7 +49,7 @@ await app.RunAsync();
 If you do not pass a default scope to `InMemoryAgentTuiRuntime`, it uses:
 
 ```text
-agentId: the wrapped agent's AgentId
+agentId: the runtime's default agent
 sessionId: local-session
 threadId: main
 ```
@@ -58,9 +60,9 @@ Passing the scope explicitly is clearer in docs and production code because it m
 
 ## Session Store Behavior
 
-If the wrapped agent has a session store and the requested session does not exist, `InMemoryAgentTuiRuntime.EnsureScopeAsync(...)` creates the session through the agent before the TUI starts.
+If the requested session or thread does not exist, `InMemoryAgentTuiRuntime` creates it through the `AgentRuntime` before the TUI starts.
 
-The runtime also exposes session, thread, and agent-store operations when the wrapped agent has the corresponding stores configured. Without those stores, list/search/create operations may be unavailable or return empty results.
+The TUI runtime also exposes session, thread, and agent operations. Agent operations go through `runtime.Agents`: listing shows code and stored agents with their source, and creating, updating, or deleting applies to stored agents only, with the same validation and read-only rules as the hosted API.
 
 `AddSubAgentTui()` adds `/subagents` when the runtime supports session and thread operations. It lists the threads the current thread created; selecting one opens it with the agent that last ran on it.
 
@@ -68,11 +70,11 @@ The runtime also exposes session, thread, and agent-store operations when the wr
 
 The local runtime uses the same append-only thread journal and projection model as other HPD runtime surfaces. Compaction appends a `THREAD_HISTORY_COMPACTION_CHECKPOINT`, and the transcript projection applies it like any other committed event.
 
-Current local TUI thread-fork APIs mirror metadata-only fork requests. Do not document a TUI-level fork-compaction toggle unless the runtime API adds one; configure compaction through the wrapped agent and middleware pipeline.
+Current local TUI thread-fork APIs mirror metadata-only fork requests. Do not document a TUI-level fork-compaction toggle unless the runtime API adds one; configure compaction on the agent's definition.
 
 ## Agent Switching
 
-The local runtime reports `CanSwitchAgents == false`. It wraps one built in-process agent. A local TUI can inspect configured agent-store APIs, but it does not switch the running runtime agent the way the hosted runtime can.
+The local runtime reports `CanSwitchAgents == false`. The TUI runs the agent its scope names. A local TUI can list and manage the runtime's agents, but it does not switch the scope's agent the way the hosted runtime can.
 
 ## Event Rendering
 
@@ -86,4 +88,4 @@ tui => tui
 
 The `TextMessageStreamHandler` shown here is application code, not a guaranteed built-in default.
 
-`HpdAgentTuiApp` receives bounded event batches in `ThreadSequenceNumber` order. Historical, catch-up, and live batches use the same handlers; the applied cursor advances only after the entire batch projects successfully. During live operation the app tracks the authoritative active execution. Enter always submits the message: while a turn runs it joins that turn, and otherwise it starts one. `InMemoryAgentTuiRuntime` passes it to the agent, which applies the same rules as a hosted runtime.
+`HpdAgentTuiApp` receives bounded event batches in `ThreadSequenceNumber` order. Historical, catch-up, and live batches use the same handlers; the applied cursor advances only after the entire batch projects successfully. During live operation the app tracks the authoritative active execution. Enter always submits the message: while a turn runs it joins that turn, and otherwise it starts one. `InMemoryAgentTuiRuntime` passes it to the `AgentRuntime`, which applies the same rules as a hosted runtime.

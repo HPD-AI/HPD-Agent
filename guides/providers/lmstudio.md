@@ -12,11 +12,14 @@ Use fluent chat setup first:
 using HPD.Agent;
 using HPD.Agent.Providers.LMStudio;
 
-var agent = await new AgentBuilder()
-    .WithLMStudio(model: "local-model")
+var assistant = new AgentConfig()
+    .WithLMStudio(model: "local-model");
+
+await using var runtime = await new AgentRuntimeBuilder()
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 
-var result = await agent.RunAsync("Write one sentence about LM Studio setup.");
+var result = await runtime.RunAsync("Write one sentence about LM Studio setup.");
 Console.WriteLine(result.Text);
 ```
 

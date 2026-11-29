@@ -2,7 +2,7 @@
 
 This path takes you from the basic agent loop to a local chat assistant, saved conversation state, and a hosted runtime.
 
-HPD Agent gives you a small builder surface for the first run, then lets you add the runtime pieces that real apps need: tools, sessions, threads, events, middleware, persistence, content, hosting, and workflows.
+HPD Agent gives you a small surface for the first run, an agent definition and the runtime that runs it, then lets you add the runtime pieces that real apps need: tools, sessions, threads, events, middleware, persistence, content, hosting, and workflows.
 
 ## Primary Path
 
@@ -11,7 +11,7 @@ Read these in order:
 | Step | Page | What You Build |
 | --- | --- | --- |
 | 0 | [What Is An Agent?](what-is-an-agent.md) | Understand the loop before writing code. |
-| 1 | [Hello Agent](hello-agent.md) | Create an agent, call a model, and print the response. |
+| 1 | [Hello Agent](hello-agent.md) | Define an agent, run it, call a model, and print the response. |
 | 2 | [Streaming Events](streaming-events.md) | Print assistant text as it arrives. |
 | 3 | [Add A Tool](add-a-tool.md) | Let the model call one C# function. |
 | 4 | [Multi-Turn Sessions](multi-turn-sessions.md) | Keep conversation history across turns. |

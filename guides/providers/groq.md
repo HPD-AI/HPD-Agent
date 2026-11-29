@@ -18,11 +18,14 @@ Use fluent chat setup first:
 using HPD.Agent;
 using HPD.Agent.Providers.Groq;
 
-var agent = await new AgentBuilder()
-    .WithGroq(model: "llama-3.3-70b-versatile")
+var assistant = new AgentConfig()
+    .WithGroq(model: "llama-3.3-70b-versatile");
+
+await using var runtime = await new AgentRuntimeBuilder()
+    .AddAgent("assistant", assistant)
     .BuildAsync();
 
-var result = await agent.RunAsync("Write one sentence about Groq setup.");
+var result = await runtime.RunAsync("Write one sentence about Groq setup.");
 Console.WriteLine(result.Text);
 ```
 

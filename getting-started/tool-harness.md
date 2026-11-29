@@ -1,6 +1,6 @@
 # Tool Harnesses
 
-A tool harness groups related C# capabilities and registers them with one builder call.
+A tool harness groups related C# capabilities and adds them to an agent's definition with one call.
 
 Use a harness when the agent should see a small tool surface that belongs together, such as support tools, file tools, account tools, or project tools.
 
@@ -11,13 +11,16 @@ using HPD.Agent;
 using HPD.Agent.Providers.OpenAI;
 using Microsoft.Extensions.AI;
 
-var agent = await new AgentBuilder()
+var support = new AgentConfig()
     .WithOpenAI(model: "gpt-5-mini")
     .WithInstructions("Use the support tools when they help answer the user.")
-    .WithToolHarness<SupportToolHarness>()
+    .WithToolHarness<SupportToolHarness>();
+
+await using var runtime = await new AgentRuntimeBuilder()
+    .AddAgent("support", support)
     .BuildAsync();
 
-var result = await agent.RunAsync("Look up ticket 4815 and summarize the next action.");
+var result = await runtime.RunAsync("Look up ticket 4815 and summarize the next action.");
 Console.WriteLine(result.Text);
 
 public class SupportToolHarness
@@ -46,7 +49,7 @@ dotnet run
 
 `SupportToolHarness` is the unit of registration.
 
-`WithToolHarness<SupportToolHarness>()` exposes all generated functions from that harness.
+`WithToolHarness<SupportToolHarness>()` adds the harness to the `AgentConfig` and exposes all generated functions from it. It writes the harness's exact activation identity into the definition, which is how `BuildAsync()` and stored definitions name the harness.
 
 Each `[AIFunction]` method becomes a tool the model can call. The method name, descriptions, and parameter descriptions shape how the model chooses and fills the tool call.
 
@@ -55,8 +58,10 @@ Use `WithTool<T>("function_name")` when the agent should see one function. Use `
 A harness has exactly one public constructor. This first example uses the implicit parameterless constructor. A harness that needs settings accepts `IHarnessConfig<T>`; a harness that needs services accepts those services as normal constructor parameters.
 
 If the application supplies a pre-created harness with
-`WithToolHarness(instance)`, null and duplicate registration fail immediately.
-The generated registry must contain that harness before registration succeeds.
+`WithToolHarness<T>(instance)`, a null instance and a second instance of the same
+harness fail immediately, and so does a harness with no generated registration.
+The instance is a process-local part of the definition: every agent the runtime
+builds from it uses that instance, and it is never serialized or stored.
 
 ```csharp
 public sealed class SupportToolHarness(

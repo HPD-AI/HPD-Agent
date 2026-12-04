@@ -146,7 +146,7 @@ payload.
 ## Agent Operations And Notifications
 
 `AgentOperation` is the unified lifecycle for provider background responses, background tool and
-subagent invocations, multi-agent workflows, remote MCP tasks, and client-owned background work.
+subagent invocations, workflows, remote MCP tasks, and client-owned background work.
 
 | Event | Meaning |
 | --- | --- |

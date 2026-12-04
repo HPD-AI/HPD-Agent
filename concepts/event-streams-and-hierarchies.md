@@ -79,11 +79,11 @@ Use these fields to build projections:
 | Trace view | `TraceId`, `SpanId`, `ParentSpanId` |
 | Thread replay | `SessionId`, `ThreadId`, `EventFlowId`, thread event sequence |
 
-For most product UIs, start with transcript and tool activity. Add workflow and agent projections only when the app actually exposes workflows, subagents, or multi-agent capabilities.
+For most product UIs, start with transcript and tool activity. Add workflow and agent projections only when the app actually exposes workflows, subagents, or workflow capabilities.
 
 ## Workflows And Subagents
 
-Subagents and workflow capabilities are still tools from the parent agent's point of view. Their parent run can emit normal tool events with `CallType` set to `SubAgent` or `MultiAgent`. The child execution can also emit its own events into the parent event path when the runtime links the child coordinator to the parent coordinator.
+Subagents and workflow capabilities are still tools from the parent agent's point of view. Their parent run can emit normal tool events with `CallType` set to `SubAgent` or `Workflow`. The child execution can also emit its own events into the parent event path when the runtime links the child coordinator to the parent coordinator.
 
 Workflows add dedicated workflow events such as:
 
@@ -124,5 +124,5 @@ When a field is missing, fall back to the nearest useful parent. For example, a 
 
 - [Streaming Events](../getting-started/streaming-events.md)
 - [Render An Event Stream](../guides/sessions-and-streaming/render-an-event-stream.md)
-- [Workflow Events](../guides/multi-agent/workflow-events.md)
+- [Run A Workflow](../guides/workflows/running.md)
 - [Events Reference](../reference/events.md)

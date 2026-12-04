@@ -28,7 +28,7 @@ These are first-class HPD surfaces, but they do not need to interrupt the shorte
 | [Tool Harnesses](tool-harness.md) | You want to register a group of related C# functions. |
 | [Threads](threads.md) | You want one session to fork into alternate conversation paths. |
 | [Middleware](middleware.md) | You want behavior around turns or tool calls, such as retrieval, policy, or usage tracking. |
-| [Build A Multi-Agent Workflow](agent-workflow.md) | You want explicit stages, routing, or handoffs after you understand one agent. |
+| [Build A Workflow](agent-workflow.md) | You want explicit stages, routing, or handoffs after you understand one agent. |
 
 ## When To Use What
 

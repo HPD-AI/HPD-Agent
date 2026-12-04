@@ -391,6 +391,6 @@ Hosted clients should load `/state` to restore `activeExecution` and `pendingReq
 - [Hosted Streaming API](hosted-streaming-api.md)
 - [ASP.NET OpenAPI Contracts](openapi-contract.md)
 - [Hosted Lifecycle And Recovery](hosted-lifecycle-and-recovery.md)
-- [ASP.NET Multi-Agent Workflows](multiagent-aspnet.md)
+- [Hosting Workflows](workflows-aspnet.md)
 - [Hosted Endpoints Reference](../../reference/hosted-endpoints.md)
 - [Agent Studio](agent-studio.md)

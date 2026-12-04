@@ -1,6 +1,6 @@
 # Sessions, Threads, And Events
 
-HPD Agent uses sessions, threads, and events as the durable coordination model for agent work. They are not only chat-history storage. The same model is used by normal turns, hosted runtimes, subagents, multi-agent workflows, content projection, compaction, replay, and UI navigation.
+HPD Agent uses sessions, threads, and events as the durable coordination model for agent work. They are not only chat-history storage. The same model is used by normal turns, hosted runtimes, subagents, workflows, content projection, compaction, replay, and UI navigation.
 
 The short model is:
 
@@ -37,7 +37,7 @@ remove keys.
 
 A session is the shared context of a set of related threads. Its threads fork from and create one another only inside it, its session-scoped middleware state is shared by all of them, and it is created, deleted, and expired as one unit. For example, permission choices that apply across a user's thread tree, and the coding harness's view of one workspace, are session-scoped middleware state.
 
-A session can represent a product workspace or conversation. Bots may map a platform thread to one session, and a multi-agent workflow run uses one session. Session metadata belongs to the application, such as a customer id, project id, or platform key; HPD writes none.
+A session can represent a product workspace or conversation. Bots may map a platform thread to one session, and a workflow run uses one session. Session metadata belongs to the application, such as a customer id, project id, or platform key; HPD writes none.
 
 ## Threads
 
@@ -68,7 +68,7 @@ Forking creates a new thread from a message id on an existing thread. Thread-sco
 
 Threads are also how HPD keeps nested agent work understandable. A subagent's first invocation creates a child thread in the parent's session. A fresh child starts with no parent history; the default handoff child starts with the parent conversation written in as text, so it has the current context without interleaving its transcript with the parent's. Like any thread, the child thread belongs to no agent. It records only the thread that created it; the subagent's agent id, tool call, and delegation invocation are in the parent's registry and events. A later run against the completed child thread names the agent it wants through the normal thread APIs; the subagent tool itself does not target an existing thread.
 
-Multi-agent workflows use the same thread model, but the application chooses the policy. A workflow can write every node into one shared thread, give each node its own thread, or fork one thread per node from a root workflow thread. Node thread ids are derived from the workflow execution id and the node id, and each node's turns record the agent that ran them; the workflow writes nothing into session or thread metadata.
+Workflows use the same thread model. A run has a root thread, and each agent node runs on a thread of its own, new for each run or reused, or on a thread several nodes share. Node turns record the agent that ran them, and their events carry the `workflow.id`, `workflow.run`, and `workflow.node` labels.
 
 Media-heavy features make this thread scope visible. For example, audio transcript projection, content uploads, and assistant audio artifacts use the active `sessionId + threadId` so replay and forks can keep durable text, media references, and artifacts attached to the correct path. See [Content Upload And Resolution](../guides/content/content-upload-and-resolution.md) for the upload and resolver flow.
 
@@ -79,7 +79,7 @@ Media-heavy features make this thread scope visible. For example, audio transcri
 | Normal chat | User, case, project, or platform thread container | Active transcript and thread-scoped middleware state |
 | Forking | Keeps alternatives grouped together | Creates a new path from a message id |
 | Subagents | The parent's session | A newly created fresh or handoff child thread |
-| Multi-agent workflows | Workflow/workspace container with run metadata | Shared, per-agent, or forked node transcripts |
+| Workflows | The run's session | A root thread for the run, and a thread for each node or shared by nodes |
 | Compaction | Shared policy can remain stable | Model-visible history or a fork target can be reduced; the journal keeps every source event |
 | Content and audio | Groups durable references by workspace/session | Attaches uploads, artifacts, transcript projection, and replay to one path |
 | Hosted runtimes | `agentId + sessionId` selects the runtime scope | `threadId` selects the active path and thread execution |
@@ -90,7 +90,7 @@ Threads load as projections from durable thread events. The thread event log is 
 
 Thread-history compaction is one canonical lifecycle. Every compaction appends a checkpoint to the append-only journal, which preserves the source events; the history projection applies the checkpoint. Replacement messages may contain a summary, or removal compaction may contribute no replacement.
 
-Fork compaction is especially important for nested work. A subagent or multi-agent node can fork from a rich parent/root thread while starting from a smaller model-visible history. That lets a child or node inherit the useful context without copying every durable message into its prompt.
+Fork compaction is especially important for nested work. A subagent can fork from a rich parent/root thread while starting from a smaller model-visible history. That lets a child or node inherit the useful context without copying every durable message into its prompt.
 
 ## Events
 
@@ -111,7 +111,7 @@ The same model applies across runtime surfaces:
 - TUI runtimes bind UI state to a runtime scope
 - bot adapters map platform conversation identity to a session and thread before invoking an agent
 - subagents create a child thread in the parent's session using the fresh or handoff context policy
-- multi-agent workflows use conversation policy to decide where node-agent transcripts are written
+- workflows run each node on a thread of the run's session, and label its events with the run and node
 
 This means UI and integration code should treat events as the common rendering and coordination language, while treating hosting routes and local subscriptions as transport choices.
 
@@ -125,7 +125,7 @@ A thread operation lock protects exclusive thread mutations. Current hosting cod
 
 Middleware responses are also separate from thread executions. A permission, continuation, clarification, or client-tool response is accepted only when the target thread runtime is active and a waiter can accept that response.
 
-Shared thread policies need additional coordination. If two agents write to the same durable thread at once, their thread snapshots and thread middleware state can race. HPD serializes same-thread multi-agent node executions at the conversation route. Separate threads can still execute in parallel.
+Shared thread policies need additional coordination. If two agents write to the same durable thread at once, their thread snapshots and thread middleware state can race. A workflow runs one turn at a time on a thread its nodes share. Separate threads can still execute in parallel.
 
 ## Related Pages
 
@@ -134,7 +134,7 @@ Shared thread policies need additional coordination. If two agents write to the 
 - [Thread Execution Lifecycle](../guides/sessions-and-streaming/thread-execution-lifecycle.md)
 - [Compaction](../guides/sessions-and-streaming/compaction.md)
 - [Subagents](../guides/agents/subagents.md)
-- [Multi-Agent Conversation Policies](../guides/multi-agent/conversation-policies.md)
+- [Build A Workflow](../guides/workflows/build-a-workflow.md)
 - [Hosted Streaming API](../guides/hosting/hosted-streaming-api.md)
 - [Hosted Endpoints](../reference/hosted-endpoints.md)
 - [Events Reference](../reference/events.md)

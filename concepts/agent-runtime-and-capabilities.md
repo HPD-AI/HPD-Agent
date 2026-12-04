@@ -125,7 +125,7 @@ Definitions are checked against `runtime.Composition`: at `BuildAsync()` for cod
 | Permissions | Interactive gates for tool/function execution and app-specific policy | [Permissions Middleware](../guides/middleware/permissions.md) |
 | Content | Uploading bytes, preserving thread references, and resolving provider-facing content | [Content Upload And Resolution](../guides/content/content-upload-and-resolution.md) |
 | Subagents | Exposing specialist agents as tools with their own runtime policy | [Subagents](../guides/agents/subagents.md) |
-| Workflows | Explicit graph orchestration across agents and functions | [Multi-Agent Overview](../guides/multi-agent/overview.md) |
+| Workflows | Explicit graph orchestration across agents and functions | [Workflows](../guides/workflows/overview.md) |
 | Hosting | HTTP commands, authoritative state, and resumable SSE for external clients | [ASP.NET Core Hosting](../guides/hosting/aspnet-core.md) |
 | Observability | Logging, OpenTelemetry, and usage tracking at agent and client layers | [Logging And Telemetry](../guides/observability/logging-and-telemetry.md) |
 | Evaluations | Batch, live, judge, safety, red-team, and report workflows | [Evaluations Overview](../guides/evaluations/overview.md) |
@@ -235,5 +235,5 @@ The runtime is powerful because these concerns are explicit. Keep the boundary v
 - [Events Overview](../guides/events/overview.md)
 - [Middleware Overview](../guides/middleware/overview.md)
 - [Custom Middleware](../guides/middleware/custom-middleware.md)
-- [Multi-Agent Overview](../guides/multi-agent/overview.md)
+- [Workflows](../guides/workflows/overview.md)
 - [Hosted Streaming API](../guides/hosting/hosted-streaming-api.md)

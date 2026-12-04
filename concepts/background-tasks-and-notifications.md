@@ -52,7 +52,7 @@ Use `AgentRunConfig.BackgroundResponses` to override this default for one run.
 
 ## Runtime Background Invocation
 
-Functions, subagents, and multi-agent capabilities can declare an invocation-mode policy:
+Functions, subagents, and workflow tools can declare an invocation-mode policy:
 
 ```csharp
 [AIFunction(
@@ -128,7 +128,7 @@ second permission domain; it is one function call whose result is represented by
 
 `AgentOperationSnapshot` is the durable control projection. It includes:
 
-- source kind: `LocalTool`, `McpTask`, `SubAgent`, `Workflow`, `MultiAgent`, or `ProviderOperation`
+- source kind: `LocalTool`, `McpTask`, `SubAgent`, `Workflow`, or `ProviderOperation`
 - provider status and HPD observation status
 - the owning agent, session, and thread
 - the original function invocation when present

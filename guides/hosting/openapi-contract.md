@@ -65,7 +65,7 @@ The generated document includes:
 - client-tool provider WebSocket metadata;
 - the immutable agent event catalog, served by `GET /composition/events`; the
   document's `x-hpd-event-catalog-operation` extension names `GetCompositionEvents`;
-- evaluation and multi-agent routes when those packages are mapped.
+- evaluation and workflow routes when those packages are mapped.
 
 The event union comes from the application event composition. An event type that
 is not part of that composition cannot be represented in the contract.

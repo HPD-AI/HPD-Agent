@@ -56,7 +56,7 @@ When disabled, the ONNX provider behaves like normal local text generation.
 
 ## Add Tools
 
-The ONNX adapter reads the same `ChatOptions.Tools` values used by HPD's normal tool path. Tools can come from native functions, generated harnesses, MCP tools, OpenAPI tools, subagents, or multi-agent capabilities.
+The ONNX adapter reads the same `ChatOptions.Tools` values used by HPD's normal tool path. Tools can come from native functions, generated harnesses, MCP tools, OpenAPI tools, subagents, or workflow capabilities.
 
 Use the same tool registration style you use for any other provider. A generated harness example looks like this:
 
@@ -83,7 +83,7 @@ var assistant = new AgentConfig()
     });
 ```
 
-Native functions, selected harness functions, MCP tools, OpenAPI tools, subagent tools, multi-agent tools, and collapsed harness containers use the same rule: if HPD registers them into `ChatOptions.Tools` as function declarations, the ONNX adapter can describe them to the local model.
+Native functions, selected harness functions, MCP tools, OpenAPI tools, subagent tools, workflow tools, and collapsed harness containers use the same rule: if HPD registers them into `ChatOptions.Tools` as function declarations, the ONNX adapter can describe them to the local model.
 
 The model-facing schema is taken from the generated or reflected `AIFunctionDeclaration.JsonSchema`; the ONNX adapter does not regenerate schemas.
 

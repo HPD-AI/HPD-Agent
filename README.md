@@ -31,7 +31,7 @@ Most agent demos start clean and become hard to operate once you need real appli
 - runtime provider/model switching, lazy client reuse, and serializable named static-authentication selections
 - provider packages for OpenAI, Azure OpenAI, Anthropic, Google AI, Bedrock, Mistral, Hugging Face, Ollama, ONNX Runtime, and audio providers
 - hosting APIs for web, desktop, TUI, bot, and TypeScript clients
-- multi-agent workflows and subagents when one agent is no longer enough
+- agent workflows and subagents when one agent is no longer enough
 
 The goal is not to hide the system from you. The goal is to make the system composable.
 
@@ -46,7 +46,7 @@ Use HPD Agent for:
 - coding and filesystem harnesses
 - Slack, Discord, Telegram, WhatsApp, and Teams bots
 - speech-to-text and text-to-speech agents
-- multi-agent workflows
+- agent workflows
 - evaluation and red-team pipelines
 
 ## First Path

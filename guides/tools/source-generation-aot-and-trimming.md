@@ -9,7 +9,7 @@ The generator selects public concrete harness owners containing capabilities suc
 - `[AIFunction]`
 - `[Skill]`
 - `[SubAgent]`
-- `[MultiAgent]`
+- `[Workflow]`
 - `[McpServer]`
 - `[OpenApi]`
 

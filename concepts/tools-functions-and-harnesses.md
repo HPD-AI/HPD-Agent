@@ -122,6 +122,6 @@ See [Configure A Tool Harness](../guides/tools/configure-a-tool-harness.md), [In
 - [OpenAPI Tools](../guides/tools/openapi-tools.md)
 - [Externally Executed Client Tools](../guides/tools/externally-executed-client-tools.md)
 - [Subagents](../guides/agents/subagents.md)
-- [Multi-Agent Capabilities](../guides/tools/multi-agent-capabilities.md)
+- [Workflows As Tools](../guides/tools/workflow-tools.md)
 - [Built-In Harnesses](../guides/harnesses/overview.md)
 - [Web Search Harness](../guides/harnesses/web-search.md)

@@ -3,7 +3,7 @@
 
 A subagent is a real HPD agent exposed to a parent agent as a tool. The parent model sees one generated function with an `input` argument. By default, when the model calls it, the runtime builds the child agent from its definition (or reuses the one it already built), creates an agent-owned child thread using the configured context policy, streams child events through the parent event path, and returns the child answer as the tool result.
 
-Use subagents when the parent should delegate to a specialist during normal tool calling. Use multi-agent workflows when the whole task should follow an explicit graph of roles and routes.
+Use subagents when the parent should delegate to a specialist during normal tool calling. Use workflows when the whole task should follow an explicit graph of roles and routes.
 
 ## Smallest Setup
 
@@ -502,7 +502,7 @@ That lets a host render:
 
 The parent runtime state includes answerable requests originating from descendant child threads. Post the response through the active parent coordinator route while preserving the request id and child `sessionId` and `threadId` on the response event. To continue a child with the agent that ran it, read `ChildAgentId` from the parent's registry, or name another agent.
 
-For rendering patterns, see [Event Streams And Hierarchies](../../concepts/event-streams-and-hierarchies.md), [Workflow Events](../multi-agent/workflow-events.md), and [Render An Event Stream](../sessions-and-streaming/render-an-event-stream.md).
+For rendering patterns, see [Event Streams And Hierarchies](../../concepts/event-streams-and-hierarchies.md), [Run A Workflow](../workflows/running.md), and [Render An Event Stream](../sessions-and-streaming/render-an-event-stream.md).
 
 ## Handoff Compaction
 
@@ -597,14 +597,14 @@ Use subagents when:
 - the parent should receive a single tool result and continue
 - thread policy is more important than graph topology
 
-Use multi-agent workflows when:
+Use workflows when:
 
 - the app should control the graph
 - routing, fan-out, review gates, or fixed stages matter
-- node outputs need explicit keys
-- you want to run the workflow directly from app code or expose the whole graph through `[MultiAgent]`
+- later steps depend on the outputs of earlier ones
+- you want to run the workflow directly from app code or expose the whole graph through `[Workflow]`
 
-See [Multi-Agent Overview](../multi-agent/overview.md) and [Multi-Agent Capabilities](../tools/multi-agent-capabilities.md).
+See [Workflows](../workflows/overview.md) and [Workflows As Tools](../tools/workflow-tools.md).
 
 ## Pre-1.0 Contract
 

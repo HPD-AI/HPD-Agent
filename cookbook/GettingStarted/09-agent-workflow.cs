@@ -1,66 +1,40 @@
-#:package HPD-Agent.Framework@0.9.5
-#:package HPD-Agent.Providers.OpenAI@0.9.5
-#:package HPD-Agent.MultiAgent@0.9.5
+#:package HPD-Agent.Framework
+#:package HPD-Agent.Providers.OpenAI
+#:package HPD-Agent.Workflows
 #:property TargetFramework=net10.0
 
 // This sample connects two agents into one workflow.
 
 using HPD.Agent;
 using HPD.Agent.Providers.OpenAI;
-using HPD.MultiAgent;
+using HPD.Agent.Workflows;
 
-// A workflow is a directed graph of agents. Here the researcher produces
-// source material, then the writer turns that material into the final answer.
-var workflow = await AgentWorkflow.Create()
-                .WithName("launch-note")
-                .AddAgent("researcher", agent =>
-                {
-                    agent.WithInstructions("Find the most important points. Keep the research concise.")
-                        .WithOpenAI("gpt-5-mini");
-                })
-                .AddAgent("writer", agent =>
-                {
-                    agent.WithInstructions("Turn the research into a short, friendly launch note.")
-                        .WithOpenAI("gpt-5-mini");
-                })
-                .From("researcher").To("writer")
-                .BuildAsync();
+// The runtime holds the agents; the workflow says in what order they run.
+await using var runtime = await new AgentRuntimeBuilder()
+    .AddAgent("researcher", new AgentConfig()
+        .WithOpenAI(model: "gpt-5-mini")
+        .WithInstructions("Find the most important points. Keep the research concise."), isDefault: true)
+    .AddAgent("writer", new AgentConfig()
+        .WithOpenAI(model: "gpt-5-mini")
+        .WithInstructions("Turn the research into a short, friendly launch note."))
+    .AddWorkflow("launch-note", AgentWorkflow.Create("launch-note")
+        .AddAgent("research", "researcher")
+        .AddAgent("write", "writer")
+        .Start("research")
+        .From("research").To("write").Done())
+    .BuildAsync();
 
-// Workflow events are optional, but they are useful for progress output,
-// tracing, and building UIs that show which node is currently running.
-using var workflowStarted = workflow.Subscribe<WorkflowStartedEvent>(evt =>
-{
-    Console.WriteLine($"{evt.WorkflowName} started with {evt.NodeCount} agents");
-});
+// Workflow events are optional, but useful for progress output and for UIs that show which node is running.
+using var agentStarted = runtime.Subscribe<WorkflowAgentStartedEvent>(evt =>
+    Console.WriteLine($"{evt.AgentId} started"));
 
-using var agentStarted = workflow.Subscribe<WorkflowAgentStartedEvent>(evt =>
-{
-    Console.WriteLine($"{evt.AgentId} started");
-});
+using var edgeTraversed = runtime.Subscribe<WorkflowEdgeTraversedEvent>(evt =>
+    Console.WriteLine($"{evt.FromNodeId} -> {evt.ToNodeId}"));
 
-using var agentCompleted = workflow.Subscribe<WorkflowAgentCompletedEvent>(evt =>
-{
-    Console.WriteLine($"{evt.AgentId} finished");
-});
-
-using var edgeTraversed = workflow.Subscribe<WorkflowEdgeTraversedEvent>(evt =>
-{
-    Console.WriteLine($"{evt.FromNodeId} -> {evt.ToNodeId}");
-});
-
-using var workflowCompleted = workflow.Subscribe<WorkflowCompletedEvent>(evt =>
-{
-    Console.WriteLine($"{evt.WorkflowName} finished in {evt.Duration.TotalSeconds:N1}s");
-});
-
-// RunAsync starts at the graph entry node and follows edges until the workflow
-// completes. The final answer comes from the terminal agent.
-var result = await workflow.RunAsync("Explain why HPD Agent sessions and threads matter.");
+var result = await runtime.RunWorkflowAsync(
+    "launch-note", "Explain why HPD Agent sessions and threads matter.");
 
 if (!result.Success)
-{
-    // Surface workflow failures as normal .NET exceptions in this sample.
-    throw new InvalidOperationException(result.Error, result.Exception);
-}
+    throw new InvalidOperationException(result.Error);
 
-Console.WriteLine(result.FinalAnswer);
+Console.WriteLine(result.Output);

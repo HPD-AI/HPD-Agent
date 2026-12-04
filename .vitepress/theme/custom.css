@@ -2699,7 +2699,7 @@ body {
 }
 
 
-/* Multi-agent workflow: agents drift as a loose pool, assemble into a graph,
+/* Agent workflow: agents drift as a loose pool, assemble into a graph,
    run (route, fan out, merge, review loop, approval), then loosen (12s loop). */
 
 .hpd-wf {

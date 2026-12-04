@@ -238,4 +238,4 @@ Consumers should use one projection handler for both historical and live deliver
 - [Event Streams And Hierarchies](../../concepts/event-streams-and-hierarchies.md)
 - [Render An Event Stream](../sessions-and-streaming/render-an-event-stream.md)
 - [Middleware Overview](../middleware/overview.md)
-- [Workflow Events](../multi-agent/workflow-events.md)
+- [Run A Workflow](../workflows/running.md)

@@ -237,19 +237,24 @@ dedicated execution `cancel` route. See [Hosted Lifecycle And Recovery](../guide
 
 `context-usage` estimates the scoped thread's current input-token pressure against the supplied `runConfig`, including model context-window metadata when the client has it. It does not start a thread execution and does not compact history.
 
-## Multi-Agent Workflows
+## Workflows
 
-The multi-agent activation API is mapped separately with `MapHPDMultiAgentApi(...)`. It currently
-exposes workflow discovery and durable run enqueue, not the same session/thread surface as a hosted
-chat agent:
+The workflow routes are mapped separately with `MapHPDWorkflowApi()`:
 
-| Method | Route | Body or protocol | Success |
+| Method | Route | Body | Success |
 | --- | --- | --- | --- |
-| `GET` | `/multi-agent/workflows` | none | `200 MultiAgentWorkflowListResponse` |
-| `POST` | `/multi-agent/workflows/{workflowId}/runs` | `MultiAgentRunRequest` and `Idempotency-Key` header | durable activation acceptance |
+| `GET` | `/workflows` | none | `200` list of definitions |
+| `GET` | `/workflows/{workflowId}` | none | `200` definition |
+| `POST` | `/workflows` | `id`, `config`, optional `description`, `metadata` | `201` |
+| `PATCH` | `/workflows/{workflowId}` | `config`, optional `expectedRevision` | `200` |
+| `DELETE` | `/workflows/{workflowId}` | none | `204` |
+| `POST` | `/workflows/{workflowId}/runs` | `input`, optional `sessionId`, `queued`, `dueAt`, `runConfigs`; `Idempotency-Key` header | `202` |
+| `GET` | `/sessions/{sessionId}/workflow-runs` | none | `200` list of runs |
+| `GET` | `/sessions/{sessionId}/workflow-runs/{runId}` | none | `200` state and result |
+| `POST` | `/workflow-runs/{runId}/resume` | none | `202` |
+| `POST` | `/workflow-runs/{runId}/cancel` | none | `204` |
 
-See [ASP.NET Multi-Agent Workflows](../guides/hosting/multiagent-aspnet.md) for setup requirements
-and the current run-observation boundary.
+See [Hosting Workflows](../guides/hosting/workflows-aspnet.md).
 
 ## Concurrency
 

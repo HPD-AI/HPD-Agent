@@ -62,7 +62,7 @@ public sealed record EventNode(
 Choose the parent key from the most specific field available:
 
 ```csharp
-using HPD.MultiAgent;
+using HPD.Agent.Workflows;
 
 static string ProjectionKey(AgentEvent evt) =>
     evt switch
@@ -168,5 +168,5 @@ Live `CompactionEvent` belongs in a diagnostic lane. It is not the durable threa
 - [Lifecycle, Retry, And Error Events](../events/lifecycle-retry-and-error-events.md)
 - [Thread History And Forking](thread-history-and-forking.md)
 - [Compaction](compaction.md)
-- [Workflow Events](../multi-agent/workflow-events.md)
+- [Run A Workflow](../workflows/running.md)
 - [Events Reference](../../reference/events.md)

@@ -53,7 +53,7 @@ const sidebar = [
       link('Externally Executed Client Tools', '/guides/tools/externally-executed-client-tools'),
       link('MCP Tools', '/guides/tools/mcp-servers'),
       link('OpenAPI Tools', '/guides/tools/openapi-tools'),
-      link('Multi-Agent Capabilities', '/guides/tools/multi-agent-capabilities')
+      link('Workflows As Tools', '/guides/tools/workflow-tools')
     ]
   },
   {
@@ -152,21 +152,16 @@ const sidebar = [
     ]
   },
   {
-    text: 'Multi-Agent',
+    text: 'Agents And Workflows',
     collapsed: true,
     items: [
       link('Subagents', '/guides/agents/subagents'),
-      link('Multi-Agent Overview', '/guides/multi-agent/overview'),
-      link('Choose A Composition Pattern', '/guides/multi-agent/choose-a-pattern'),
-      link('Build A Workflow', '/guides/multi-agent/build-a-workflow'),
-      link('Execution Model', '/guides/multi-agent/execution-model'),
-      link('Workflow Patterns', '/guides/multi-agent/workflow-patterns'),
-      link('Conversation Policies', '/guides/multi-agent/conversation-policies'),
-      link('Data Flow Between Nodes', '/guides/multi-agent/data-flow-between-nodes'),
-      link('Routing And Handoffs', '/guides/multi-agent/routing-and-handoffs'),
-      link('Checkpointing', '/guides/multi-agent/checkpointing'),
-      link('Workflow Events', '/guides/multi-agent/workflow-events'),
-      link('Config And Export', '/guides/multi-agent/config-and-export')
+      link('Workflows Overview', '/guides/workflows/overview'),
+      link('Build A Workflow', '/guides/workflows/build-a-workflow'),
+      link('Workflow Files', '/guides/workflows/files'),
+      link('Routing And Answers', '/guides/workflows/routing-and-answers'),
+      link('Run A Workflow', '/guides/workflows/running'),
+      link('Durable Workflows', '/guides/workflows/durability')
     ]
   },
   {
@@ -174,7 +169,7 @@ const sidebar = [
     collapsed: true,
     items: [
       link('ASP.NET Core Hosting', '/guides/hosting/aspnet-core'),
-      link('ASP.NET Multi-Agent Workflows', '/guides/hosting/multiagent-aspnet'),
+      link('Hosting Workflows', '/guides/hosting/workflows-aspnet'),
       link('Hosted Lifecycle And Recovery', '/guides/hosting/hosted-lifecycle-and-recovery'),
       link('Hosted Streaming API', '/guides/hosting/hosted-streaming-api'),
       link('OpenAPI Contract And Client', '/guides/hosting/openapi-contract'),
@@ -278,7 +273,7 @@ export default defineConfig({
           link('Events', '/guides/events/overview'),
           link('Middleware', '/guides/middleware/overview'),
           link('Providers', '/guides/providers/overview'),
-          link('Multi-Agent', '/guides/multi-agent/overview'),
+          link('Workflows', '/guides/workflows/overview'),
           link('Hosting', '/guides/hosting/aspnet-core'),
           link('Bots', '/guides/bots/overview'),
           link('Audio', '/guides/audio/overview')

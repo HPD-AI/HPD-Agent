@@ -140,7 +140,7 @@ The default agent runs inputs that name no agent:
 - When several code agents are registered, exactly one must be registered with `isDefault: true`. None marked, or more than one, and `BuildAsync()` throws `InvalidOperationException`.
 - A runtime with no code agents has no default agent. Every input names its agent; an input that names none throws `NoDefaultAgentException` (an `InvalidOperationException`), and the hosted input route returns `400 AgentIdRequired`.
 
-A hosted runtime follows the same rule: its default agent is one of the code agents its `AddHPDAgentRuntime(...)` recipe registers, and the runtime's name is not an agent id. A multi-agent workflow's first node is the default agent of the workflow's runtime.
+A hosted runtime follows the same rule: its default agent is one of the code agents its `AddHPDAgentRuntime(...)` recipe registers, and the runtime's name is not an agent id.
 
 An input that names an agent runs that agent, whichever agent ran the thread before: a thread keeps one history, and any agent can answer a turn. Control input aimed at a running execution, such as a permission response, reaches the agent that runs that execution.
 
@@ -230,7 +230,7 @@ foreach (var run in runs)
 - **Console and services:** `new AgentRuntimeBuilder()...BuildAsync()`, as above.
 - **ASP.NET Core:** `AddHPDAgentRuntime(name, runtime => ...)` applies the recipe, agents included, to the registration's `AgentRuntimeBuilder`. `HPDAgentHost.Runtime` is that runtime. See [Hosted Runtimes And Agents](hosted-runtimes-and-agents.md).
 - **Subagents:** a harness subagent runs on its parent's runtime. `SubAgent.FromConfig(...)` registers its definition as a code agent; `SubAgent.FromAgentId(...)` names any agent the runtime knows: a code agent or a stored agent. See [Subagents](../guides/agents/subagents.md).
-- **Multi-agent workflows:** each workflow builds one runtime on its first execution and registers every node definition under its node id, so node ids are agent ids. A `WorkflowHostBinding` adjusts each node definition with `ConfigureAgent(identity, definition)` and the workflow's runtime with `ConfigureRuntime(workflowName, builder)`. See [Build A Workflow](../guides/multi-agent/build-a-workflow.md).
+- **Workflows:** a workflow runs on the runtime it is registered with. A node names an agent of that runtime, or defines one that belongs to the workflow. See [Build A Workflow](../guides/workflows/build-a-workflow.md).
 
 ## Related Pages
 

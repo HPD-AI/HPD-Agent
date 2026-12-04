@@ -164,7 +164,7 @@ Group lifecycle events by `OperationId`, and use `Invocation.FunctionCallId` whe
 
 Call `context.CancelOperationAsync(operationId, cancellationToken)` when the operation advertises the `Cancel` capability. A source-specific harness may expose additional status, read, stop, artifact, or process operations through its own tools. There is no generic public `BackgroundHandle` API.
 
-For provider-owned background responses, invocation-mode policies, control projections, and notification semantics, see [Agent Operations, Background Work, And Notifications](../../concepts/background-tasks-and-notifications.md).
+For invocation-mode policies, control projections, and notification semantics, see [Agent Operations, Background Work, And Notifications](../../concepts/background-tasks-and-notifications.md).
 
 ## Related Pages
 

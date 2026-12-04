@@ -2,15 +2,12 @@
 
 
 HPD uses `AgentOperation` as the common model for work that can outlive the call that started
-it. The same aggregate describes provider background responses, background tool invocations,
+it. The same aggregate describes background tool invocations,
 subagents, workflows, MCP tasks, and other long-running operations.
 
-There are three related surfaces:
+There are two related surfaces:
 
 ```text
-provider background response
-  provider owns a long-running model response
-
 runtime background invocation
   HPD starts a function, subagent, or workflow and returns an operation receipt
 
@@ -19,36 +16,6 @@ tool-body operation
 ```
 
 These are related, but they are not interchangeable. Choose the surface that owns the work.
-
-## Provider Background Responses
-
-Some chat providers can accept a long-running request, return a continuation token, and expose
-the result through polling. Enable that behavior at the agent level:
-
-```csharp
-using HPD.Agent;
-using HPD.Agent.Providers.OpenAI;
-
-var assistant = new AgentConfig()
-    .WithOpenAI("gpt-5-mini")
-    .WithBackgroundResponses(config =>
-    {
-        config.DefaultAllow = true;
-        config.AutoPollToCompletion = true;
-        config.DefaultPollingInterval = TimeSpan.FromSeconds(3);
-        config.DefaultTimeout = TimeSpan.FromMinutes(10);
-    });
-
-await using var runtime = await new AgentRuntimeBuilder()
-    .AddAgent("assistant", assistant)
-    .BuildAsync();
-```
-
-Provider support is required. With `AutoPollToCompletion = true`, the caller still waits for the
-turn result while HPD follows the provider's continuation. With it disabled, HPD can preserve the
-provider operation for the runtime and hosted operation projections to observe and control.
-
-Use `AgentRunConfig.BackgroundResponses` to override this default for one run.
 
 ## Runtime Background Invocation
 
@@ -181,7 +148,6 @@ owns. Recovery references are protected metadata, not credentials.
 
 Use:
 
-- provider background responses when the model provider owns the long-running response
 - background invocation when HPD should launch and observe a function, subagent, or workflow
 - `StartOperationAsync(...)` when a tool owns a custom long-running resource
 - an application-owned queue or durable workflow when work must survive more than the operation

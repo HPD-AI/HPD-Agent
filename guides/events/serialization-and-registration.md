@@ -86,6 +86,14 @@ the codec writes it back unchanged. A stored thread that contains one loads,
 forks, and replays, and the session store logs a warning. It has no effect on
 messages or thread state.
 
+Session stores read with `DeserializeStoredEvent`. It also returns
+`UnrecognizedAgentEvent`, with `DecodeError` set, when a known event's stored
+payload no longer fits its contract, such as after a field changes type.
+`DeserializeEvent` rejects that payload. Events that define a thread, such as
+`THREAD_CREATED`, fail either way. A removed field is ignored, and an added or
+renamed optional field reads as empty, so treat a changed event contract as a
+change to stored history.
+
 ## Input Events Are Separate
 
 Semantic inputs such as `UserMessagesInputEvent` use the application's input

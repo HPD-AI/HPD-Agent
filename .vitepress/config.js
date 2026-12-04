@@ -81,7 +81,8 @@ const sidebar = [
       link('Serialization And Registration', '/guides/events/serialization-and-registration'),
       link('TypeScript Client Events', '/guides/events/typescript-client'),
       link('Testing Event-Driven Code', '/guides/events/testing-event-driven-code'),
-      link('Events Reference', '/reference/events')
+      link('Events Reference', '/reference/events'),
+      link('Event Families', '/reference/event-families')
     ]
   },
   {

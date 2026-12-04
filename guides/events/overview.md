@@ -8,7 +8,7 @@ The simplest event experience is streaming text. The broader event model lets yo
 - tool timelines from tool-call events
 - permission prompts from bidirectional interactive events
 - workflow timelines from workflow events
-- subagent and multi-agent views from metadata and child events
+- subagent and workflow views from metadata and child events
 - trace views from trace/span fields
 - thread replay from durable thread events
 
@@ -34,7 +34,7 @@ Start here:
 
 Then use focused pages:
 
-- [Workflow Events](../multi-agent/workflow-events.md): render workflow progress, nodes, layers, and routes.
+- [Run A Workflow](../workflows/running.md): render workflow progress, nodes, and routes.
 - [Permissions Middleware](../middleware/permissions.md): answer bidirectional permission events.
 - [Hosted Streaming API](../hosting/hosted-streaming-api.md): read control state and receive committed events over resumable SSE.
 - [Thread History And Forking](../sessions-and-streaming/thread-history-and-forking.md): read durable thread event history.
@@ -53,6 +53,66 @@ ordered event stream
   -> subagent view
   -> trace/debug log
 ```
+
+## Event Families
+
+Most events belong to a family, an abstract `AgentEvent` base for one kind of
+activity. In .NET you can subscribe to every event, one family, or one event:
+
+```csharp
+agent.Subscribe<AgentEvent>(evt => Log(evt));
+agent.Subscribe<AgentToolEvent>(evt => ShowToolActivity(evt));
+agent.Subscribe<ToolCallResultEvent>(evt => Show(evt.Result));
+```
+
+A family changes only what a subscription receives. Each event keeps its own
+discriminator, payload, and durability. A family subscriber also receives
+members added later.
+
+| Area | Families |
+|---|---|
+| Conversation | `AgentTextEvent`, `AgentReasoningEvent`, `AgentTranscriptEvent`, `AgentTurnEvent`, `AgentThreadEvent` |
+| Tools and requests | `AgentToolEvent`, `AgentClientToolEvent`, `AgentPermissionEvent`, `AgentQuestionEvent`, `AgentCommandEvent`, `AgentFileEvent` |
+| Agent features | `AgentCapabilityEvent`, `AgentSkillEvent`, `AgentSubAgentEvent`, `AgentGoalEvent`, `AgentOperationEvent`, `AgentWorkflowEvent`, `AgentStructuredOutputEvent`, `AgentContentEvent` |
+| Audio | `AgentAudioOutputEvent`, `AgentPlaybackEvent` |
+| Coding | `AgentDebugSessionEvent`, `AgentDebugStateEvent`, `AgentDebugProgressEvent`, `AgentLanguageServerEvent` |
+| Health and measurement | `AgentProviderEvent`, `AgentResilienceEvent`, `AgentDiagnosticEvent`, `AgentEvaluationEvent`, `AgentTuiPerformanceEvent` |
+
+Some events have no family and are subscribed to by their own type, such as
+`PlanUpdatedEvent` and `PIIDetectedEvent`. To follow all debugger activity,
+subscribe to `AgentEvent` and match `IDebugEvent`.
+
+The [event family reference](../../reference/event-families.md) lists every
+first-party family and its events.
+
+### Your Own Family
+
+Name the family on an abstract class that derives from `AgentEvent`:
+
+```csharp
+[EventFamily("acme.billing")]
+public abstract record BillingEvent : AgentEvent;
+
+public sealed record InvoiceCreatedEvent(string InvoiceId) : BillingEvent;
+```
+
+The name identifies the family outside .NET, so keep it when you rename the
+class. An event derives from `AgentEvent` or directly from a family; the build
+reports `HPDAEVT008` otherwise.
+
+### Generated Clients
+
+A client generated from your host knows the same families by name, such as
+`tool` or `acme.billing`:
+
+| Language | Use |
+|---|---|
+| TypeScript | `families: { tool: handler }` on `observe`, and `EventOfFamily<'tool'>` |
+| Python | `is_in_family(event, "tool")` and `EVENT_FAMILIES` |
+| Go | a `ToolFamilyEvent` interface in a type switch |
+| C# | `event is IToolFamilyEvent` |
+
+In TypeScript, an event with its own handler also reaches its family handler.
 
 ## Push Or Pull
 

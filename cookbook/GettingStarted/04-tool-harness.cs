@@ -1,21 +1,23 @@
-#:package HPD-Agent.Framework@0.9.5
-#:package HPD-Agent.Providers.OpenAI@0.9.5
-#:package HPD-Agent.MultiAgent@0.9.5
+#:package HPD-Agent.Framework
+#:package HPD-Agent.Providers.OpenAI
 #:property TargetFramework=net10.0
 
 // This sample registers a ToolHarness: a class that groups related agent capabilities.
 
 using HPD.Agent;
 using HPD.Agent.Providers.OpenAI;
-using HPD.MultiAgent;
 
-var agent = await new AgentBuilder()
-                    .WithInstructions("You are a support assistant. Use direct order tools for simple order and return questions.")
-                    .WithOpenAI("gpt-5-mini")
-                    .WithToolHarness<SupportToolHarness>()
-                    .BuildAsync();
+// The definition says what the agent is; the runtime runs it.
+var assistant = new AgentConfig()
+    .WithOpenAI(model: "gpt-5-mini")
+    .WithInstructions("You are a support assistant. Use direct order tools for simple order and return questions.")
+    .WithToolHarness<SupportToolHarness>();
 
-var result = await agent.RunAsync("Look up order HPD-1050 and tell me the return policy.");
+await using var runtime = await new AgentRuntimeBuilder()
+    .AddAgent("support", assistant)
+    .BuildAsync();
+
+var result = await runtime.RunAsync("Look up order HPD-1050 and tell me the return policy.");
 
 Console.WriteLine(result.Text);
 
@@ -78,25 +80,5 @@ public class SupportToolHarness
             Name = "Support Escalation",
             SystemInstructions = "You are a specialist support agent. Resolve complex order and return cases clearly."
         },
-        SubAgentContextPolicy.Isolated);
-
-    // MultiAgent lets the harness expose a whole workflow as one capability.
-    [MultiAgent("Runs a two-agent support workflow.", Name = "support_workflow", StreamEvents = false)]
-    public static async Task<AgentWorkflowInstance> SupportWorkflow()
-    {
-        return await AgentWorkflow.Create()
-            .WithName("support-workflow")
-            .AddAgent("researcher", agent =>
-            {
-                agent.WithInstructions("Find the key support facts. Keep it concise.")
-                    .WithOpenAI("gpt-5-mini");
-            })
-            .AddAgent("writer", agent =>
-            {
-                agent.WithInstructions("Turn the support facts into a friendly customer reply.")
-                    .WithOpenAI("gpt-5-mini");
-            })
-            .From("researcher").To("writer")
-            .BuildAsync();
-    }
+        SubAgentContextPolicy.Fresh);
 }

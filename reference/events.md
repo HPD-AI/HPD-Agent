@@ -105,7 +105,7 @@ Common fields:
 | `persistence` | HPD message persistence policy when present on durable message-start events |
 | `callId` | Tool-call lifecycle grouping |
 | `invocationId` | One durable parent-to-subagent delegation; not the child agent or thread identity |
-| `permissionId`, `continuationId`, `requestId` | Request/response grouping through `IRequestCorrelatedEvent.RequestId` |
+| `permissionId`, `requestId` | Request/response grouping through `IRequestCorrelatedEvent.RequestId` |
 
 Do not require every event to have every field. For example, some tool events carry `traceId` and `callId` without explicit span fields. Use the most specific available id for the projection you are building. See [Event Streams And Hierarchies](../concepts/event-streams-and-hierarchies.md) and [Render An Event Stream](../guides/sessions-and-streaming/render-an-event-stream.md).
 

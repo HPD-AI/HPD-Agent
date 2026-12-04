@@ -111,7 +111,8 @@ Event JSON is part of the integration contract:
 - output events are encoded by the composition's `AgentEventCodec`;
 - discriminators, durability, module ownership, and JSON metadata are fixed at
   FFI build time;
-- unknown or incompatible events fail closed instead of being skipped;
+- publishing an unregistered event type fails, and an unknown stored
+  discriminator is carried through as an unrecognized event;
 - the FFI build and the .NET host must be upgraded together when event contracts
   change.
 

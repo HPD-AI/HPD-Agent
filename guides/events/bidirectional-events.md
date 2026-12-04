@@ -24,7 +24,7 @@ middleware or tool
   -> continues with the response
 ```
 
-The request and response are matched by `RequestId`. Built-in permission events map `PermissionId` to `RequestId`; continuation events map `ContinuationId` to `RequestId`; clarification and client-tool events use `RequestId` directly.
+The request and response are matched by `RequestId`. Built-in permission events map `PermissionId` to `RequestId`; clarification and client-tool events use `RequestId` directly.
 
 The waiter is registered before the request event is emitted. Duplicate request ids, timeouts, and mismatched response types are treated as errors by the coordinator.
 
@@ -161,7 +161,6 @@ Responses sent through `RespondInputEvent` or the hosted `/responses` route must
 | Family | Request | Response |
 | --- | --- | --- |
 | Permission | `PermissionRequestEvent` | `PermissionResponseEvent` |
-| Continuation | `ContinuationRequestEvent` | `ContinuationResponseEvent` |
 | Clarification | `ClarificationRequestEvent` | `ClarificationResponseEvent` |
 | Client tools | `ClientToolInvokeRequestEvent` | `ClientToolInvokeOutcomeEvent` |
 

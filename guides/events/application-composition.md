@@ -80,8 +80,9 @@ await using var runtime = await new AgentRuntimeBuilder()
 
 `BuildAsync()` applies the policy after selecting the generated application
 composition and before creating a runtime-owned session store. Therefore the
-store and every agent share the effective codec. Unknown event types or
-discriminators fail rather than being ignored.
+store and every agent share the effective codec. Publishing an unregistered
+event type fails. An unknown discriminator read from the wire or a journal
+decodes to `UnrecognizedAgentEvent`.
 
 Recovery-critical events marked `[DurableEvent(Required = true)]` cannot be
 demoted to live-only. Libraries can opt into this protection when journal

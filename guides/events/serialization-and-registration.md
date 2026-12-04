@@ -80,8 +80,11 @@ if (evt is TextDeltaEvent delta)
     Console.Write(delta.Text);
 ```
 
-Unknown discriminators fail with `UnknownAgentEventDiscriminatorException`.
-They are not silently ignored or converted into an untyped event.
+An unknown discriminator decodes to `UnrecognizedAgentEvent`. It exposes the
+common envelope, the `Discriminator`, and the remaining fields in `Payload`, and
+the codec writes it back unchanged. A stored thread that contains one loads,
+forks, and replays, and the session store logs a warning. It has no effect on
+messages or thread state.
 
 ## Input Events Are Separate
 

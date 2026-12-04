@@ -92,7 +92,7 @@ Built-in examples follow the same split:
 - `PermissionDecisionStateData` is persistent and session-scoped, so reusable approvals apply across threads in the same session.
 - Compaction does not use persistent middleware state; its trigger reads the actual model input and its successful semantic change is a canonical checkpoint.
 - `PlanModePersistentStateData` is persistent and thread-scoped because `Scope` is omitted and thread is the default.
-- `BatchPermissionStateData`, continuation permission state, error tracking state, total error threshold state, and circuit breaker state are transient unless their attribute says otherwise.
+- `BatchPermissionStateData`, error tracking state, total error threshold state, and circuit breaker state are transient unless their attribute says otherwise.
 
 `ThreadHistoryCompactionCheckpointEvent` records each successful compaction. There is no parallel compaction state record to reconcile with the journal. See [Compaction](../sessions-and-streaming/compaction.md).
 

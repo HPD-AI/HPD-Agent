@@ -43,10 +43,34 @@ infer enforcement merely because a process ran through Host Process.
 | --- | --- |
 | macOS | Seatbelt profiles through `sandbox-exec` when dependency checks pass. |
 | Linux | Bubblewrap, namespaces, seccomp, and provider-mediated networking when dependencies pass. |
-| Windows | No accepted OS-confined Host Process backend; explicit degraded admission is required. |
+| Windows | AppContainer, for policies within the [Windows limits](#windows-limits). |
 
 Use function permissions, narrow workspace roots, and the shared sandbox
 capability flow in addition to the Environment isolation policy. Function
-autoapproval does not authorize a boundary crossing; current Coding filesystem
-and command escalations use `PermissionRequestEvent` with
+autoapproval does not authorize a boundary crossing; current Coding command
+escalations use `PermissionRequestEvent` with
 `PermissionDomains.SandboxCapability`.
+
+## Windows Limits
+
+On Windows, `HostProcessSandbox.ForDirectory(...)` runs commands in an
+AppContainer. The workspace is granted read-only or read-write, network access is
+blocked, and unlisted environment variables are removed. Standard input is
+available.
+
+AppContainer cannot enforce a policy that asks for any of these:
+
+- filtered or unrestricted network access;
+- custom filesystem path rules;
+- an interactive terminal or local port binding;
+- Unix socket access;
+- TLS trust settings or authority bindings;
+- a violation action other than `ObserveOnly`.
+
+Such a request is refused unless the policy explicitly allows provider
+degradation. A degraded command runs with **no** operating-system filesystem or
+network confinement, and the provider logs a warning. Any network mode other
+than unrestricted is refused even when degradation is allowed.
+
+The Windows backend does not report violations, so a blocked command does not
+provide the structured violation that macOS and Linux escalation can use.

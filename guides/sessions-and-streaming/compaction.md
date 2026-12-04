@@ -196,7 +196,7 @@ await runtime.ForkThreadAsync(
     cancellationToken);
 ```
 
-`Inherit` uses the `CompactionConfig.ForkCompaction` of the agent `ThreadForkOptions.AgentId` names, or of the default agent. `Disabled` skips it. `Enabled` supplies the exact specification. Subagents that fork from a parent thread use this same contract; there is no separate subagent compaction system.
+`Inherit` uses the `CompactionConfig.ForkCompaction` of the agent `ThreadForkOptions.AgentId` names, or of the default agent. `Disabled` skips it. `Enabled` supplies the exact specification. Subagents that fork from a parent thread use this same contract; there is no separate subagent compaction system. Automatic compaction in a parent-started subagent run is off unless that run turns it on; see [Subagents](../agents/subagents.md#automatic-compaction).
 
 ## Events
 

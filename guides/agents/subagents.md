@@ -171,9 +171,9 @@ creation reservation or dispatch. Important codes include:
 - `subagent_target_duplicate`
 - `subagent_target_catalog_required`
 
-The child still owns its complete `AgentConfig`. Parent and child security
-authority is intersected so a child cannot silently broaden the controller's
-permissions.
+The child still owns its complete `AgentConfig`. It runs in its parent's
+workspace and under its parent's run security unless a subagent run
+configuration chooses others; see [Security And Permissions](#security-and-permissions).
 
 Direct children inherit every configured parent client family through ordinary
 immediate-parent fallback, including families the parent has not constructed
@@ -504,6 +504,38 @@ The parent runtime state includes answerable requests originating from descendan
 
 For rendering patterns, see [Event Streams And Hierarchies](../../concepts/event-streams-and-hierarchies.md), [Run A Workflow](../workflows/running.md), and [Render An Event Stream](../sessions-and-streaming/render-an-event-stream.md).
 
+## Automatic Compaction
+
+A subagent run started by a parent does not use automatic compaction from the
+subagent's own definition. It is off unless the run configuration turns it on,
+through `SubAgentRunConfig.Compaction`, or `SubAgentRunDefaults.Compaction` for
+further descendants:
+
+```csharp
+new SubAgentRunConfig
+{
+    Compaction = new CompactionRunPolicy
+    {
+        Automatic = new AutomaticCompactionPolicy
+        {
+            Trigger = new TurnCountCompactionTrigger(20),
+            Compaction = new CompactionSpecification
+            {
+                Point = new CompactAtCurrentHead(),
+                Strategy = new RemovalCompaction()
+            }
+        }
+    }
+}
+```
+
+A `SummarizingCompaction` strategy here must name its summarizer's provider and
+model. A subagent never takes a summarizer from its parent implicitly; without
+one the run fails with `subagent_summarizer_required`.
+
+Input sent directly to a subagent's thread is not a parent-started run, so the
+definition's compaction applies to it.
+
 ## Handoff Compaction
 
 For `Handoff` subagents, configure the optional textual handoff compaction on
@@ -531,9 +563,9 @@ See [Compaction](../sessions-and-streaming/compaction.md).
 
 ## Security And Permissions
 
-`AgentSecurityRunConfig` controls approval and host isolation. It does not
-select a provider account; provider authentication remains under
-`Clients.<Family>.Provider.Authentication`.
+`AgentSecurityRunConfig` controls approval and what happens at the sandbox
+boundary. It does not select a provider account; provider authentication remains
+under `Clients.<Family>.Provider.Authentication`.
 
 ```csharp
 var security = new AgentSecurityRunConfig
@@ -541,20 +573,7 @@ var security = new AgentSecurityRunConfig
     Approval = AgentApprovalPolicy.ReviewProtectedActions,
     Sandbox = new AgentSandboxRunConfig
     {
-        Mode = AgentSandboxPolicy.Enforced,
-        Escape = AgentSandboxEscapePolicy.Deny,
-        Capabilities = new AgentSandboxConfiguration
-        {
-            Filesystem =
-            [
-                new AgentSandboxPathGrant
-                {
-                    Path = "src",
-                    Access = AgentSandboxPathAccess.Read
-                }
-            ],
-            Network = NetworkEgressPolicy.Blocked
-        }
+        Escape = AgentSandboxEscapePolicy.Deny
     }
 };
 ```
@@ -562,21 +581,23 @@ var security = new AgentSecurityRunConfig
 The security fields are:
 
 - `Approval`: prompt for protected operations or auto-approve them.
-- `Sandbox.Mode`: enforce host isolation or disable it.
-- `Sandbox.Escape`: ask for a narrow capability or deny anything outside the
-  active grants.
-- `Sandbox.Capabilities`: filesystem, network, and interactive process grants.
+- `Sandbox.Escape`: ask for a narrow exception when a command is blocked, or deny it.
 - `PermissionOverrides`: per-function/action/authority decisions.
-- `CapabilityCeiling`: trusted runtime-only host authority; it cannot be
-  provided by serialized configuration.
 
-Subagent authority is intersected, not replaced:
+What the sandbox allows is the host's decision. A run chooses among the
+workspaces the host offers; see [Sandboxing](../sandboxing/overview.md).
 
-- A review requirement in any applicable layer remains required.
-- An enforced sandbox remains enforced.
-- A `Deny` escape policy remains denied.
-- Filesystem and interactive capabilities can only become narrower.
-- A target cannot use an exact override to broaden controller authority.
+A child takes its parent run's boundary, and so do its own children:
+
+- `Workspace`: the parent run's workspace.
+- `Security`: the parent run's approval, escape policy, and permission overrides.
+
+A `SubAgentRunConfig` that sets `Workspace` or `Security` replaces the parent's
+value for the targeted children. This is the host's explicit choice and may be
+broader than the parent's.
+
+Input sent directly to a subagent's thread has no controlling parent, so it uses
+only what that run specifies.
 
 Subagent tools also require permission by default because they can run another
 agent, call child tools, and write durable history. Treat prompts as a

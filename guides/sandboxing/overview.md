@@ -31,7 +31,7 @@ not authorize a different function call.
 The shared event normalization is implemented:
 
 - the duplicate capability request/response event pair has been removed;
-- Coding filesystem and command escalations use
+- Coding command escalations use
   `PermissionRequestEvent`, `PermissionResponseEvent`, and
   `PermissionResolvedEvent`;
 - the generic TUI handles sandbox requests through the normal permission
@@ -39,7 +39,7 @@ The shared event normalization is implemented:
 - turn approvals remain bounded process-local state in the generic TUI handler.
 
 The dedicated core `SandboxCapabilityGate`, transient sandbox grant middleware,
-post-approval ceiling revalidation, and full provider-wide capability routing
+post-approval revalidation, and full provider-wide capability routing
 remain future work. Current behavior is enforced by the Coding harness and the
 selected Environment provider.
 
@@ -49,9 +49,9 @@ selected Environment provider.
 tool call
   -> function permission
   -> tool body
-  -> sandbox baseline or boundary check
-       inside baseline: continue
-       outside baseline: PermissionRequestEvent
+  -> command runs under the sandbox policy
+       command succeeds: continue
+       command violates the sandbox policy: PermissionRequestEvent
   -> host selects an exact PermissionChoice
   -> PermissionResponseEvent
   -> PermissionResolvedEvent
@@ -150,27 +150,10 @@ DenialReason
 The sandbox adapter currently records the stable policy descriptor
 `hpd.sandbox.capability.v1`.
 
-## Filesystem Escalation
+## File Tools
 
-The Coding harness canonicalizes the requested path, checks explicitly read-only
-workspace roots, and compares the path with the run's baseline sandbox grants.
-
-```text
-inside baseline:
-  continue without a sandbox prompt
-
-outside baseline with Ask:
-  emit a shared sandbox permission request
-
-outside baseline with Deny:
-  reject before prompting
-
-capability ceiling present:
-  reject before prompting
-```
-
-After approval, the file operation proceeds for that call. Current in-process
-file escalation does not mutate a durable provider policy.
+The Coding file tools work through the sandbox's workspace binding. A write to a
+read-only workspace root is refused. File tools do not ask to cross the boundary.
 
 ## Command Escalation
 
@@ -192,8 +175,8 @@ sandbox retry. Denial leaves the original failed sandboxed result in place.
 
 ### Host Process
 
-Host Process runs commands on the current macOS or Linux host under the selected
-isolation policy.
+Host Process runs commands on the current macOS, Linux, or Windows host under
+the selected isolation policy.
 
 ```csharp
 using HPD.Agent;
@@ -308,9 +291,10 @@ Hosts commonly combine three independent controls:
 | Sandboxed autonomy | Autoapprove function calls | Enforced | Ask |
 | Full access | Autoapprove function calls | Disabled | Deny or not applicable |
 
-These names are host UX labels. Core uses the independent
-`Security.Approval`, `Security.Sandbox`, capability ceiling, and escape policy
-settings.
+These names are host UX labels. A run chooses `Security.Approval`,
+`Security.Sandbox.Escape`, and a `Workspace`. The host decides what each
+workspace allows, including whether it is isolated: the request passed to
+`WithSandbox(...)`, or returned by its workspace resolver, is the whole policy.
 
 ## Platform Caveats
 
@@ -318,7 +302,7 @@ settings.
 | --- | --- |
 | macOS | Uses Seatbelt through `sandbox-exec` when dependency checks pass. |
 | Linux | Uses bubblewrap, namespaces, and seccomp, with provider-mediated networking when dependencies pass. |
-| Windows | No accepted OS-confined Host Process backend; explicit degraded admission is required. |
+| Windows | AppContainer, for policies within the [Windows limits](host-process-isolation.md#windows-limits). |
 
 Host Containers and virtual machines publish separate capability reports.
 Validate the exact limits of the deployment rather than assuming every backend

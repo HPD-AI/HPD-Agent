@@ -137,7 +137,8 @@ adds a narrow exception to the retry's process policy.
 
 Command permission, automatic function approval, and process isolation are
 independent. Changing `AgentRunConfig.Security.Approval` does not change
-`Security.Sandbox`; configure sandbox isolation and capabilities separately.
+`Security.Sandbox`; the host
+configures isolation with `WithSandbox(...)`.
 See [Sandboxing Overview](../sandboxing/overview.md).
 
 ## Debugging

@@ -31,6 +31,8 @@ Hosted `POST /inputs` answers with the same admission, tagged by `type`, and a c
 
 Work that waits is `queued` instead of `409 ThreadExecutionActive`, and runs after the active turn.
 
+An input that repeats a `ClientInputId` the session already received does not run. It is admitted as `AgentAdmission.Duplicate` (hosted: `duplicate`). The session store keeps the receipts for `SessionStoreOptions.InputReceipts`: seven days and 10,000 per session unless configured.
+
 ## Removed and changed
 
 | Before | After |
@@ -39,6 +41,8 @@ Work that waits is `queued` instead of `409 ThreadExecutionActive`, and runs aft
 | `AgentRunStart.Busy` | `AgentAdmission.Rejected` |
 | `AgentRunStart.NoExecution` for a message that joined the running turn | `AgentAdmission.Joined` |
 | — | `AgentAdmission.Queued`, `AgentAdmission.Interrupted` |
+| A repeated `ClientInputId` ran again | It is `AgentAdmission.Duplicate` and does not run |
+| — | `ISessionStore.RecordInputReceiptAsync`; custom stores implement it. `SessionStoreOptions.InputReceipts` (`InputReceiptRetention`) |
 | `AgentInputResult.Steered` and `AgentInputResult.Rejected` | `AgentInputResult.NotRun`, carrying the run's `AgentAdmission` |
 | `AgentBusyBehavior.Wait` (default) | `Join` (default) or `Queue` |
 | A second agent's input on a busy thread failed with `thread_execution_busy` | It waits for the thread |
@@ -47,5 +51,5 @@ Work that waits is `queued` instead of `409 ThreadExecutionActive`, and runs aft
 | `steered` | `joined` |
 | `AgentInputDisposition` serialized as a number inside `result` | Serialized by name: `accepted`, `no_active_execution`, … |
 | TypeScript `send` returned `{ status, execution }` | `{ admission, execution }`; `execution` is absent while the message is `queued` |
-| C# client `HpdAgentInputSubmissionResult.Disposition`, `ThreadExecutionId`, `StartedAt`, `IsStarted`, `IsSteered` | `Admission` (`HpdAgentAdmission`: `Type`, `ThreadExecutionId`, `StartedAt`, `IsStarted`, `IsJoined`, `IsQueued`) and `Result` |
+| C# client `HpdAgentInputSubmissionResult.Disposition`, `ThreadExecutionId`, `StartedAt`, `IsStarted`, `IsSteered` | `Admission` (`HpdAgentAdmission`: `Type`, `ThreadExecutionId`, `StartedAt`, `ClientInputId`, `IsStarted`, `IsJoined`, `IsQueued`, `IsDuplicate`) and `Result` |
 | Studio `input.submit` result field `disposition` | `admission` |

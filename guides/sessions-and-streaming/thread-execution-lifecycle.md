@@ -55,9 +55,25 @@ var result = await run;
 | `AgentAdmission.Queued` | The run waits behind the active execution. Its own execution appears on the thread's events when it starts. | The run's result. |
 | `AgentAdmission.Joined` | The user message joined the running turn of this execution. | `AgentInputResult.NotRun` with the same admission. |
 | `AgentAdmission.Rejected` | The thread was busy and the run asked not to wait. | `AgentInputResult.NotRun` with the same admission. |
+| `AgentAdmission.Duplicate` | The session already received an input with this `ClientInputId`. | `AgentInputResult.NotRun` with the same admission. |
 | `AgentAdmission.NoExecution` | The input is a control, such as a response or a cancel. | The control's result. |
 
 `Started` faults or cancels when the run ends before it is admitted. `run.Completion` is the result as a `Task<AgentInputResult>` for APIs that take a task. Hosted input submission runs user messages with `Join` and other work with `Queue`: a second compaction on a busy thread answers `queued` and runs after the active turn.
+
+## Retry An Input Safely
+
+Give work a `ClientInputId` when the caller may send it again, for example after a timeout. The session store records each `ClientInputId` the session receives. An input that repeats one does not run: it is admitted as `AgentAdmission.Duplicate`, whichever thread it names, and is not joined into a running turn.
+
+The store remembers receipts for `SessionStoreOptions.InputReceipts`, by default seven days and at most 10,000 per session, oldest first:
+
+```csharp
+var runtime = await new AgentRuntimeBuilder()
+    .WithSessionStore(store, options => options.InputReceipts = new InputReceiptRetention(TimeSpan.FromDays(1), 1_000))
+    .AddAgent("assistant", config)
+    .BuildAsync();
+```
+
+A retry after the window, or after the cap pushed the receipt out, runs again. Inputs without a `ClientInputId`, controls, and work a coordinator assigns are never checked. Deleting the session deletes its receipts. A durable store keeps them across restarts.
 
 ## Send A Message While A Turn Runs
 

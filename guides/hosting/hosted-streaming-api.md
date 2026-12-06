@@ -83,7 +83,7 @@ Accepted input returns `202 Accepted` with the backend-owned run identity:
 
 Observe committed SSE events to render output, completion, errors, and interactive requests. Keep the returned `threadExecutionId` for lifecycle correlation and interruption.
 
-Only one execution runs per thread. A user message sent while a turn runs joins that turn: the admission's `type` is `joined` and its `threadExecutionId` is the running execution. When the running work cannot take the message, such as another agent's turn, the admission is `queued` with the `activeThreadExecutionId` it waits behind, and the message starts the next turn as soon as that work finishes. A message never names a `threadExecutionId`; one that does returns `400 ThreadExecutionIdNotAllowed`. Other work, such as compaction, on a busy thread is `queued` the same way.
+Only one execution runs per thread. A user message sent while a turn runs joins that turn: the admission's `type` is `joined` and its `threadExecutionId` is the running execution. When the running work cannot take the message, such as another agent's turn, the admission is `queued` with the `activeThreadExecutionId` it waits behind, and the message starts the next turn as soon as that work finishes. A message never names a `threadExecutionId`; one that does returns `400 ThreadExecutionIdNotAllowed`. Other work, such as compaction, on a busy thread is `queued` the same way. An input whose `clientInputId` the session already received does not run: its admission is `duplicate`, with that `clientInputId`, so a client can retry a submission whose answer it lost.
 
 ## Estimate Context Usage
 

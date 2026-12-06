@@ -49,6 +49,7 @@ A `CancelInputEvent` with a `ClientInputId` and a `SessionId` records its dispos
 | `AgentInputResult.Steered` and `AgentInputResult.Rejected` | `AgentInputResult.NotRun`, carrying the run's `AgentAdmission` |
 | `AgentBusyBehavior.Wait` (default) | `Join` (default) or `Queue` |
 | A second agent's input on a busy thread failed with `thread_execution_busy` | It waits for the thread |
+| — | Disposing the runtime takes waiting inputs out of the line: they end with `OperationCanceledException` and never start. Running turns still drain for `AgentConfig.Shutdown.GracefulDrainTimeout` |
 | Hosted `/inputs`: other work on a busy thread answered `409 ThreadExecutionActive` | Its admission is `queued` |
 | `InputSubmissionDto(Disposition, ThreadExecutionId, StartedAt, Result, ActiveThreadExecutionId)`; `disposition` was `started`, `steered`, or a control disposition | `InputSubmissionDto(Admission, Result)`; a control is admitted as `noExecution` and its `result` is a `control` result |
 | `steered` | `joined` |

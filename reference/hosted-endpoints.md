@@ -225,7 +225,7 @@ Default hosted content storage is in-memory. Do not assume durability unless the
 SSE sends committed events after the requested applied cursor, catches up to the current head, and remains open for future commits. Every canonical frame has `id: {ThreadSequenceNumber}` as a plain integer, `event: agent-event` for catch-up or `event: live-agent-event` for live deliveries, and the exact serialized event in `data:`. The server accepts `Last-Event-ID` when `after` is absent; comment heartbeats keep quiet streams alive. HTTP clients post any serialized `AgentEvent` envelope implementing `IAgentResponseEvent` to the single `/responses` route. Ordinary response races are typed `200` results rather than HTTP conflicts.
 
 `/inputs` is the only semantic-input mutation route. Every input gets the same checks: an input
-type reserved for the runtime returns `400 InternalInput`, and a missing session, thread, or named
+type reserved for the runtime returns `400 InternalInput`, an input type the runtime does not run returns `400 UnsupportedInput`, and a missing session, thread, or named
 agent returns `404`. The input's `agentId` selects the answering
 agent on the hosted runtime: a code agent, a code-owned subagent, or a stored definition. An input
 that names no agent runs on the default agent; a runtime without one returns `400 AgentIdRequired`.

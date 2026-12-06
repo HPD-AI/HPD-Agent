@@ -57,6 +57,14 @@ public Task OnChannelOpenedAsync(ChannelOpenedContext context, CancellationToken
 
 Input sent while the hook runs waits for it, up to `AgentRuntimeBuilder.WithChannelOpenedTimeout` (5 s by default). A hook that throws reaches `OnErrorAsync` with `ErrorSource.Channel`, and the conversation goes on.
 
+## Answer with a workflow
+
+```csharp
+new ChannelOptions { Binding = new WorkflowBinding("triage") }
+```
+
+Each input is one turn of the conversation thread (`main` by default): the input is written as a user message, the workflow runs with its text, and the run's `Output` is the reply, with no model call. Readers see `TurnStarted`, the reply and `TurnFinished`, as for an agent; node turns arrive as `Other`. A failed run ends the turn with `TurnFailed` (`WorkflowRunFailedException`), and cancelling the turn cancels the run. Approvals arrive as `Request` with Approve and Reject. The turn runs as the runtime's default agent, and the runtime needs the workflow feature at build (`AddWorkflow` or `WithWorkflowStore`).
+
 ## Close a channel
 
 `CloseAsync(reason, cancelTurnsAfter)` ends every reader and completes `Completion`. With no `cancelTurnsAfter` the channel's running turns go on (a bot); `TimeSpan.Zero` cancels them; any other value lets them run that long first. Disposing the runtime closes every channel and drains its turns. A fault in a binding handler or an observation ends the channel: readers throw it and `Completion` faults. A failed turn does not: it is `TurnFailed` output.
@@ -96,3 +104,7 @@ if (context.Channel is { Sender: { } sender } channel && channel.Key.Kind == "sl
 | — | `RespondInputEvent.ResponderId`, stored with the response |
 | A replaying observation opened while a message was streaming lost the message's early text | It reads the message whole |
 | — | `IAgentMiddleware.OnChannelOpenedAsync`, `ChannelOpenedContext`, `ErrorSource.Channel`, `AgentRuntimeBuilder.WithChannelOpenedTimeout` |
+| `ChannelSendContext` was a record a handler read and ran input from itself | A class whose `RunAsync(input)` runs input as the channel's run, so closing the channel cancels it |
+| — | `WorkflowBinding`, `WorkflowRunFailedException`, `ChannelInput.ToUserMessage()` |
+| A package's input could write messages only by running a model turn | `AgentInputContext.CommitMessagesAsync` and `Labels`; an input type returns its user messages from `AgentInputEvent.UserMessages` |
+| Workflow node runs carried only workflow labels | A run a channel turn starts, directly or through a workflow tool, carries `channel.kind` and `channel.key` too |

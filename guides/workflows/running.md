@@ -50,3 +50,7 @@ using var subscription = runtime.Subscribe<AgentEvent>(tracing.Observe);
 ```
 
 Listen to the activity source `WorkflowTracing.SourceName`: a span for each run, with one for each node beneath it.
+
+## Answer a channel
+
+A workflow can answer a platform conversation's messages: see [Answer With A Workflow](../channels/overview.md#answer-with-a-workflow).

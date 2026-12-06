@@ -188,4 +188,5 @@ Live `CompactionEvent` belongs in a diagnostic lane. It is not the durable threa
 - [Thread History And Forking](thread-history-and-forking.md)
 - [Compaction](compaction.md)
 - [Run A Workflow](../workflows/running.md)
+- [Channel Output And Requests](../channels/output-and-requests.md): a platform conversation's events as turns, text and requests
 - [Events Reference](../../reference/events.md)

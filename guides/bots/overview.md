@@ -82,4 +82,6 @@ Bot permission responses should not be described as hosted TUI response-route ca
 
 ## Custom Adapters
 
+To connect a platform conversation to the runtime yourself, by its platform key, see [Runtime Channels](../channels/overview.md).
+
 When a platform package does not exist, use [Custom Bot Adapters And Source Generation](custom-adapters-and-source-generation.md). The generated source handles the repeated adapter dispatch shape and can also emit ASP.NET mapping helpers, but the adapter package still owns auth, signature verification, payload parsing, thread-key design, platform output, and any SDK-specific services.

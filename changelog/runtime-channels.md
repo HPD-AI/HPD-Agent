@@ -1,5 +1,7 @@
 # Runtime channels
 
+The guide is [Runtime Channels](../guides/channels/overview.md).
+
 A channel connects one conversation on a platform, such as a Slack thread or a phone call, to the runtime. The platform's own key finds the session the conversation lives in, so the conversation continues there on every message and after a restart.
 
 ## Open a channel and send to it
@@ -19,7 +21,7 @@ await channel.SendAsync(new ChannelInput
 
 - The first open creates a session and stores the key; later opens reuse it. `ChannelOptions.Session` chooses the session for a key's first open, such as a caller's earlier session.
 - `AttachAsync(key, thread, options)` attaches a channel to a thread your application owns instead.
-- Who answers is read on every send: `Binding`, or `Route` for routing by lookup. Without either, the default agent answers on thread `main`. `ResolveAsync` reports who would answer without sending.
+- Who answers is chosen on every send and never stored: `Binding`, or `Route` for routing by lookup, which is called each time. Without either, the default agent answers on thread `main`. An open channel keeps the options it was opened with, so a changed `Binding` applies from the key's next open, such as after a restart. `ResolveAsync` reports who would answer without sending.
 - Every run a channel starts carries the labels `channel.kind` and `channel.key`.
 - `SayAsync` writes a greeting or announcement, and `ReplaceMessageAsync` replaces an assistant message already written, both on the conversation's thread.
 
@@ -44,11 +46,11 @@ await foreach (var output in channel.ReadOutputAsync(ThreadSetReadStart.After(ch
 - Requests come from anywhere in the channel's scope, with a `ChannelRequestPrompt` that says what to show and builds the response. Answer with `channel.RespondAsync(requestId, prompt.CreateChoiceResponse(choiceId), sender)`. Core describes permission, question, parent question and client tool requests; packages add theirs with `AddRequestPrompt`.
 - `Beginning`, `After(cursor)` or `Live`. Each output's cursor resumes after it; inside a message the cursor stays before the message, so the message is read again whole. A reader that falls behind throws `ThreadSetObservationFellBehindException` and resumes from its cursor; the channel stays open. `CloseAsync` ends every reader.
 - `InterruptAsync(interruptId)` cancels the conversation's running turn. A repeat with the same ID answers with the first result and never cancels a later turn.
-- `GetPendingRequests()` lists the requests open in the channel's scope, for an adapter that attaches or resumes.
+- `GetPendingRequests()` lists the requests open in the channel's scope, each with its prompt (`ChannelPendingRequest`), for an adapter that attaches or resumes.
 
 ## Greet a new conversation
 
-Shared middleware gets `OnChannelOpenedAsync` once per key, when its conversation is first stored and before its first input. It fires again only after a `Persist = false` channel closes.
+Shared middleware gets `OnChannelOpenedAsync` once per key, when its conversation is first stored and before its first input. It fires again only when the key is stored again: after a `Persist = false` channel closes, or after `ChannelStore.RemoveAsync(key)`.
 
 ```csharp
 public Task OnChannelOpenedAsync(ChannelOpenedContext context, CancellationToken ct) =>
@@ -108,3 +110,5 @@ if (context.Channel is { Sender: { } sender } channel && channel.Key.Kind == "sl
 | — | `WorkflowBinding`, `WorkflowRunFailedException`, `ChannelInput.ToUserMessage()` |
 | A package's input could write messages only by running a model turn | `AgentInputContext.CommitMessagesAsync` and `Labels`; an input type returns its user messages from `AgentInputEvent.UserMessages` |
 | Workflow node runs carried only workflow labels | A run a channel turn starts, directly or through a workflow tool, carries `channel.kind` and `channel.key` too |
+| — | `ChannelPendingRequest`; `AgentChannel.GetPendingRequests()` returns it, with the request's prompt |
+| A forked thread's copied events kept the labels of the run that wrote them | Copies drop `channel.kind` and `channel.key`, so a fork of a channel's conversation is not that conversation |

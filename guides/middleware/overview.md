@@ -385,4 +385,6 @@ Do not mutate scheduler-owned session or thread state from tool bodies. Tool fun
 
 Registration order matters. For `Before*` hooks, middleware runs in registration order. For `After*` hooks and error notification, middleware runs in reverse order. Wrapper hooks form nested calls around the model or function body.
 
+Shared middleware also gets `OnChannelOpenedAsync` once when a channel's conversation is first stored; see [Greet A New Conversation](../channels/overview.md#greet-a-new-conversation).
+
 For the full hook-by-hook model, read [Middleware Lifecycle](../../concepts/middleware-lifecycle.md). For writing your own middleware, read [Custom Middleware](custom-middleware.md).

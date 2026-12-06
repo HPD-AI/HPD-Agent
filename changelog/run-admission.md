@@ -11,6 +11,8 @@ A busy thread no longer fails a second agent's input with `thread_execution_busy
 | `Interrupt` | Cancels the running execution, whichever agent runs it, then runs. |
 | `Reject` | Does not run. |
 
+A run that leaves `WhenBusy` unset uses the agent's `AgentConfig.WhenBusy` (default `Join`), which hosted `PATCH /agents/{agentId}` can also set as `whenBusy`.
+
 `run.Started` reports how the run was admitted:
 
 ```csharp
@@ -48,6 +50,7 @@ A `CancelInputEvent` with a `ClientInputId` and a `SessionId` records its dispos
 | — | `ISessionStore.RecordInputReceiptAsync`; custom stores implement it and keep each receipt's `Result`. `SessionStoreOptions.InputReceipts` (`InputReceiptRetention`) |
 | `AgentInputResult.Steered` and `AgentInputResult.Rejected` | `AgentInputResult.NotRun`, carrying the run's `AgentAdmission` |
 | `AgentBusyBehavior.Wait` (default) | `Join` (default) or `Queue` |
+| — | `AgentConfig.WhenBusy`, the agent's default; `AgentRunOptions.WhenBusy` is nullable and overrides it |
 | A second agent's input on a busy thread failed with `thread_execution_busy` | It waits for the thread |
 | — | Disposing the runtime takes waiting inputs out of the line: they end with `OperationCanceledException` and never start. Running turns still drain for `AgentConfig.Shutdown.GracefulDrainTimeout` |
 | Hosted `/inputs`: other work on a busy thread answered `409 ThreadExecutionActive` | Its admission is `queued` |

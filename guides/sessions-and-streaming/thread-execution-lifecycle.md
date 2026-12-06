@@ -26,7 +26,13 @@ One thread runs one execution at a time, whichever agent runs it. What a run doe
 | `Interrupt` | Cancels the running execution, whichever agent runs it, then runs once the thread is free. |
 | `Reject` | Does not run. |
 
-`WhenBusy` is set by the host on `AgentRunOptions`, not on the input, so a remote client cannot interrupt another caller's turn.
+`WhenBusy` is set by the host on `AgentRunOptions`, not on the input, so a remote client cannot interrupt another caller's turn. A run that leaves it unset uses the agent's `AgentConfig.WhenBusy`, which defaults to `Join`:
+
+```csharp
+var support = new AgentConfig { Name = "support", WhenBusy = AgentBusyBehavior.Queue };
+```
+
+Hosted user messages use the agent's default; other hosted work always queues.
 
 ## Start A Run
 

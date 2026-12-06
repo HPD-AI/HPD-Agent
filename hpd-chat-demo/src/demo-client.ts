@@ -589,9 +589,11 @@ export function createDemoAgentClient(): DemoAgentClient {
             .trim() || 'Tell me what this interface is doing.';
           globalThis.setTimeout(() => void answerPrompt(prompt), 120);
           return {
-            disposition: 'started',
-            threadExecutionId: `pending-execution-${runId + 1}`,
-            activeExecution: null,
+            admission: {
+              type: 'started',
+              threadExecutionId: `pending-execution-${runId + 1}`,
+              startedAt: new Date().toISOString(),
+            },
           };
         },
       },

@@ -23,7 +23,13 @@ switch (await run.Started)
 }
 ```
 
-Hosted `POST /inputs` answers `queued` with `activeThreadExecutionId` for work that waits, instead of `409 ThreadExecutionActive`, and the work runs after the active turn.
+Hosted `POST /inputs` answers with the same admission, tagged by `type`, and a control's `result`:
+
+```json
+{ "admission": { "type": "queued", "activeThreadExecutionId": "execution-123" } }
+```
+
+Work that waits is `queued` instead of `409 ThreadExecutionActive`, and runs after the active turn.
 
 ## Removed and changed
 
@@ -36,5 +42,10 @@ Hosted `POST /inputs` answers `queued` with `activeThreadExecutionId` for work t
 | `AgentInputResult.Steered` and `AgentInputResult.Rejected` | `AgentInputResult.NotRun`, carrying the run's `AgentAdmission` |
 | `AgentBusyBehavior.Wait` (default) | `Join` (default) or `Queue` |
 | A second agent's input on a busy thread failed with `thread_execution_busy` | It waits for the thread |
-| Hosted `/inputs`: other work on a busy thread answered `409 ThreadExecutionActive` | It answers `queued` |
-| — | `AgentInputDisposition.Queued`; the TypeScript client's `send` returns `{ status: 'queued', activeExecutionId }` |
+| Hosted `/inputs`: other work on a busy thread answered `409 ThreadExecutionActive` | Its admission is `queued` |
+| `InputSubmissionDto(Disposition, ThreadExecutionId, StartedAt, Result, ActiveThreadExecutionId)`; `disposition` was `started`, `steered`, or a control disposition | `InputSubmissionDto(Admission, Result)`; a control is admitted as `noExecution` and its `result` is a `control` result |
+| `steered` | `joined` |
+| `AgentInputDisposition` serialized as a number inside `result` | Serialized by name: `accepted`, `no_active_execution`, … |
+| TypeScript `send` returned `{ status, execution }` | `{ admission, execution }`; `execution` is absent while the message is `queued` |
+| C# client `HpdAgentInputSubmissionResult.Disposition`, `ThreadExecutionId`, `StartedAt`, `IsStarted`, `IsSteered` | `Admission` (`HpdAgentAdmission`: `Type`, `ThreadExecutionId`, `StartedAt`, `IsStarted`, `IsJoined`, `IsQueued`) and `Result` |
+| Studio `input.submit` result field `disposition` | `admission` |

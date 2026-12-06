@@ -113,7 +113,7 @@ A client that opens on an existing conversation renders its history and then kee
 ```csharp
 await using var observation = runtime.Observe(ThreadSetScope.Session(sessionId));
 
-await foreach (var item in observation.ReadAsync(after: savedCursor))
+await foreach (var item in observation.ReadAsync(ThreadSetReadStart.After(savedCursor)))
 {
     Render(item.Delivery);
     savedCursor = item.Cursor;   // store it to resume later
@@ -127,11 +127,35 @@ Pick the scope:
 | `ThreadSetScope.Session(sessionId)` | Every thread of the session, including threads created while it is read: subagent threads, a workflow run's threads, forks. |
 | `ThreadSetScope.Thread(thread)` | The thread and its descendants, found from the parents threads store. Pass `AgentEventHierarchy.ExactThread` for the thread alone. |
 
-A `ThreadSetCursor` holds a journal position per thread. `item.Cursor` is the position after that event; `ThreadSetCursor.Start` (or `null`) reads from the beginning. `cursor.ToString()` gives a token to store and `ThreadSetCursor.Parse(token)` reads it back. `item.IsLive` is false while history is replayed. Each delivery's `Route` carries the origin thread, the path from the root to it, and the execution id, which places descendant events under the right child.
+A `ThreadSetCursor` holds a journal position per thread. `item.Cursor` is the position after that event. `ReadAsync` starts from `ThreadSetReadStart.Beginning` (the default), `After(cursor)`, or `Live`: only events published after the observation was opened, with nothing replayed. `cursor.ToString()` gives a token to store and `ThreadSetCursor.Parse(token)` reads it back. `item.IsLive` is false while history is replayed. Each delivery's `Route` carries the origin thread, the path from the root to it, and the execution id, which places descendant events under the right child.
 
 Events stay in order within each thread; threads are not interleaved in a promised order. A thread is read at most once per observation, so open a new observation to read again.
 
-To follow only live events, subscribe instead: `runtime.Subscribe(sessionId)` delivers every event of a session as it happens, beside the thread-anchored and global subscriptions. `runtime.GetPendingRequests(sessionId)` lists the requests waiting for an answer across a session's threads.
+A message's text is read once. Live, it arrives as the chunks the model streamed; on replay, as one stored delta.
+
+A slow reader never slows the agents. If a reader falls far enough behind the live events to fill its buffer, reading throws `ThreadSetObservationFellBehindException` once the buffered events have been read. Open a new observation and read it after the exception's `Cursor`; the missed events are replayed from the journal. A message that was streaming when the reader fell behind is replayed in full, so a renderer that showed part of it replaces that part.
+
+```csharp
+while (true)
+{
+    try
+    {
+        await using var observation = runtime.Observe(scope);
+        await foreach (var item in observation.ReadAsync(ThreadSetReadStart.After(savedCursor)))
+        {
+            Render(item.Delivery);
+            savedCursor = item.Cursor;
+        }
+        break;
+    }
+    catch (ThreadSetObservationFellBehindException behind)
+    {
+        savedCursor = behind.Cursor;
+    }
+}
+```
+
+`Subscribe` is for code that only reacts to events as they happen and needs no route or cursor: it pushes events to a handler, or fills a typed inbox, for all events, one thread, a thread hierarchy or a session. Anything that reads routed events, live or replayed, uses `Observe`. `runtime.GetPendingRequests(sessionId)` lists the requests waiting for an answer across a session's threads.
 
 ## Hosted Streams
 

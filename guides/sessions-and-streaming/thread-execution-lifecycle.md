@@ -99,6 +99,31 @@ if (await run.Started is AgentAdmission.Joined joined)
 
 A joined message is committed as an ordinary thread-history message with `AgentMessageSource.Steering`. It does not emit another execution start or finish. When the turn is cancelled or fails before reading joined messages, the agent answers all of them in one follow-up turn.
 
+## Which Inputs A Turn Answers
+
+`THREAD_EXECUTION_STARTED` lists the inputs the turn answers in `Inputs`, one `AgentTurnInput(ClientInputId, AuthorId, AuthorName)` per input, in the order they were sent. A follow-up turn of joined messages lists every one of them. The list is stored with the event, so it survives replay and restarts. A message that joins a turn after it started is not added to that turn's start event.
+
+A message names its sender with `AuthorName` and, for a stable identity, an author ID:
+
+```csharp
+var message = new ChatMessage(ChatRole.User, "Ship it") { AuthorName = "Ada" }.WithAuthorId("user-42");
+var authorId = message.GetAuthorId();
+```
+
+Both are stored with the message. Over HTTP the author ID is the message's `additionalProperties["hpd.message.authorId"]`.
+
+## Say Something Without A Model Call
+
+`SayAsync` writes text to a thread as an assistant message, with no model call: a greeting, an announcement, "one moment while I check". Observers get ordinary text events, and the model sees the message in history on the next turn.
+
+```csharp
+await runtime.SayAsync(new ThreadKey(sessionId, "main"), "Welcome back!");
+```
+
+On the runtime it runs as its own execution on the default agent and waits behind any running turn. Input hooks see it; no turn hooks run. It returns once the message is committed. If an input hook cancels it, nothing is written.
+
+Inside an execution, call `SayAsync` on the context instead: `HookContext`, `FunctionExecutionContext`, `BeforeInputContext` or `AfterInputContext`. The text joins the current execution's output and is committed before the model reply that follows. Text said from a tool is committed when the tool returns, because a message cannot sit between a tool call and its result. If `BeforeInputAsync` says something and then cancels the input, the said text is that input's only output and is still committed. The context's `SayAsync` throws once its execution has ended, and on control inputs such as cancel, which hold no thread lease.
+
 The finish event has exactly one terminal outcome:
 
 | Outcome | Error | Meaning |

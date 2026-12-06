@@ -162,7 +162,7 @@ GET /sessions/{sessionId}/threads/{threadId}/events?after=0
 Accept: text/event-stream
 ```
 
-The same stream catches up every committed event after the cursor and then remains attached for future commits. Each event includes its journal sequence number as the SSE id:
+The same stream catches up every committed event after the cursor and then remains attached for future commits. Each event's SSE id is the cursor after it. On a single thread that is its journal sequence number:
 
 ```text
 id: 43
@@ -172,7 +172,9 @@ data: {"event":{"version":"1.0","type":"TEXT_DELTA","threadSequenceNumber":43,"t
 
 Historical catch-up uses `agent-event`; live deliveries use `live-agent-event`. In both cases the data is the delivery envelope: read `event` as the domain event and `route` as its immutable origin/path attribution.
 
-Process events serially and advance the applied cursor only after the consumer applies `event` successfully. `observedCursor` classifies the initial catch-up boundary; it must never overwrite the applied cursor. On EOF or a connection error, reconnect with the last applied sequence number. The server also accepts `Last-Event-ID` when `after` is absent. Comment heartbeats can be ignored. If observation fails after SSE headers are committed, the server closes the stream; it never fabricates an uncommitted error `AgentEvent`.
+`hierarchy=ThreadAndDescendants` also replays and follows the thread's descendants: subagent threads and a workflow run's threads. Once a descendant has events, the id is an opaque token holding a position per thread. Store it as a string and send it back unchanged; do not parse it. Compare an event's `threadSequenceNumber` with the position of its own thread, `route.origin`, not the anchor's.
+
+Process events serially and advance the applied cursor only after the consumer applies `event` successfully. `observedCursor` classifies the initial catch-up boundary; it must never overwrite the applied cursor. On EOF or a connection error, reconnect with the last applied id. The server also accepts `Last-Event-ID` when `after` is absent. Comment heartbeats can be ignored. If observation fails after SSE headers are committed, the server closes the stream; it never fabricates an uncommitted error `AgentEvent`.
 
 Semantic inputs use `/inputs`, interactive responses use `/responses`, and committed thread observation uses SSE. See [Hosted Lifecycle And Recovery](hosted-lifecycle-and-recovery.md) for the complete recovery contract.
 

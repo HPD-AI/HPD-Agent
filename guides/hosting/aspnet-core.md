@@ -382,7 +382,7 @@ Each thread has one active execution at a time, owned through the session store'
 controller. A user message sent to a busy thread joins the running turn or starts the next one;
 other work on a busy thread returns `409 ThreadExecutionActive`.
 
-Hosted clients should load `/state` to restore `activeExecution` and `pendingRequests`, then open `/events?after={sequence}`. A client without local projection starts at sequence zero and rebuilds the complete conversation incrementally. See [Hosted Lifecycle And Recovery](hosted-lifecycle-and-recovery.md).
+Hosted clients should load `/state` to restore `activeExecution` and `pendingRequests`, then open `/events?after={cursor}`. A client without local projection starts at zero and rebuilds the complete conversation incrementally. See [Hosted Lifecycle And Recovery](hosted-lifecycle-and-recovery.md).
 
 ## Related Pages
 

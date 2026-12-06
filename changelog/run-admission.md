@@ -33,6 +33,8 @@ Work that waits is `queued` instead of `409 ThreadExecutionActive`, and runs aft
 
 An input that repeats a `ClientInputId` the session already received does not run. It is admitted as `AgentAdmission.Duplicate` (hosted: `duplicate`). The session store keeps the receipts for `SessionStoreOptions.InputReceipts`: seven days and 10,000 per session unless configured.
 
+A `CancelInputEvent` with a `ClientInputId` and a `SessionId` records its disposition, and a repeat answers with the first one.
+
 ## Removed and changed
 
 | Before | After |
@@ -42,7 +44,8 @@ An input that repeats a `ClientInputId` the session already received does not ru
 | `AgentRunStart.NoExecution` for a message that joined the running turn | `AgentAdmission.Joined` |
 | — | `AgentAdmission.Queued`, `AgentAdmission.Interrupted` |
 | A repeated `ClientInputId` ran again | It is `AgentAdmission.Duplicate` and does not run |
-| — | `ISessionStore.RecordInputReceiptAsync`; custom stores implement it. `SessionStoreOptions.InputReceipts` (`InputReceiptRetention`) |
+| A repeated `CancelInputEvent` answered `NoActiveExecution` once the first had landed | With a `ClientInputId`, it answers with the first cancel's disposition |
+| — | `ISessionStore.RecordInputReceiptAsync`; custom stores implement it and keep each receipt's `Result`. `SessionStoreOptions.InputReceipts` (`InputReceiptRetention`) |
 | `AgentInputResult.Steered` and `AgentInputResult.Rejected` | `AgentInputResult.NotRun`, carrying the run's `AgentAdmission` |
 | `AgentBusyBehavior.Wait` (default) | `Join` (default) or `Queue` |
 | A second agent's input on a busy thread failed with `thread_execution_busy` | It waits for the thread |

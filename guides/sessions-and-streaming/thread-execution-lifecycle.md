@@ -176,6 +176,8 @@ var result = await runtime.RunAsync(new CancelInputEvent
 
 The result is `AgentInputResult.Control` carrying the disposition. Cancellation is accepted as soon as the execution's token is cancelled; to wait until the execution has ended, call `runtime.Executions.WaitForFinishAsync(thread, activeExecutionId)`. A `CancelInputEvent` targets exactly one thing: an execution (`SessionId`, `ThreadId`, `ThreadExecutionId`) or a runtime-owned operation (`OperationId`). Naming both, or neither, is rejected with `ArgumentException`. The awaited run that was cancelled observes `OperationCanceledException`.
 
+A cancel that may be retried, for example after a timeout, sets a `ClientInputId`. A repeat answers with the first cancel's disposition, so a retry after the first cancel landed is `Accepted`, not `NoActiveExecution`. The session store keeps the dispositions as it keeps the inputs it received (see [Retry An Input Safely](#retry-an-input-safely)). Repeating a cancel never stops anything else, because it names one execution or operation.
+
 Cancellation compares the requested id with the current live execution before dispatching:
 
 | `AgentInputDisposition` | Meaning |

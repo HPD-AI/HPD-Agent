@@ -46,6 +46,21 @@ await foreach (var output in channel.ReadOutputAsync(ThreadSetReadStart.After(ch
 - `InterruptAsync(interruptId)` cancels the conversation's running turn. A repeat with the same ID answers with the first result and never cancels a later turn.
 - `GetPendingRequests()` lists the requests open in the channel's scope, for an adapter that attaches or resumes.
 
+## Greet a new conversation
+
+Shared middleware gets `OnChannelOpenedAsync` once per key, when its conversation is first stored and before its first input. It fires again only after a `Persist = false` channel closes.
+
+```csharp
+public Task OnChannelOpenedAsync(ChannelOpenedContext context, CancellationToken ct) =>
+    context.SayAsync("Hi! I'm the support assistant.", ct).AsTask();
+```
+
+Input sent while the hook runs waits for it, up to `AgentRuntimeBuilder.WithChannelOpenedTimeout` (5 s by default). A hook that throws reaches `OnErrorAsync` with `ErrorSource.Channel`, and the conversation goes on.
+
+## Close a channel
+
+`CloseAsync(reason, cancelTurnsAfter)` ends every reader and completes `Completion`. With no `cancelTurnsAfter` the channel's running turns go on (a bot); `TimeSpan.Zero` cancels them; any other value lets them run that long first. Disposing the runtime closes every channel and drains its turns. A fault in a binding handler or an observation ends the channel: readers throw it and `Completion` faults. A failed turn does not: it is `TurnFailed` output.
+
 ## Where keys are stored
 
 The runtime keeps each key's scope, its aliases and a checkpoint in an `IChannelStore`, in memory by default. Keep conversations across restarts with:
@@ -55,7 +70,7 @@ builder.WithChannelStore("./data/channels");     // files; several processes may
 services.AddHpdBaseChannelStore();                // HPD Base
 ```
 
-A session or thread belongs to at most one channel. A second key that asks for it is refused with `ChannelScopeInUseException` (code `channel_session_in_use`).
+A session or thread belongs to at most one channel, and a session is either one session channel's or split among thread channels, one per thread. A key that asks for a scope in use is refused with `ChannelScopeInUseException` (code `channel_session_in_use`), which names the key in the way and the scope it holds.
 
 ## The channel in tools and middleware
 
@@ -80,3 +95,4 @@ if (context.Channel is { Sender: { } sender } channel && channel.Key.Kind == "sl
 | — | `FunctionExecutionContext.Labels`, the run's labels |
 | — | `RespondInputEvent.ResponderId`, stored with the response |
 | A replaying observation opened while a message was streaming lost the message's early text | It reads the message whole |
+| — | `IAgentMiddleware.OnChannelOpenedAsync`, `ChannelOpenedContext`, `ErrorSource.Channel`, `AgentRuntimeBuilder.WithChannelOpenedTimeout` |

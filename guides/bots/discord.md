@@ -1,18 +1,19 @@
 # Discord Bots
 
-Discord has two useful entry points. Interaction webhooks handle pings, slash commands, buttons, modals, and autocomplete. Gateway mode is required for regular message and reaction events.
+Discord has two useful entry points. Interaction webhooks handle pings, slash commands, buttons, modals, and autocomplete. Gateway mode is required for regular message and reaction events. Each Discord thread, direct message, or channel used through slash commands is one [runtime channel](../channels/overview.md): its messages continue one HPD conversation, also after a restart. How every bot adapter works is in the [Bots Overview](overview.md).
 
 ## Quick Start
 
 ```csharp
 using HPD.Agent.Bots.Discord;
+using HPD.Agent.Channels;
 
 builder.Services.AddDiscordBot(options =>
 {
     options.PublicKey = builder.Configuration["Discord:PublicKey"]!;
     options.BotToken = builder.Configuration["Discord:BotToken"]!;
     options.ApplicationId = builder.Configuration["Discord:ApplicationId"]!;
-    options.AgentId = builder.Configuration["Agent:Id"] ?? "support-agent";
+    options.Binding = new ChannelBinding.Agent("support-agent");
     options.GatewayToken = builder.Configuration["Discord:GatewayToken"];
     options.GatewayForwardUrl = builder.Configuration["Discord:GatewayForwardUrl"];
 }, registerInfrastructure: true);
@@ -22,7 +23,7 @@ var app = builder.Build();
 app.MapDiscordWebhook("/discord/interactions");
 ```
 
-`AgentId` is the HPD agent definition Discord should invoke.
+`Binding` names who answers: an agent by its id, or a workflow. Without it, the runtime's default agent answers.
 
 ## Discord App Setup
 
@@ -44,12 +45,16 @@ For Gateway message handling, enable the intents your app needs. Message-based H
 | `PublicKey` | Yes | Verifies Discord interaction signatures. |
 | `BotToken` | Yes | Used for follow-up messages and Discord API calls. |
 | `ApplicationId` | Yes | Discord application id. |
-| `AgentId` | Yes | HPD agent definition to run. |
+| `Binding` / `Route` | Optional | Who answers. Without either, the default agent. |
+| `Session` | Optional | Chooses the session a new conversation opens. |
+| `WhenBusy` | Optional | What a message does while a turn runs; the agent's setting (`Join`) when null. |
+| `IdleTimeout` | Optional | A quiet conversation's channel closes after this long; 15 minutes. |
 | `GatewayToken` | Gateway only | Enables the hosted Gateway service. Often the same value as `BotToken`. |
 | `GatewayForwardUrl` | Gateway only | Absolute public URL for the mapped interaction endpoint. |
 | `GatewaySessionDuration` | Optional | Gateway session lifetime. |
 | `MentionRoleIds` | Optional | Role ids that should trigger the bot when mentioned. |
-| `StreamingDebounceMs` | Optional | Controls output edit cadence. |
+
+Streamed text is edited at most every 1000 ms. Change it with `services.Configure<BotStreamingOptions>("discord", o => o.EditInterval = ...)`.
 
 ## Gateway Mode
 
@@ -62,11 +67,38 @@ options.GatewayForwardUrl = "https://your-domain/discord/interactions";
 
 Use Gateway when you want normal messages, role mentions, or reaction-style events. Slash commands and interaction callbacks do not require Gateway.
 
-## Runtime Behavior
+## Conversations
 
-Slash commands are deferred and streamed by editing the interaction response. Gateway mentions can create or reuse a Discord thread and bind it to the HPD session. Discord cards render as embeds with buttons or link buttons.
+The conversation's key is `discord` / `{guild}:{channel}:{thread}`, with `@me` as the guild of a direct message and an empty thread outside threads:
 
-Discord permission requests are currently not an approval-button flow. Do not promise interactive permission approval for Discord until the adapter implements it.
+- A mention in a thread is that thread's conversation.
+- A mention in a direct message is the direct message's conversation.
+- A mention at the top level of a server channel starts a thread from the message, and the turn answers there. Discord gives that thread the message's ID, so later mentions in the thread continue the same conversation.
+- A slash command is the conversation of the thread or channel it was used in.
+
+Each mention is sent with `ClientInputId` `discord:{message id}`, and each slash command with `discord:i:{interaction id}`, so a redelivered event is answered once.
+
+Attachments are not downloaded: their file names and links are added to the message's text.
+
+The adapter answers Discord at once and does the rest after the response; a slash command is deferred, which Discord shows as the bot thinking.
+
+## Replies
+
+A turn started by a mention posts a `...` placeholder and edits it as text streams. A turn started by a slash command edits the command's deferred response instead; its later messages are posted as follow-ups, each once, complete. Long text continues in new messages of at most 2,000 characters. When the turn ends, a stopped turn says `(stopped)`, a failed one shows the error's code, and a turn with no text says `(no reply)`.
+
+A message sent while a turn runs joins it (the default `WhenBusy`) and gets a 👀 reaction instead of a reply of its own; with `WhenBusy = Queue` it waits for the next turn and gets the same reaction. A slash command that joins or queues gets a short reply instead, since every interaction must be answered. With `Reject`, the sender is told the bot is busy.
+
+There is no Stop button on Discord yet.
+
+Cards are posted as embeds with buttons or link buttons, after the text.
+
+## Requests
+
+Requests cannot be answered from Discord yet. Each request, such as a tool permission or a question, is posted as text: its title, detail and questions, and a line saying the agent is waiting for an answer that can't be given from Discord. The request stays pending until it is answered elsewhere, such as from your own code with `DiscordBot.Channels.RespondAsync`, or until it ends; its message then says how it closed.
+
+## Your Own Code
+
+`DiscordBot.Channels` is the bot's `BotChannels`. Use it to open a conversation, send to it, answer a request, or stop its turn from your own code, with keys built as above. Events the bot does not handle itself are raised for you: `OnButtonClick`, `OnModalSubmit`, `OnReaction` and `OnAutocomplete`.
 
 ## Troubleshooting
 
@@ -75,3 +107,5 @@ Discord permission requests are currently not an approval-button flow. Do not pr
 | Endpoint verification fails | `Discord:PublicKey` is wrong or the request body/signature is not preserved. |
 | Slash commands work but messages do not | Gateway is not configured, intents are missing, or Message Content Intent is disabled. |
 | Gateway starts but no events reach HPD | `GatewayForwardUrl` is missing, wrong, private, or not mapped to `MapDiscordWebhook(...)`. |
+| A top-level mention gets no answer | The bot lacks Create Public Threads or Send Messages in Threads in that channel. |
+| Bot answers in a new conversation after a restart | The runtime keeps channels in memory; configure a durable channel store. |

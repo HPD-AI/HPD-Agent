@@ -1,8 +1,8 @@
 # Bots Overview
 
-HPD bot adapters connect platform messages to HPD agent sessions and threads. Use the bot packages when you want Slack, Discord, Telegram, WhatsApp, or Teams to drive the same hosted HPD agent runtime that your HTTP and UI surfaces use.
+HPD bot adapters connect platform conversations to the hosted HPD runtime through [runtime channels](../channels/overview.md). Use the bot packages when you want Slack, Discord, Telegram, WhatsApp, or Teams to drive the same runtime that your HTTP and UI surfaces use.
 
-Start with [Platform Setup](platform-setup.md) when you are wiring a real bot. Use this page when you want to understand how all adapters map platform conversations into HPD sessions.
+Start with [Platform Setup](platform-setup.md) when you are wiring a real bot. Use this page to understand what every adapter does with a platform conversation.
 
 Provider pages:
 
@@ -16,47 +16,94 @@ Provider pages:
 
 ```text
 platform event, update, interaction, or activity
-  -> platform-specific thread key
-  -> PlatformSessionMapper.ResolveAsync(platformKey)
-  -> HPD sessionId + threadId
-  -> HPDAgentHost.Runtime, the hosted AgentRuntime
-  -> runtime.RunAsync(...) with the adapter's AgentId in that session and thread scope
-  -> platform-specific streaming/output callbacks
+  -> acknowledged at once (the platform's deadline, such as Slack's 3 seconds)
+  -> ChannelKey for the conversation, ChannelInput with a ClientInputId from the platform's message ID
+  -> BotChannels.SendAsync: opens the conversation's channel and sends the input
+  -> admission: started, joined into the running turn, queued, or refused
+  -> one long-lived reader per conversation over the channel's output
+  -> the adapter's IBotChannelRenderer: placeholder, streamed text, cards, requests, end of turn
 ```
 
-The platform adapter owns incoming transport details. HPD owns the agent run, session, thread, event stream, tools, and middleware behavior.
+The adapter owns the platform: transport, signature checks, payload parsing, keys and platform messages. The runtime owns the conversation: which session it lives in, who answers, turns, requests, tools and middleware. `BotChannels` in `HPD-Agent.Bots.Abstractions` is the shared part in between, the same for every platform.
 
-Adapters run on the hosted runtime registered with `AddHPDAgentRuntime(...)`. They resolve the unkeyed `HPDAgentHost` (the first registered runtime) from dependency injection and use its one `AgentRuntime` (`host.Runtime`) for every platform conversation, so bot traffic shares stores, middleware, and agent definitions with the HTTP and UI surfaces. See [The Runtime And Its Agents](../../concepts/runtime-and-agents.md).
+Adapters use the hosted runtime registered with `AddHPDAgentRuntime(...)`. They resolve the unkeyed `HPDAgentHost` from dependency injection and use its `AgentRuntime` for every conversation, so bot traffic shares stores, middleware, and agent definitions with your other surfaces. See [The Runtime And Its Agents](../../concepts/runtime-and-agents.md).
 
-Most hosted examples use ASP.NET because webhooks are the common deployment shape. The adapter core is transport-neutral: generated adapters implement `IBotAdapter.HandleAsync(BotInboundEnvelope, ...)`, and the ASP.NET route is a generated bridge that converts `HttpContext` into that envelope. Polling, socket, worker, or custom hosts can dispatch the same adapter without making the bot logic depend on ASP.NET.
+The adapter core is transport-neutral: generated adapters implement `IBotAdapter.HandleAsync(BotInboundEnvelope, ...)`, and the ASP.NET route is a generated bridge. Polling, socket, worker, or custom hosts dispatch the same adapter.
 
-## Platform Keys
+## Conversations
 
-A platform key is an opaque string that identifies a conversation thread from the platform's point of view. Examples include a Slack channel and thread timestamp, a Discord interaction/thread identity, a Telegram chat/topic identity, a WhatsApp phone/user pair, or a Teams conversation identity.
+Each platform conversation is one channel, found by its `ChannelKey`: a kind, such as `slack`, and the platform's own value, such as a team, channel and thread timestamp. The runtime maps the key to the session the conversation lives in, so it continues there on every message and after a restart. The mapping is in the runtime's channel store; configure a durable one with `WithChannelStore(...)` so conversations survive a restart (see [Keep Conversations Across Restarts](../channels/overview.md#keep-conversations-across-restarts)).
 
-`PlatformSessionMapper` maps that key to an HPD session and thread. It takes the `HPDAgentHost` and works against the hosted runtime's session store. On a miss, it creates a session through `host.Runtime`, which also creates the default `main` thread. The platform packages register it; a custom host registers it with `services.TryAddPlatformSessionMapper()`.
+Every input carries a `ClientInputId` made from the platform's message ID, such as `slack:{channel}:{ts}`. A platform that delivers one message twice, or as two events, gets it admitted once: the second send returns `AgentAdmission.Duplicate`.
 
-The mapper stores the primary key in session metadata as `platformKey`. It can also bind aliases through `platformKeyAliases` when a platform changes thread identity after the initial message.
+| Platform | Conversation key | `ClientInputId` |
+| --- | --- | --- |
+| Slack | `slack` / `{team}:{channel}:{thread_ts}` | `slack:{channel}:{ts}`, or `slack:cmd:{trigger_id}` for a slash command |
+| Discord | `discord` / `{guild}:{channel}:{thread}` | `discord:{message id}`, or `discord:i:{interaction id}` for a slash command |
+| Telegram | `telegram` / `{chat}:{topic}` | `telegram:{chat}:{message_id}` |
+| WhatsApp | `whatsapp` / `{phone_number_id}:{wa_id}` | `whatsapp:{wamid}` |
+| Teams | `teams` / `{conversation id}` | `teams:{conversation id}:{activity id}` |
 
-## Scaling Caveat
+## Who Answers
 
-The current mapper searches existing sessions by listing session ids and loading each session to compare metadata. That is O(n) over sessions. This is acceptable for low-volume deployments and early integrations, but high-volume bots should plan for a secondary index, cache, or store-level lookup before relying on this path at scale.
+Every bot config derives from `BotChannelConfig`:
 
-## Agent Selection
+| Setting | Meaning |
+| --- | --- |
+| `Binding` | Who answers, such as `new ChannelBinding.Agent("support")` or a workflow binding. |
+| `Route` | A function that picks the binding per conversation, called on every send. Use it instead of `Binding` to route by lookup. |
+| `Session` | Chooses the session a conversation's first message opens, such as a user's earlier session. |
+| `WhenBusy` | What a message does while a turn runs. Null uses the agent's own setting, which is `Join` by default. |
+| `IdleTimeout` | A conversation with nothing running closes its channel after this long (15 minutes) and reopens on its next message. |
 
-Platform configuration resolves an HPD agent id. That id selects the agent that answers on the hosted runtime: the default agent's id or a definition the runtime knows, such as a stored definition.
+With neither `Binding` nor `Route`, the runtime's default agent answers on thread `main`. These map onto `ChannelOptions`; see [Choose Who Answers](../channels/overview.md#choose-who-answers).
 
-Keep this separate from the platform thread key:
+## Messages While A Turn Runs
 
-- the platform key identifies the user conversation
-- the agent id identifies which HPD agent should answer
-- the session id and thread id identify the persisted HPD conversation path
+A turn replies to the first message it answers. With the default `WhenBusy = Join`, a message sent while a turn runs joins that turn: the agent reads it before its next model request, and the message gets an acknowledgement instead of a reply of its own. With `Queue` it waits and is answered by the next turn. With `Reject` its sender is told the agent is busy.
 
-Most concrete adapters require `AgentId` in their config. That value should name the agent definition you want the platform to invoke, not the platform app id, bot user id, or channel id.
+| Platform | A joined or queued message gets |
+| --- | --- |
+| Slack | An :eyes: reaction when joined, :hourglass_flowing_sand: when queued. |
+| Discord, Telegram, WhatsApp | A 👀 reaction; a Discord slash command gets a short reply instead, since every interaction must be answered. |
+| Teams | Nothing: a joined message is answered by the running turn's stream. |
+
+Each adapter passes a reply target with each message: where a turn that message starts should reply, such as an interaction token. `BotChannels` keeps a bounded map from `ClientInputId` to reply target, and a turn uses the target of the first input in its `TurnStarted.Inputs`.
+
+## Streaming
+
+A turn posts a placeholder, then shows its text as it streams. Edits are throttled, not debounced: the first piece of text is shown at once, then at most one edit per interval while text keeps coming, and the final text when the message completes.
+
+| Platform | Edit interval |
+| --- | --- |
+| Slack, Telegram | 500 ms |
+| Discord | 1000 ms |
+| WhatsApp | None: no placeholder, and each message is sent once, complete |
+| Teams | Every piece of text, appended to Teams' native stream |
+
+The interval comes from the adapter's `[HpdStreaming]` attribute and is registered as the named `BotStreamingOptions` for the platform. Change it with `services.Configure<BotStreamingOptions>("slack", o => o.EditInterval = TimeSpan.FromSeconds(1))`; a null interval shows each message once, complete.
+
+On Slack the placeholder carries a Stop button, which calls `BotChannels.InterruptAsync` for its turn; the turn ends as cancelled. The other platforms have no Stop button yet; your own code can call `InterruptAsync`.
+
+## Requests And Cards
+
+Every request a conversation raises is shown from its `ChannelRequestPrompt`: tool permissions, questions, a subagent's questions and client-tool calls, and requests of other packages that register a prompter. A choice the user picks is answered with `BotChannels.RespondAsync`, answers to questions with `BotChannels.AnswerAsync`, and the runtime records who answered. A request that cannot be answered from the platform, or that no prompter knows, is shown without answer controls. When a request closes, answered here or elsewhere, expired or cancelled, its message says so. See [Channel Output And Requests](../channels/output-and-requests.md#answer-a-request).
+
+| Platform | Answer controls |
+| --- | --- |
+| Slack | Every request: buttons per choice, and a form for questions. |
+| Teams | Tool permissions, as an Adaptive Card with a button per choice. Other requests are shown as text. |
+| Discord, Telegram, WhatsApp | None yet: each request is posted as text saying it can't be answered from the platform, and stays pending until it is answered elsewhere, such as from your own code, or ends. |
+
+A card (`CardContentEvent`) is posted as a new message, after the text that was streaming when it arrived.
+
+## Restarts
+
+Each conversation's reader writes a checkpoint to the channel store as turns, messages and requests end. A conversation reopened after a restart is read from its checkpoint: what ran while the bot was down is shown once, and a turn that was running finishes in the placeholder it posted before the restart. The first conversation a bot opens also reopens every conversation whose checkpoint shows a running turn or an open request.
 
 ## Adapter Packages
 
-The concrete packages provide hand-written setup extensions around the generated adapter registration:
+The concrete packages provide setup extensions around the generated registration:
 
 - Slack: `AddSlackBot(...)`, `MapSlackWebhook(...)`, optional `AddSlackOAuth(...)`, optional Socket Mode with `AppToken`.
 - Discord: `AddDiscordBot(...)`, `MapDiscordWebhook(...)`, optional Gateway forwarding.
@@ -64,24 +111,8 @@ The concrete packages provide hand-written setup extensions around the generated
 - WhatsApp: `AddWhatsappBot(...)`, `MapWhatsappWebhook(...)`.
 - Teams: `builder.AddTeamsBot(...)`, `app.MapTeamsBot()`.
 
-Prefer these package extensions over the bare generated overloads because they register platform HTTP clients, API clients, format converters, socket or polling services, registry providers, and other infrastructure.
-
-## Streaming Runner
-
-Adapters can use `BotStreamingRunner` to run an agent and send output back through platform callbacks. The runner takes the `HPDAgentHost`, claims the platform thread so only one adapter stream runs per platform thread at a time, subscribes to the thread's events on the hosted runtime, runs the scoped input with the configured `AgentId`, and releases the claim when the run finishes. When another adapter stream already holds the thread, `RunAsync` returns `false` instead of starting a second one.
-
-The shared output callbacks cover text deltas, final text, cards, and permission requests. Each platform still decides how those primitives become platform-native messages, edits, cards, buttons, or no-op behavior.
-
-## Permission Caveats
-
-Do not assume every platform has the same approval UX.
-
-Current platform behavior is uneven. Some adapters may render interactive approval controls, while others may deny permission requests automatically or use platform-specific action handling. Platform button responses are only meaningful while the corresponding agent run is still waiting for the response.
-
-Bot permission responses should not be described as hosted TUI response-route calls. They are handled through the bot adapter and active agent runtime path, not by posting to the hosted TUI's HTTP response route.
+Prefer these extensions over the bare generated overloads: they register platform HTTP clients, API clients, format converters, socket or polling services and registry providers.
 
 ## Custom Adapters
 
-To connect a platform conversation to the runtime yourself, by its platform key, see [Runtime Channels](../channels/overview.md).
-
-When a platform package does not exist, use [Custom Bot Adapters And Source Generation](custom-adapters-and-source-generation.md). The generated source handles the repeated adapter dispatch shape and can also emit ASP.NET mapping helpers, but the adapter package still owns auth, signature verification, payload parsing, thread-key design, platform output, and any SDK-specific services.
+To write an adapter for another platform, see [Custom Bot Adapters And Source Generation](custom-adapters-and-source-generation.md). To connect a conversation to the runtime without the bot packages, use [Runtime Channels](../channels/overview.md) directly.

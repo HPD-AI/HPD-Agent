@@ -120,9 +120,37 @@ Both are stored with the message. Over HTTP the author ID is the message's `addi
 await runtime.SayAsync(new ThreadKey(sessionId, "main"), "Welcome back!");
 ```
 
-On the runtime it runs as its own execution on the default agent and waits behind any running turn. Input hooks see it; no turn hooks run. It returns once the message is committed. If an input hook cancels it, nothing is written.
+On the runtime it runs as its own execution and always waits behind any running turn. Input hooks see it; no turn hooks run. It returns once the message is committed. If an input hook cancels it, nothing is written. It runs on the default agent unless you name one, and `options` gives its events their labels and event root:
+
+```csharp
+await runtime.SayAsync(
+    thread,
+    "Your order has shipped.",
+    new AgentRunOptions { Labels = new Dictionary<string, string> { ["source"] = "orders" } },
+    agentId: "support");
+```
 
 Inside an execution, call `SayAsync` on the context instead: `HookContext`, `FunctionExecutionContext`, `BeforeInputContext` or `AfterInputContext`. The text joins the current execution's output and is committed before the model reply that follows. Text said from a tool is committed when the tool returns, because a message cannot sit between a tool call and its result. If `BeforeInputAsync` says something and then cancels the input, the said text is that input's only output and is still committed. The context's `SayAsync` throws once its execution has ended, and on control inputs such as cancel, which hold no thread lease.
+
+## Replace A Message
+
+`ReplaceMessageAsync` replaces a message already written, such as the part of a spoken reply the caller actually heard. The replacement keeps the message's ID, the model sees it in history on the next turn, and observers get `ThreadMessageReplacedEvent`. Like `SayAsync`, it runs as its own execution, waits behind any running turn, and takes `options` and `agentId`.
+
+```csharp
+await runtime.ReplaceMessageAsync(
+    thread,
+    messageId,
+    new ChatMessage(ChatRole.Assistant, "Your order shipped on Monday"),
+    reason: "heard");
+```
+
+The replacement is the whole message, so give it the role it keeps. An ID the thread does not have throws `ThreadMessageNotFoundException`.
+
+## Choose A Message's ID
+
+A user message keeps a `MessageId` you set, for example to tie a live caption to the stored message. An ID already on the thread is refused with `ThreadMessageExistsException` before anything is written. To resend an input safely, repeat its `ClientInputId` instead: the repeat is admitted as a duplicate.
+
+## How An Execution Ends
 
 The finish event has exactly one terminal outcome:
 

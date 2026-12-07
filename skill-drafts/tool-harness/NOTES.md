@@ -181,6 +181,98 @@ Resilience (`WithRetry`, `WithFunctionTimeout`) is configured on the agent defin
 
 ---
 
+## 6. `FunctionExecutionContext`: what a tool body can reach
+
+Source: `HPD-Agent/Middleware/FunctionExecutionContext.cs` (+ `SubAgents/ChildClientResolution.cs`).
+Add it as a method parameter; HPD fills it and hides it from the schema.
+Asking for `HookContext`, `AgentContext`, `AgentLoopState`, `IEventCoordinator`,
+`IEventFlowRegistry` or `ToolResultMetadata` directly is error `HPD020`.
+
+**Design rule:** it is deliberately narrow. No `AgentContext`, `HookContext`,
+`UpdateState`, or mutable session/thread. A tool *reads* state and *requests*
+things; mutating loop state belongs to middleware.
+
+### Identity: where am I?
+`AgentName`, `ConversationId`, `SessionId`, `ThreadId`, `TraceId`, `ThreadExecutionId`,
+`FunctionCallId`, `FunctionName`, `BatchId`, `ToolCallIndex`, `Invocation`
+(all from the immutable `InvocationSnapshot`). Use them for logging, idempotency
+keys, and correlating external work.
+
+### How was I called?
+- `InvocationMode` (`ResolvedFunctionInvocation`): effective `Mode`, `Policy`,
+  `Handling`, model-`RequestedMode`, selected `Action`, validated action.
+- `ResolvedInvocationMode`: `Synchronous` or `Background`; what a `ToolBody` function branches on.
+- `ResolvedAction`: the action discriminator for an action-union function.
+
+### Am I authorized? (defense in depth)
+`Permission` (`FunctionExecutionPermission`):
+- `IsRequired`, `IsApproved`, `Grant` (`FunctionPermissionGrant`)
+- `DemandApproved()`, `DemandAuthority("debug/launch")`, `DemandPolicy(id)`: throw unless the grant matches.
+
+Middleware already enforced permission before the body ran. Sensitive tools re-check
+inside (the Coding `debug` tool checks the grant's call id, function and action).
+
+### Configuration and run input
+- `RunConfig` (`AgentRunConfig`): the caller's run settings, including
+  `RunConfig.Context.Properties` for app data passed for one run.
+- `ComponentConfig`: this harness's per-run config binding. The context implements
+  `IConfigContext`, which is what `configuration.For(context)` reads.
+- `SubAgentRunConfigs`: targeted config for subagents called during this input.
+
+### Services and resources
+- `Services`: the runtime's `IServiceProvider`.
+- `GetAgentResource<T>()`: an agent-owned resource (`[ToolHarnessAgentResource]`).
+  Shared across calls, disposed with the agent; **never dispose it yourself**.
+- `RuntimeCapabilities`: registry of runtime features (`TryGet<T>`).
+- `GetAgentRuntime()`: the `AgentRuntime` running this agent (null outside a runtime).
+- `ResolveChildClientsAsync(agentId, requested, inheritance)`: borrow this agent's
+  model clients for another runtime agent a tool runs (as subagents do).
+- `ContentStore`: the content store (null in a background operation projection).
+
+### Read agent state
+- `Analyze(state => ...)`: read-only look at a loop-state snapshot (iteration,
+  middleware state). No writes.
+
+### Talk to the outside: events
+- `PublishAsync(evt)`: durable when there is a session and thread (stored in
+  thread history), otherwise live.
+- `PublishLiveAsync(evt)`: live only, never stored (progress ticks).
+- `TryPublishAsync(evt)`: returns `false` instead of throwing when no event coordinator is present.
+- All three stamp trace, session, thread and execution ids automatically.
+- `StructEvents`, `EventFlows`, `EventCoordinator`, `ThreadEvents`: lower-level hubs.
+- The event type must be registered in the event codec, or publishing throws.
+
+### Ask and wait: bidirectional requests
+`RequestAsync<TRequest, TResponse>(request, cancellationToken, timeout?, onPublished?)`:
+- sends a request event (clarification, approval, custom) and waits for the client's response;
+- the request is committed durably when there is a session and thread;
+- on timeout or cancel, a terminal `AgentRequestTerminatedEvent` is recorded;
+- no timeout means wait as long as the execution lives; set one only if expiry is real policy.
+
+### Long-running work: operations
+- `StartOperationAsync(name, metadata, notification, work, ct)`: registers
+  runtime-owned work and returns an `AgentOperationReceipt` immediately. `work`
+  gets an operation id and a runtime-owned token, and returns `AgentOperationCompletion`.
+  This is how `ToolBody` functions do background work.
+- Only **one** operation per invocation; a second throws `tool_body_operation_already_committed`.
+- Needs a session and thread: check `CanStartOperations` first.
+- `ListOperations()`, `CancelOperationAsync(id)`.
+- `AgentOperationNotificationPolicy` decides which transitions reach the model.
+
+### Results side channel
+- `ResultMetadata.Set(key, value)`: per-call data for middleware (`AfterFunctionAsync`
+  sees it); not sent to the model.
+- `Outputs.CreatePart(name, mediaType, sensitivity)`: capture large output (buffered
+  or streamed) into the content store instead of inlining it. Ties into `[Offload]`
+  and `ToolOutputConfig` (`MaxInlineResultBytes` defaults to 64 KiB). Covered later.
+
+### Hidden from IntelliSense (avoid)
+`GetParentChatClient()`, `GetParentEventCoordinator()`, `GetParentAgentMetadata()`,
+`GetParentSessionStore()`, `GetParentAgentStore()`: plumbing for subagents and
+framework code, not harness authors.
+
+---
+
 ## Open questions
 
 - **Description sources:** the Coding harness uses `System.ComponentModel.[Description]`
@@ -193,7 +285,8 @@ Resilience (`WithRetry`, `WithFunctionTimeout`) is configured on the agent defin
 - Settings: `IConfig<T>`, `IConfigValidator`, `[RunOverridable]`, per-run config.
 - Dependencies: DI vs `.UseDependency`, library defaults, disposal ownership.
 - Agent-owned resources and harness middleware.
-- Events from tools, background work, client tools.
+- Content outputs / offload in depth (`Outputs`, `[Offload]`, `ToolOutputConfig`).
+- Client tools.
 - Permissions and sandboxing in depth.
 - Collapse and keeping the tool surface small.
 - AOT and the full diagnostics list.

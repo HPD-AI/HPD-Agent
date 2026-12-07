@@ -57,7 +57,8 @@ Missing generator, a non-public class, or no recognized capability shows up as
 
 ## 2. Constructor rule
 
-**Exactly one public constructor.** Any of these forms is fine:
+**Exactly one public constructor.** Writing no constructor at all is allowed: C# then adds a
+public parameterless one, which is that one constructor. Any of these forms is fine:
 
 ```csharp
 // No constructor written: C# supplies a public parameterless one.
@@ -90,7 +91,7 @@ Activate: context => new global::MyApp.WeatherTools(<arg1>, <arg2>)
 
 | Diagnostic | Meaning |
 |---|---|
-| `HPDHIN009` | No public constructor (e.g. only a `private` one) |
+| `HPDHIN009` | Constructors exist but none is public (e.g. only `private`/`internal` ones). **Not** "no constructor written": that class has the implicit public one and is fine. |
 | `HPDHIN010` | More than one public constructor |
 | `HPDHIN011` | Constructor parameter cannot be supplied by generated activation |
 | `HPDHIN012` | Invalid dependency default |

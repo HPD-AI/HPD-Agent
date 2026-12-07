@@ -1013,7 +1013,7 @@ is the provider plus the harness.
 
 ### App-side posture
 Per run: `Security.Approval` (review / auto-approve functions), `Security.Sandbox.Escape`
-(`AgentSandboxEscapePolicy`, default `Ask`) and `Workspace`. Typical profiles:
+(`AgentSandboxEscapePolicy`: `Ask` (default) or `Deny`; a harness must honor `Deny` by not asking) and `Workspace`. Typical profiles:
 approval required (review + enforced + ask), sandboxed autonomy (auto-approve + enforced + ask),
 full access (auto-approve + no sandbox).
 

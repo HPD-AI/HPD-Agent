@@ -475,6 +475,157 @@ Per run: `AgentRunConfig.ToolOutputs` (`ToolOutputRunPolicy`, nullable overrides
 
 ---
 
+## 9. Configuration, dependencies and resources
+
+Three different things a harness needs; each has its own channel:
+
+| Need | Channel | Lifetime | Stored in definition? |
+|---|---|---|---|
+| Behavior settings (limits, endpoints, modes) | `IConfig<T>` | Agent defaults + per-run patch | Yes (JSON/YAML) |
+| Services (clients, repositories) | Other constructor parameters | Borrowed or HPD-owned (see below) | No |
+| Secrets (API keys) | `ISecretResolver` parameter, resolved at call time | Runtime | Only the secret *name* |
+| Shared state across runs (registries, dispatchers, pools) | `[ToolHarnessAgentResource]` | One per built agent | No |
+| Per-input scoped services | `context.Services` | One accepted input | No |
+
+Sources: `guides/tools/configure-a-tool-harness.md`, `configure-a-harness-per-run.md`,
+`inject-harness-dependencies.md`, `guides/middleware/tool-harness-middleware.md`,
+`Tools/ToolHarnessActivation.cs`, `ToolHarnessConstructionAnalyzer.cs`, `Tools/HarnessConfiguration.cs`.
+
+### 9.1 Settings: `IConfig<T>`
+
+```csharp
+public sealed record SearchConfig : IConfigValidator
+{
+    [RunOverridable] public int MaxResults { get; init; } = 10;     // per-run patchable
+    public string Endpoint { get; init; } = "https://search.example"; // construction-only
+
+    public void Validate()
+    {
+        if (MaxResults is < 1 or > 50)
+            throw new AgentRunConfigurationException(
+                "SearchSettingsInvalid", "config.maxResults", "MaxResults must be 1-50.");
+    }
+}
+
+public sealed class SearchHarness(IConfig<SearchConfig> config, ISearchClient client)
+{
+    [AIFunction]
+    public Task<string> Search(string query, FunctionExecutionContext context, CancellationToken ct)
+    {
+        var settings = config.For(context);        // effective for this run; read once
+        return client.SearchAsync(query, settings.MaxResults, settings.Endpoint, ct);
+    }
+}
+```
+
+`IConfig<T>` API: `AgentDefaults` (construction value, use where no run exists),
+`For(context)` (effective for this run), `Middleware<TConfig>(context, identity)`.
+
+**Settings type rules** (generator-enforced, `HPDCFG001`):
+- a record with a public parameterless constructor and public `init` properties; defaults
+  on the properties **are** the library defaults;
+- allowed: strings, numbers, `decimal`, bools, enums, `TimeSpan`, `DateTime(Offset)`, `Guid`,
+  `JsonElement`, nested immutable records, `ImmutableArray<T>`, `ImmutableDictionary<string, T>`;
+- rejected: `required` properties, arrays, mutable collections, arbitrary objects;
+- **no secrets in settings**: they serialize into the stored definition.
+
+**Ways to set it, in precedence order**
+1. library defaults (property initializers)
+2. agent document (YAML/JSON `toolHarnesses[].config`, harness named `Assembly:Namespace:Name`): patches defaults
+3. `WithToolHarness<T>(o => o.Configure(new SearchConfig { ... }))`: complete value, replaces document
+4. per run: `runConfig.Harnesses.For<SearchHarness>().Override(new SearchConfigOverrides { MaxResults = 5 })`
+   (generated type; omitted = keep), or YAML `harnesses[].config`. Only `[RunOverridable]` fields;
+   others fail with `HarnessRunOverrideNotSupported`. `resets: [/maxResults]` restores the **library** default.
+
+Per-run patch rules: omitted keeps, value replaces, nested object patches,
+collections replace whole. Unknown/duplicate/wrong-case fields fail. No string→number coercion.
+Subagents: parent overrides are **not** forwarded; use `SubAgentRunConfig.Harnesses`
+or `SubAgentRunDefaults.Harnesses`.
+
+Gotchas:
+- `.Configure(...)` on a harness whose constructor has no `IConfig<T>` fails at build
+  ("constructor does not consume the supplied configuration").
+- A constructor parameter whose type name ends in `Config` but is not `IConfig<T>` is
+  `HPDHIN011` (even an unrelated service type like `GitConfig`).
+- Capture `config.For(context)` once before starting background work; don't re-read later.
+- Per-run config changes settings for one execution; it never rebuilds the harness,
+  its dependencies or resources.
+
+### 9.2 Services: constructor parameters
+
+Generated activation per parameter:
+- `IConfig<T>` → the bound settings handle;
+- required reference type → **must** resolve, else an error when the agent is built
+  ("requires dependency ... Register it in DI or use UseDependency");
+- optional reference type (`IFoo? foo = null`) → resolved or the default;
+- value types must be optional with a compile-time default (used literally);
+- `ref`/`out`/pointer/inaccessible types → `HPDHIN011`.
+
+Resolution order (`ToolHarnessConstructionContext.GetOptionalService`):
+```text
+.UseDependency<T>(instance)        registration-local override
+→ ISecretResolver                  always the runtime's secrets
+→ application DI                   WithServiceProvider(...)
+→ [ToolHarnessDependency(typeof(IFoo), typeof(Foo))]   library default, created by HPD
+→ error
+```
+
+Library default (`[ToolHarnessDependency]` on the harness): the implementation follows
+the one-public-constructor rule and is built through the same context (it can take
+`ISecretResolver` or other services). Cycles and duplicate defaults are errors (`HPDHIN012`, `HPDHIN013`).
+
+An unused `.UseDependency<T>()` (no constructor parameter of that type) fails at build.
+
+**Ownership** (who disposes):
+| Object | Owner |
+|---|---|
+| The harness instance (generated) | the built agent: disposed with it if `IDisposable`/`IAsyncDisposable` |
+| `[ToolHarnessDependency]` default | the built agent |
+| `.UseDependency(...)` instance | caller |
+| DI-created service | DI container |
+| Explicit `WithToolHarness(instance)` | caller |
+
+Rule: the harness lives as long as the agent, across many runs and concurrent calls.
+Do not capture per-run or scoped services in the constructor; never keep per-call
+state in fields without synchronization.
+
+### 9.3 Secrets
+Take `ISecretResolver` as a constructor parameter (always available) and resolve the
+key **when the tool runs**, by a configurable secret name (a setting), not a value.
+Pattern from WebSearch: default name `Tavily:ApiKey`, override with `WithApiKeySecret(...)`;
+a missing key fails the call with a clear message. Sources: appsettings, user secrets,
+env vars, `AgentRuntimeBuilder.AddSecretResolver(...)`.
+
+### 9.4 Agent-owned resources: `[ToolHarnessAgentResource]`
+For expensive shared state that must outlive one run: registries, dispatchers,
+connection pools, language-server/debugger session managers.
+
+```csharp
+[ToolHarnessAgentResource(typeof(SessionRegistry))]
+public sealed class MyHarness { ... }
+
+internal sealed class SessionRegistry : IAsyncDisposable { public SessionRegistry() { } ... }
+
+// in a tool:
+var registry = context.GetAgentResource<SessionRegistry>();   // never dispose it yourself
+```
+
+- One instance per built agent that selects the harness; created by generated code.
+- The implementation needs an accessible **parameterless** constructor, so it cannot
+  receive DI services or config. Build internal services lazily inside it
+  (Coding's `CodingDebugResource` builds its own `ServiceCollection` in a `Lazy<>`).
+- Disposed with the agent, **after** the harness objects.
+- Declare it on the harness class (Coding pattern: `CodingToolHarness`, `LanguageServerWorkspaceRegistry`)
+  or on an interface a harness middleware takes in its constructor (docs pattern).
+- Must be thread-safe: concurrent runs share it.
+
+### 9.5 Per-input scoped services
+`context.Services` in a tool body is an `IServiceProvider` for the current accepted input
+(a DI scope created per input, layered over the runtime's own services). Resolve scoped
+services there, not in the constructor.
+
+---
+
 ## Open questions
 
 - **Docs drift:** `concepts/tools-functions-and-harnesses.md` and `getting-started/tool-harness.md`
@@ -486,9 +637,7 @@ Per run: `AgentRunConfig.ToolOutputs` (`ToolOutputRunPolicy`, nullable overrides
 
 ## Still to cover
 
-- Settings: `IConfig<T>`, `IConfigValidator`, `[RunOverridable]`, per-run config.
-- Dependencies: DI vs `.UseDependency`, library defaults, disposal ownership.
-- Agent-owned resources and harness middleware.
+- Harness middleware (`[Collapse(Middlewares = ...)]`, `[ToolHarnessMiddleware]`, lifecycle hooks).
 - Client tools.
 - Permissions and sandboxing in depth.
 - Collapse and keeping the tool surface small.

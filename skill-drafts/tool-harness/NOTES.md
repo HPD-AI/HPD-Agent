@@ -830,6 +830,126 @@ Replace a declared one at registration: `options.OverrideMiddleware<M>(ctx => To
 
 ---
 
+## 12. Permissions
+
+Sources: `guides/middleware/permissions.md`, `Permissions/PermissionContracts.cs`,
+`Agent/FunctionExecutionCore.cs` (`VerifyPreparedAuthority`), generator
+`ValidatePermissionAttribute`, Coding `ExecuteCommandPermissionPolicy`.
+
+### Division of labor
+- **The runtime owns the gate.** One shared `PermissionMiddleware`, added with
+  `AgentRuntimeBuilder.WithPermissions()`. It is runtime middleware, always active
+  (eager by nature), never harness middleware. A harness never writes permission middleware.
+- **The harness only declares.** `[RequiresPermission]` on a function, or
+  `Permission/PermissionAuthority/PermissionPolicy` on an `[AIFunctionAction]`,
+  plus an optional custom policy class.
+- **Apps tweak** without touching the harness: overrides on the definition,
+  per-run overrides, approval mode.
+
+It answers one question: *may this exact function/action call run?*
+It is not a sandbox, path check, tenant check or network rule.
+
+### Harness declaration
+```csharp
+[AIFunction(Name = "delete_invoice")]
+[RequiresPermission(PermissionAuthority = "billing/invoice/delete")]   // default policy
+public Task<string> DeleteInvoice(string invoiceId) { ... }
+
+[AIFunction(Name = "refund")]
+[RequiresPermission(
+    PermissionAuthority = "billing/refund",
+    PermissionPolicy = typeof(RefundPolicy))]                             // custom policy
+public Task<string> Refund(string invoiceId, decimal amount) { ... }
+```
+Action-level (per action of one tool):
+```csharp
+[AIFunctionAction("getStatus", Permission = PermissionRequirement.NotRequired)]
+[AIFunctionAction("cancel", Permission = PermissionRequirement.Required,
+    PermissionAuthority = "billing/subscription/cancel", PermissionPolicy = typeof(CancelPolicy))]
+```
+- `PermissionAuthority`: stable, app-meaningful id; what approvals are keyed on.
+  Canonical, no control chars, ≤ 512 bytes (`HPD071`).
+- `PermissionPolicy`: must implement `IPermissionPolicy` and carry
+  `[PermissionPolicyDefinition("id", SemanticVersion = "1")]` (`HPD071`).
+- `NotRequired` can't be combined with authority/policy (`HPD070`).
+- Subagents require permission by default; functions and skills opt in.
+
+### Default policy (`hpd.permission.default.v1`)
+Ask with choices `allow_once`, `allow_session`, `deny_once`, `feedback`.
+`allow_session` is dropped without a stable agent id or a writable session store.
+
+### Custom policy
+```csharp
+[PermissionPolicyDefinition("acme.billing.refund.v1", SemanticVersion = "1")]
+public sealed class RefundPolicy : IPermissionPolicy
+{
+    public ValueTask<PermissionPolicyResult> EvaluateAsync(
+        PreparedPermissionInput input, PermissionEvaluationContext context, CancellationToken ct)
+    {
+        var amount = decimal.Parse(input.GetRequiredString("amount"));
+        var limit = context.GetHarnessConfig<BillingConfig>()?.AutoRefundLimit ?? 0m;
+        if (amount <= limit)
+            return ValueTask.FromResult(new PermissionPolicyResult { Outcome = new PermissionAllow() });
+        return ValueTask.FromResult(new PermissionPolicyResult
+        {
+            Outcome = new PermissionAsk($"Refund {amount:C}?", PermissionRisk.High,
+                new PermissionResource(input.GetRequiredString("invoiceId"), "Invoice"),
+                [ new("allow_once", "Allow this refund", PermissionDecisionKind.Allow),
+                  new("deny_once",  "Deny",              PermissionDecisionKind.Deny) ])
+        });
+    }
+}
+```
+- Outcomes: `PermissionAllow`, `PermissionDeny(reason, InterruptTurn | ReturnToModel)`,
+  `PermissionAsk(reason, risk Low..Critical, resource, 2–16 choices with ≥1 Allow and ≥1 Deny)`.
+- Optional `Evidence` (bounded JSON for the UI) and `PersistenceByChoice`:
+  `Session` (reuse for agent+authority+action in this session) or `ValidatedRule`
+  (store a canonical rule; implement `IValidatedPermissionRulePolicy.MatchesStoredDecision`
+  to re-check it on each call). Coding `execute_command` uses validated rules
+  ("always allow `npm test` in this workspace").
+- The policy context can read harness config (`GetHarnessConfig<T>()`), middleware
+  config and runtime capabilities.
+- Change `SemanticVersion` when the policy's meaning changes (invalidates reuse);
+  without a version, reusable choices are removed.
+- Policies are created by generated, AOT-safe descriptors resolved by stable id.
+
+### Flow (per call)
+resolve binding (function + action) → validate canonical args and freeze authority →
+evaluate policy → Allow: invocation-bound grant / Deny: interrupt or tell model /
+Ask: reuse stored approval or publish durable `PermissionRequestEvent` → host answers
+with `PermissionResponseEvent` (exact id, source, declared choice) →
+`PermissionResolvedEvent` → body runs only on Allow.
+
+Safety properties:
+- The function core refuses a governed call with no grant ("Permission grant is missing
+  for a governed invocation"), so a missing gate fails closed instead of running unguarded.
+- Middleware that wraps the call cannot change the granted arguments or function
+  (`permission_authority_drift`).
+- Inside the tool: `context.Permission.DemandAuthority("billing/refund")` as defense in depth.
+
+### App-side knobs (no harness changes)
+| Knob | Where |
+|---|---|
+| Turn the gate on, `Enforce` (default) or `Bypass` (trusted hosts only) | `WithPermissions(AuthorizationMode)` |
+| Require/disable for one function | `AgentConfig.RequirePermissionFor("fn")` / `DisablePermissionFor` / `ClearPermissionOverride` (stored with definition) |
+| Per run, by function, action or authority | `AgentRunConfig.Security.PermissionOverrides` |
+| Auto-approve Asks for a run | `AgentRunConfig.Security.Approval = AgentApprovalPolicy.AutoApprove` (still journaled) |
+| Answer prompts | subscribe to `PermissionRequestEvent` + `RespondInputEvent`; hosted: `POST .../responses`; TUI/bots built in |
+
+### Rules for a production harness
+1. Mark every side-effecting function or action; leave pure reads `NotRequired`.
+2. Use one authority per **kind of risk** (`billing/refund`, `billing/invoice/delete`),
+   stable across versions; document them for app owners.
+3. Use actions to give different risks different authorities inside one tool.
+4. Write a custom policy only when the decision depends on arguments
+   (amounts, paths, commands); return `Allow` for clearly safe inputs to avoid prompt fatigue.
+5. Put useful `Reason`, `Risk`, `Resource` (and evidence) on Ask so the UI can show it.
+6. Version policies with `SemanticVersion`; bump on semantic change.
+7. Re-check with `context.Permission.DemandAuthority(...)` in high-risk bodies.
+8. Document that the app must call `WithPermissions()`; governed calls fail without it.
+
+---
+
 ## Open questions
 
 - **Docs drift:** `concepts/tools-functions-and-harnesses.md` and `getting-started/tool-harness.md`
@@ -844,6 +964,6 @@ Replace a declared one at registration: `options.OverrideMiddleware<M>(ctx => To
 ## Still to cover
 
 - Client tools.
-- Permissions and sandboxing in depth.
+- Sandboxing (capabilities, `WithSandbox`) for harnesses that touch files/processes/network.
 - AOT and the full diagnostics list.
 - Testing a harness.

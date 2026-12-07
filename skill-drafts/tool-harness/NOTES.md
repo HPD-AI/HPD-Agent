@@ -685,11 +685,17 @@ call CollapsedDataTools: CollapsedData                       (real function with
 ```
 Coding harness uses exactly this: collapsed `CodingToolHarness`, with `Debug` also collapsed inside.
 
-### Lifetime: expansions reset every message turn
-At the end of each message turn, `ContainerMiddleware` clears all expanded containers
-and injected instructions. The model re-expands in the next user turn; `SystemPrompt`
-is re-injected then. (`PersistSystemPromptInjections` exists but is currently always
-cleared; a code comment claiming expansions persist across turns is wrong.)
+### Lifetime: open for one message turn, collapsed again by the next input (by design)
+- Within one message turn (one user input and all the model iterations/tool calls it
+  causes), an expanded container stays open across iterations.
+- When the message turn ends, `ContainerMiddleware` collapses everything again and drops
+  the injected `SystemPrompt`s. The next user input starts fully collapsed; the model
+  re-opens what it needs, and the instructions are injected fresh.
+- Why: the prompt stays small and instructions never go stale across turns.
+- Consequence for harness authors: never assume a harness is open because it was used
+  last turn; the description must make it easy to re-open, and `SystemPrompt` must stand alone.
+- Side notes: `PersistSystemPromptInjections` is currently not honored (always cleared),
+  and a code comment saying expansions persist across turns is out of date.
 
 ### Recovery (on by default: `EnableErrorRecovery`)
 If the model calls a hidden function directly (`CollapsedData`), a qualified name
@@ -730,7 +736,7 @@ Concurrent runs keep their policies isolated.
 3. Put usage rules in `SystemPrompt` (re-injected each expansion), short acknowledgements in `FunctionResult`.
 4. Function-collapse big or rarely used tools (action unions) even inside a collapsed harness.
 5. Keep 1–3 everyday tools always visible via `NeverCollapseFunctions` if the model needs them every turn.
-6. Expect re-expansion each user turn; don't rely on state from a previous turn's expansion.
+6. Design for the model re-opening containers on every new input.
 7. Put authorization middleware as eager (`[ToolHarnessMiddleware]`), not expansion-gated.
 
 ---

@@ -1090,12 +1090,15 @@ full access (auto-approve + no sandbox).
   collapsing, but `AgentRunConfig.Collapsing` (`CollapsingRunPolicy`) exists. `[CollapseFunction]` is undocumented.
 - **Sandbox escalation API is internal:** `SandboxCapabilityPermission` is `internal`; custom harnesses
   have no public helper to raise sandbox capability requests.
-- **Description sources:** the Coding harness uses `System.ComponentModel.[Description]`
-  and XML `<param>` docs on records instead of `[AIDescription]`. Confirm which the
-  generator accepts and pick one for the skill.
-
-## Still to cover
-
+- **Description sources (resolved):** functions and top-level parameters:
+  `[AIDescription]` > `System.ComponentModel.[Description]` > `[AIFunction(Description=)]` >
+  fallback `"Function: Name"`. Properties of complex argument types (records, action-union
+  cases) read **only** `System.ComponentModel.[Description]` (use `[property: Description("...")]`
+  on positional records). XML `<summary>`/`<param>` docs are **not** read into schemas.
+  Sources: `CapabilityAnalyzer.cs:1065`, `ParameterAnalyzer.cs:97`, `AIContractAnalyzer.cs:485`.
+- **Testing infrastructure:** the scripted `FakeChatClient` (`EnqueueToolCall`) used by the
+  framework's own tests lives in `test/HPD-Agent.Tests/Infrastructure` and is not a shipped
+  package; harness authors need their own scripted `IChatClient`. Model evals: `HPD-Agent.Evaluations`.
 - Client tools.
 - AOT and the full diagnostics list.
 - Testing a harness.

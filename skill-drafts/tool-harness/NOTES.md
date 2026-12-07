@@ -626,10 +626,121 @@ services there, not in the constructor.
 
 ---
 
+## 10. Collapsing (harness level and function level)
+
+Sources: `guides/tools/collapsing-and-containers.md`, `Tools/Attributes/CollapseAttribute.cs`,
+`CollapseFunctionAttribute.cs`, `Middleware/Scoping/ContainerMiddleware.cs`,
+`Tools/ToolVisibilityManager.cs`, `CollapsingConfig` in `Agent/AgentConfig.cs`,
+tests `test/HPD-Agent.ToolHarness.Runtime.Tests/FunctionCollapseIntegrationTests.cs`.
+**Function-level collapse is not in the docs.**
+
+### Why
+Every visible tool's name, description and JSON schema is sent on every model call.
+Collapsing shows the model a one-line **container tool** instead; the real tools appear
+only after the model calls the container. Fewer tokens, a cleaner choice for the model,
+and instructions that arrive only when relevant.
+
+### Harness level: `[Collapse]` on the class
+
+```csharp
+[Collapse(
+    "Billing: invoices, refunds and payment status.",            // container description (when to open it)
+    FunctionResult = "Billing tools are now available.",           // returned once as the container call result
+    SystemPrompt = "Never issue a refund above $500 without approval.",  // injected while expanded
+    Middlewares = [typeof(BillingAuditMiddleware)])]               // harness middleware activated on expansion
+public sealed class BillingHarness { /* [AIFunction]s */ }
+```
+
+- Container tool name = the harness class name (`BillingHarness`).
+- Before expansion the model sees the container plus every non-collapsed tool;
+  member functions (and skills/subagents of the harness) are hidden.
+- After the model calls it: the container disappears, members appear on the
+  **next** model iteration, `FunctionResult` is the call's result, `SystemPrompt` is added.
+- Without `[Collapse]` all functions are visible.
+
+### Function level: `[CollapseFunction]` on one method
+
+```csharp
+[AIFunction]
+[CollapseFunction(
+    "Debugger session, execution-control and inspection operations.",   // activation description
+    FunctionResult = "The debug function is now available. Call debug with one DebugOperation action.")]
+[RequiresPermission]
+public Task<string> Debug(DebugOperation request, FunctionExecutionContext context, CancellationToken ct) { ... }
+```
+
+- Hides **one** function behind a **zero-argument activation tool**.
+- Activation name: the function's own name by default (`Debug` stub, then the real `Debug`
+  replaces it), or an explicit one: `[CollapseFunction("CollapsedDataTools", "description")]`.
+- Same `FunctionResult` / `SystemPrompt` options as `[Collapse]`.
+- Best use: a single heavy tool, typically a big action union (Coding `debug`, about 40 actions),
+  whose schema is large but which is rarely needed.
+
+### Nesting (both levels)
+In a collapsed harness, a collapsed function needs **two** expansions:
+```text
+start:              BillingHarness                          (container)
+call BillingHarness: Visible, CollapsedDataTools, ...        (members; heavy one still an activation stub)
+call CollapsedDataTools: CollapsedData                       (real function with full schema)
+```
+Coding harness uses exactly this: collapsed `CodingToolHarness`, with `Debug` also collapsed inside.
+
+### Lifetime: expansions reset every message turn
+At the end of each message turn, `ContainerMiddleware` clears all expanded containers
+and injected instructions. The model re-expands in the next user turn; `SystemPrompt`
+is re-injected then. (`PersistSystemPromptInjections` exists but is currently always
+cleared; a code comment claiming expansions persist across turns is wrong.)
+
+### Recovery (on by default: `EnableErrorRecovery`)
+If the model calls a hidden function directly (`CollapsedData`), a qualified name
+(`CollapsedDataTools.CollapsedData`), or passes arguments to an activation, HPD
+expands the right container(s) and recovers. A safety net, not a design target:
+descriptions should still make the path obvious.
+`RecoveryHistoryMode` (Rewrite/Preserve) and `HideToolHarnessInteractionsWithinTurn`
+control whether activation calls stay in history (Preserve + false = append-only
+history, better prompt-cache reuse).
+
+### Configuration (agent: `AgentConfig.Collapsing`; run: `AgentRunConfig.Collapsing`)
+| Setting | Default | Meaning |
+|---|---|---|
+| `Enabled` | true | Off: containers and activations removed, all members visible (`WithoutHarnessCollapsing()`) |
+| `NeverCollapse` | empty | Harness names always shown expanded |
+| `NeverCollapseFunctions` | empty | Function selectors (`BillingHarness.Refund` or owner-identity-qualified) shown directly once their parent is visible; unknown selector → `function_collapse_selector_invalid` |
+| `EnableErrorRecovery` | true | Hidden-call recovery |
+| `RecoveryHistoryMode` | Rewrite | Rewrite or preserve recovered calls in history |
+| `HideToolHarnessInteractionsWithinTurn` | true | Hide activation calls from later iterations |
+| `CollapseClientTools`, `ClientToolsInstructions`, `McpServerInstructions`, `MaxFunctionNamesInDescription` | | Client tools and MCP containers |
+
+Per run (`CollapsingRunPolicy`): `EnableErrorRecovery`, `RecoveryHistoryMode`,
+`HideToolHarnessInteractionsWithinTurn`, `NeverCollapseFunctions` (replaces agent set).
+Concurrent runs keep their policies isolated.
+(The docs say `AgentRunConfig` does not configure collapsing; that is out of date.)
+
+### Collapse and middleware
+- `[Collapse(Middlewares = [...])]`: **expansion-gated** harness middleware, created
+  when the container expands (per accepted input).
+- `[ToolHarnessMiddleware(typeof(X))]`: **eager** harness middleware, active from input
+  admission even while collapsed (e.g. authorization).
+- Both wrap only the harness's own functions, closest to them; global middleware still runs.
+
+### Rules for a production harness
+1. Collapse any harness with more than a handful of tools, or with instructions only relevant when used.
+2. Write the container description as **when to open it** ("Billing: invoices, refunds,
+   payment status"), not a list of every tool.
+3. Put usage rules in `SystemPrompt` (re-injected each expansion), short acknowledgements in `FunctionResult`.
+4. Function-collapse big or rarely used tools (action unions) even inside a collapsed harness.
+5. Keep 1–3 everyday tools always visible via `NeverCollapseFunctions` if the model needs them every turn.
+6. Expect re-expansion each user turn; don't rely on state from a previous turn's expansion.
+7. Put authorization middleware as eager (`[ToolHarnessMiddleware]`), not expansion-gated.
+
+---
+
 ## Open questions
 
 - **Docs drift:** `concepts/tools-functions-and-harnesses.md` and `getting-started/tool-harness.md`
   still say `IHarnessConfig<T>`; the type is now `IConfig<T>` (see `changelog/component-configuration.md`).
+- **Docs drift (collapse):** `collapsing-and-containers.md` says `AgentRunConfig` does not configure
+  collapsing, but `AgentRunConfig.Collapsing` (`CollapsingRunPolicy`) exists. `[CollapseFunction]` is undocumented.
 - **Description sources:** the Coding harness uses `System.ComponentModel.[Description]`
   and XML `<param>` docs on records instead of `[AIDescription]`. Confirm which the
   generator accepts and pick one for the skill.
@@ -640,6 +751,5 @@ services there, not in the constructor.
 - Harness middleware (`[Collapse(Middlewares = ...)]`, `[ToolHarnessMiddleware]`, lifecycle hooks).
 - Client tools.
 - Permissions and sandboxing in depth.
-- Collapse and keeping the tool surface small.
 - AOT and the full diagnostics list.
 - Testing a harness.

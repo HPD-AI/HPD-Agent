@@ -741,6 +741,95 @@ Concurrent runs keep their policies isolated.
 
 ---
 
+## 11. Middleware: normal vs harness, eager vs expansion-gated
+
+Sources: `concepts/middleware-lifecycle.md`, `guides/middleware/overview.md`,
+`custom-middleware.md`, `tool-harness-middleware.md`, Coding harness
+`EnvironmentContextMiddleware`, `CodingLanguageServerMiddleware`.
+
+### Middleware vs tool code
+Tool code does the domain work and reports domain progress. Middleware is
+cross-cutting behavior **around** the loop: policy, auth, audit, retry, timeout,
+rate limit, context injection, result formatting, state updates. Rule of thumb:
+if it applies to more than one function, or must happen before/after/around the
+call rather than inside it, it is middleware.
+
+### Normal middleware (`IAgentMiddleware`)
+Hooks (override only what you need):
+runtime `BeforeStart/AfterStarted/BeforeStop/AfterStopped`;
+input `BeforeInput/AfterInput`; message turn `BeforeMessageTurn/AfterMessageTurn`;
+iteration `BeforeIteration/AfterIteration`; `WrapModelTurnStreamingAsync`;
+tools `BeforeToolExecution`, `BeforeParallelBatch`; function `BeforeFunction`
+(`BlockExecution`, `OverrideResult`), `WrapFunctionCallAsync`, `AfterFunction`;
+`BeforeThreadForkCommit`; `OnErrorAsync`.
+Order: `Before*` in registration order, `After*`/errors reversed, wrappers first-registered-outermost.
+
+Where it attaches:
+| Scope | How |
+|---|---|
+| Every agent of the runtime (shared instance) | `AgentRuntimeBuilder.WithMiddleware(...)` (+ Replace/InsertBefore/MoveToStart/Remove) |
+| One agent (stored with definition) | `AgentConfig.Middlewares` / `AgentConfig.WithMiddleware<T>(config)`; required for `IConfig<T>` middleware |
+| One `RunAsync` call | `AgentRunConfig.RuntimeMiddleware` |
+| Narrow function hooks only | `.ForToolHarness("Name")`, `.ForFunction("Name")`, `.ForSkill(...)`, `.AsGlobal()` (filters only Before/Wrap/AfterFunction) |
+
+### Harness middleware (`IToolHarnessMiddleware : IAgentMiddleware`)
+Declared **on the harness**, ships with it; nobody has to register it separately.
+- Gets all normal hooks. Turn and iteration hooks run while the harness pipeline is
+  active; **function hooks run only for that harness's own functions**.
+- Its own pipeline sits closest to the harness's functions; global middleware still wraps it.
+- **New instance per accepted input** (execution-local), disposed at the end of it.
+- Extra hooks: `OnHarnessActivatedAsync` (pipeline built; failure blocks it),
+  `OnHarnessExpandedAsync` (after expansion commits; reason `ContainerCall`,
+  `HiddenFunctionRecovery`, `QualifiedFunctionRecovery`, `RestoredExpansion`;
+  cannot veto), `OnHarnessDeactivatingAsync` (reason completed/failed/cancelled/shutdown; reverse order).
+
+### Eager vs expansion-gated
+| | Eager `[ToolHarnessMiddleware(typeof(X))]` | Expansion-gated `[Collapse(..., Middlewares = [typeof(X)])]` |
+|---|---|---|
+| Activates | At every accepted input, even while collapsed | Only when the container expands |
+| Without collapsing | Runs | Never runs (no expansion happens) |
+| Activation failure | Pipeline doesn't publish | Expansion doesn't commit |
+| Use for | authorization, audit, policy, context setup, telemetry, resources needed before tools show | per-use support: transactions, language server sync, context only relevant once tools are used |
+| Order in pipeline | First | Appended after eager; torn down first |
+
+- Both may be on one harness with **different** types; same type in both → `HPDAG0214`.
+- Base-class middleware precedes derived; array order preserved; wrappers nest in declaration order.
+- Coding harness: `[Collapse(Middlewares = [EnvironmentContextMiddleware, CodingLanguageServerMiddleware])]`
+  (inject environment info each iteration; keep the language server in sync around file edits).
+
+### Constructing harness middleware (generated)
+Allowed constructor shapes:
+- parameterless;
+- `IConfig<TConfig>` (with `[Middleware("identity")]`; config lives inside the harness's
+  config under `middlewares[]` and can be overridden per run:
+  `runConfig.Harnesses.For<H>().Middleware<M>().Override(...)`);
+- agent-owned resource contract (+ config);
+- scoped services: mark `[ToolHarnessMiddlewareLifetime(ToolHarnessMiddlewareOwnership.Services)]`,
+  resolved from the per-input DI scope.
+Replace a declared one at registration: `options.OverrideMiddleware<M>(ctx => ToolHarnessMiddlewareActivation.ExecutionOwned(new M(...)))`
+(cannot add undeclared ones). Requires source generation; reflection registration is rejected.
+
+### Choosing
+| Want | Use |
+|---|---|
+| Behavior that is part of the harness's contract (must always come with it) | Harness middleware |
+| Must happen before the model can even see/open the harness | Eager |
+| Only needed once tools are actually in use | Expansion-gated |
+| App-wide policy unrelated to one harness | Normal runtime middleware |
+| App-specific behavior around someone else's harness | Normal middleware `.ForToolHarness("Name")` |
+| Per-run extra (debug telemetry) | `AgentRunConfig.RuntimeMiddleware` |
+
+### Rules for a production harness
+1. Middleware is per input: keep cross-input state in middleware state
+   (`[MiddlewareState]`) or an agent-owned resource, not fields.
+2. Authorization/policy → eager. Never expansion-gated (it would not run while collapsed
+   and not at all when collapsing is disabled).
+3. Give configurable middleware a stable `[Middleware("harness.name")]` identity.
+4. Use `OnHarnessDeactivatingAsync`/disposal to release per-input work.
+5. Keep middleware side-effect free before returning a stream in `WrapModelTurnStreamingAsync`.
+
+---
+
 ## Open questions
 
 - **Docs drift:** `concepts/tools-functions-and-harnesses.md` and `getting-started/tool-harness.md`
@@ -754,7 +843,6 @@ Concurrent runs keep their policies isolated.
 
 ## Still to cover
 
-- Harness middleware (`[Collapse(Middlewares = ...)]`, `[ToolHarnessMiddleware]`, lifecycle hooks).
 - Client tools.
 - Permissions and sandboxing in depth.
 - AOT and the full diagnostics list.

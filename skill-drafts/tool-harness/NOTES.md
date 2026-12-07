@@ -886,7 +886,7 @@ public sealed class RefundPolicy : IPermissionPolicy
     public ValueTask<PermissionPolicyResult> EvaluateAsync(
         PreparedPermissionInput input, PermissionEvaluationContext context, CancellationToken ct)
     {
-        var amount = decimal.Parse(input.GetRequiredString("amount"));
+        var amount = input.GetRequiredValue("amount").GetDecimal();   // JsonElement; GetRequiredString only for strings
         var limit = context.GetHarnessConfig<BillingConfig>()?.AutoRefundLimit ?? 0m;
         if (amount <= limit)
             return ValueTask.FromResult(new PermissionPolicyResult { Outcome = new PermissionAllow() });
@@ -907,6 +907,7 @@ public sealed class RefundPolicy : IPermissionPolicy
   (store a canonical rule; implement `IValidatedPermissionRulePolicy.MatchesStoredDecision`
   to re-check it on each call). Coding `execute_command` uses validated rules
   ("always allow `npm test` in this workspace").
+- Input readers: `GetRequiredString`, `GetBoolean`, `GetRequiredValue` (JsonElement), `EffectiveArguments`, `Action`/`RequireAction()`.
 - The policy context can read harness config (`GetHarnessConfig<T>()`), middleware
   config and runtime capabilities.
 - Change `SemanticVersion` when the policy's meaning changes (invalidates reuse);

@@ -113,6 +113,59 @@ Put it on a public method of the harness. One method becomes one model-visible t
 | `InvocationModeHandling` | `Runtime` | `Runtime`: HPD registers background work. `ToolBody`: HPD resolves the mode and the method reads `context.ResolvedInvocationMode` itself |
 | `Replay` | `Never` | `Idempotent`: safe to repeat. `WithRetry(...)` **only** retries functions that resolve to `Idempotent` |
 
+### `InvocationModeHandling`: who does the background work
+
+Only matters when the resolved mode is **Background** (`BackgroundOnly`, or
+`ModelChoice` where the model picked background). With `SynchronousOnly` both are identical.
+Sources: `Tools/HPD-AIFunctionFactory.cs` (`InvokeRawAsync`), `Tools/FunctionInvocationRuntime.cs`,
+`Agent/FunctionExecutionCore.cs`.
+
+**`Runtime` (default): HPD runs your whole method in the background.**
+```text
+model calls tool (background) → HPD registers an operation (AgentLocalOperationScheduler)
+→ tool result = launch receipt, returned immediately
+→ your method runs later inside the operation; its return value is the completion
+```
+Your method is written as if synchronous and doesn't know it's in the background.
+Best for: "this whole call is slow" (build an index, run a report).
+
+**`ToolBody`: HPD decides the mode, then calls your method normally; you handle it.**
+```csharp
+[AIFunction(
+    InvocationModePolicy = AgentInvocationModePolicy.ModelChoice,
+    InvocationModeHandling = AgentInvocationModeHandling.ToolBody)]
+public async Task<string> Deploy(string service, FunctionExecutionContext context, CancellationToken ct)
+{
+    var plan = await ValidateAndPlanAsync(service, ct);      // fast part, always inline
+    if (context.ResolvedInvocationMode == AgentInvocationMode.Background)
+    {
+        var receipt = await context.StartOperationAsync(
+            "Deploy", new Dictionary<string, string> { ["service"] = service },
+            new AgentOperationNotificationPolicy { IncludeTerminal = true },
+            async (operationId, token) =>
+            {
+                await RolloutAsync(plan, token);
+                return new AgentOperationCompletion(Summary: $"Deployed {service}.");
+            }, ct);
+        return $"Deploy of {service} validated; rollout running as {receipt.OperationId}.";
+    }
+    await RolloutAsync(plan, ct);
+    return $"Deployed {service}.";
+}
+```
+- Body runs immediately; it chooses what goes into the background, the operation name,
+  metadata, notification policy and the result text.
+- At most **one** `StartOperationAsync` per call (`tool_body_operation_already_committed`).
+- If the body throws after committing the operation, the operation still exists and
+  HPD records the failure against it; a retried call with identical arguments replays the
+  committed outcome instead of starting a second operation.
+- If you ignore `ResolvedInvocationMode`, background silently becomes synchronous.
+- Best for: validate first and fail fast inline, only part of the work is slow, you own a
+  long-lived resource (process, remote job), or the result should describe the started work.
+  HPD itself uses `ToolBody` for subagents, workflows, MCP tasks and client tools.
+
+Actions can override per action (`AIFunctionActionInvocationModeHandling.Inherit/Runtime/ToolBody`).
+
 ### Runtime-only parameters (never in the schema)
 
 - `FunctionExecutionContext`: events (`PublishAsync`), services, run config
@@ -1040,7 +1093,6 @@ full access (auto-approve + no sandbox).
 - **Description sources:** the Coding harness uses `System.ComponentModel.[Description]`
   and XML `<param>` docs on records instead of `[AIDescription]`. Confirm which the
   generator accepts and pick one for the skill.
-- **`ToolBody` handling:** only documented in enum comments; needs a worked example.
 
 ## Still to cover
 

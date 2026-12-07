@@ -363,6 +363,113 @@ Diagnostics: `HPDAEVT005` (bad or duplicate discriminator), `HPDAEVT008`
 
 ---
 
+## 8. Large tool output: inline budget and `[Offload]`
+
+Sources: `HPD-Agent/Tools/TOOL_OUTPUTS.md` (not in the docs site), `Content/ToolOutputContracts.cs`,
+`Content/ContentRuntime.cs`, `Content/ContentToolHarness.cs`, generator `FunctionCapability.GetOffloadPaths`.
+
+### Gotcha first: every tool result has a size cap
+`ToolOutputConfig.MaxInlineResultBytes` (default **64 KiB**) applies to **all**
+tool results, offloaded or not. With the default `FailureMode = FailClosed`, a
+result over the cap is replaced by a `tool_output_too_large` error, and the model
+gets nothing useful. **No automatic offload, truncation or summarization happens.**
+The budget is a final guard, not an offload trigger.
+`PreserveInline` turns the guard off (trusted development only).
+
+So a production tool must either keep results bounded (paginate, summarize,
+truncate with a "more available" marker) or mark the big parts `[Offload]`.
+
+### How offload works
+1. The tool returns a **typed result object** (a record). Offload needs one JSON result,
+   so a `string` return cannot offload.
+2. Mark the big members with `[Offload]` (public properties or fields, nested
+   objects included). The generator records their JSON paths at compile time.
+3. After the method returns, HPD serializes the result, pulls every marked value
+   out, and writes them together as **one immutable bundle** to the session's content store
+   (SHA-256 digests per part and bundle).
+4. Each marked value in the result is replaced by a `ContentReference`
+   (id, version, digest, size, media type, sensitivity, lifetime, parts, source call).
+   Unmarked properties stay inline. A null marked property stays null.
+5. The inline budget is then checked on the projected result.
+6. Events: `ToolOutputProjectedEvent`, `ContentCaptureFinalizedEvent` (per capture),
+   `ToolOutputProjectionFailedEvent`.
+7. The model reads the content later through the built-in **`Content` tool**
+   (actions `list`, `stat`, `read` with line/byte ranges and continuation).
+   It is registered automatically when `ContentRetrievalEnabled` is true (the default).
+
+Retrying the same result reuses the same bundle (stable name from session, thread,
+call id, function, result type and digest).
+
+### Two ways to fill an offloaded member
+
+```csharp
+// A: plain value; media type inferred: string → text/plain,
+//    byte[]/Stream/ReadOnlyMemory<byte> → application/octet-stream, else application/json
+public sealed record ReportResult
+{
+    public required string Summary { get; init; }          // inline: what the model reads first
+    public required int RowCount { get; init; }            // inline
+    [Offload] public required IReadOnlyList<Row> Rows { get; init; }   // stored
+}
+
+// B: capture built up while working (named part, explicit media type)
+public sealed record CommandResult
+{
+    public required string Summary { get; init; }
+    [Offload] public ContentCapturePart? Stdout { get; init; }
+}
+
+var stdout = context.Outputs.CreatePart("stdout", "text/plain");
+await stdout.WriteAsync(bytes, ct);
+return new CommandResult { Summary = "exit 0, 12k lines", Stdout = stdout };
+```
+
+`ContentCapturePart` buffers in memory (a `MemoryStream`), so it does not save memory;
+it gives a named part with a chosen media type and sensitivity.
+Coding harness `execute_command` uses B for `Stdout`, `Stderr`, `CombinedOutput`.
+
+### Sensitivity
+| Level | Model can read body? |
+|---|---|
+| `Public` | yes |
+| `Internal` (default) | yes |
+| `Restricted` | **no**: `stat` shows metadata, `read` refuses; reference is `InternalOnly` |
+
+A bundle takes the strictest part's sensitivity. There is no way yet to let the model
+read `Restricted` content. Sensitivity is a disclosure label, not authorization.
+
+### Requirements and failure modes
+- Needs an active **session and thread** and a **content store**; otherwise
+  `content_store_unavailable`. The runtime defaults to `InMemoryContentStore`
+  (lost on restart → `Lifetime = Ephemeral`); use `WithContentStore(...)`
+  (e.g. `LocalFileContentStore`) for `SessionLifetimeAcrossRestart`.
+- Content is owned by the thread; a direct fork can read its source's content.
+  Deleting the session deletes its content.
+- Errors (`tool_output_projection_failed`, `content_write_failed`,
+  `content_bundle_publish_failed`) become a bounded error result under `FailClosed`.
+- Session content is a conversational sidecar, **not** a system of record.
+  Real artifacts (reports, audit evidence) belong in application storage.
+
+### Configuration
+Agent level (`AgentConfig.ToolOutputs`):
+`Enabled` (honor `[Offload]`), `MaxInlineResultBytes`, `FailureMode`,
+`ContentRetrievalEnabled` (registers the `Content` tool), `RetrievalLimits`
+(per call: 50 list results, 64 KiB read; per turn: 256 KiB, 8 reads, 8 lists).
+Per run: `AgentRunConfig.ToolOutputs` (`ToolOutputRunPolicy`, nullable overrides).
+
+### Rules for a production harness
+1. Design results as records: small inline summary + `[Offload]` bulk.
+2. Put what the model needs to decide its next step inline (counts, status,
+   top few items); offload the evidence.
+3. Mark sensitive bulk `Restricted`; never put secrets in inline fields.
+4. If offload can be disabled (`Enabled = false`), the bulk goes inline and can hit the
+   64 KiB guard. Keep bulk bounded or tell users to keep offload on.
+5. Tell the model in the description/instructions that large data comes back as a
+   reference readable with the `Content` tool.
+6. Use a persistent content store in production if references must survive restarts.
+
+---
+
 ## Open questions
 
 - **Description sources:** the Coding harness uses `System.ComponentModel.[Description]`
@@ -375,7 +482,6 @@ Diagnostics: `HPDAEVT005` (bad or duplicate discriminator), `HPDAEVT008`
 - Settings: `IConfig<T>`, `IConfigValidator`, `[RunOverridable]`, per-run config.
 - Dependencies: DI vs `.UseDependency`, library defaults, disposal ownership.
 - Agent-owned resources and harness middleware.
-- Content outputs / offload in depth (`Outputs`, `[Offload]`, `ToolOutputConfig`).
 - Client tools.
 - Permissions and sandboxing in depth.
 - Collapse and keeping the tool surface small.

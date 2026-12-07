@@ -273,6 +273,96 @@ framework code, not harness authors.
 
 ---
 
+## 7. Events
+
+**What they are:** every `AgentEvent` is a typed record in one ordered stream per
+run. HPD streams events in order; each consumer (UI, TUI, SSE client, bot,
+logger, workflow view, test) builds its own view from them. Events are the
+runtime's only output language: text, tool calls, permissions, operations,
+subagents, workflows.
+
+Consumers subscribe on the runtime:
+`runtime.Subscribe<TEvent>(handler)` (push) or an inbox (pull), scoped to all
+events, one thread, or a thread hierarchy. Families (`[EventFamily("x")]` on an
+abstract base) let a consumer subscribe to a whole group.
+
+### What a harness gets for free (do not re-emit)
+- **Tool lifecycle:** `ToolCallStartEvent`, `ToolCallArgsEvent`,
+  `ToolCallResultEvent`, `ToolCallEndEvent`, all correlated by `CallId`.
+- **Permission flow:** `PermissionRequestEvent` / `PermissionResolvedEvent` from
+  permission middleware for `[RequiresPermission]` functions and actions.
+- **Operations:** `AgentOperationRegistered/Transitioned/Notification*Event`
+  when the tool uses `StartOperationAsync`.
+- Retry, error and turn lifecycle events from middleware.
+
+### What a harness adds: domain events
+Things only the tool knows: records scanned, file edited, job started, stage reached.
+
+```csharp
+[EventFamily("acme.billing")]                       // optional family; name is the wire identity
+public abstract record BillingEvent : AgentEvent;
+
+[EventType("INVOICE_SYNC_PROGRESS")]                 // stable wire discriminator
+public sealed record InvoiceSyncProgressEvent(int Synced, int Total) : BillingEvent;   // live-only
+
+[DurableEvent]
+[EventType("INVOICE_CREATED")]
+public sealed record InvoiceCreatedEvent(string InvoiceId, decimal Amount) : BillingEvent; // journaled
+```
+
+Publish from the tool body: `context.PublishAsync(evt, ct)`.
+
+### Durability: the main design decision
+| | Live-only (default) | `[DurableEvent]` |
+|---|---|---|
+| Stored in thread journal | No (`ThreadSequenceNumber == 0`) | Yes, committed **before** subscribers see it |
+| Replay, reconnect, fork | Lost | Replayed identically |
+| Use for | progress, diagnostics, high-volume ticks | facts needed to rebuild UI/thread state, audit, idempotency |
+| Cost | none | permanent schema; changing it changes stored history |
+
+`[DurableEvent(Required = true)]` stops hosts demoting it to live-only
+(`WithEventDurability(...)`). Use it only if your recovery depends on it.
+Hot-path samples (audio frames, queue depth) use `StructEvents`, not `AgentEvent`.
+
+Coding harness pattern: family `file` → durable `FILE_EDIT_APPLIED` /
+`FILE_WRITE_APPLIED`; family `debug-session` → durable lifecycle events.
+
+### Bidirectional (request/response) events
+For a tool that must stop and ask (clarification, approval, host action):
+- request: `AgentEvent, IAgentRequestEvent<TResponse>`; response: `AgentEvent, IAgentResponseEvent`;
+  correlated by `RequestId`.
+- tool calls `context.RequestAsync<TReq, TResp>(req, ct, timeout?)`.
+- client answers with `RespondInputEvent` (in process) or hosted `/responses`.
+- Do **not** create `FooApproved/Denied/Expired/Cancelled` events: put the decision on
+  the response; `AgentRequestTerminatedEvent` covers unanswered requests.
+- For permission, use `[RequiresPermission]` and the shared permission events,
+  not a custom permission family.
+- Coding example: `DEBUG_RUN_IN_TERMINAL_REQUEST` / `_RESPONSE` (both durable).
+
+### Registration and composition (no runtime registration exists)
+- The source generator discovers concrete, non-generic `AgentEvent` records.
+- A harness **library** generates an event *module*
+  (`<HpdAgentApplication>false</HpdAgentApplication>`); the consuming app's
+  composition includes it. An event not in the selected composition throws on publish.
+- Discriminator defaults to the type name in SCREAMING_SNAKE (`RetrievalProgressEvent` →
+  `RETRIEVAL_PROGRESS`). Pin it with `[EventType]` so renames don't break clients and history.
+- Generated TypeScript/Python/Go clients know the event types and families.
+
+Diagnostics: `HPDAEVT005` (bad or duplicate discriminator), `HPDAEVT008`
+(must derive from `AgentEvent` or a family), `HPD011` (generic event),
+`HPD012` (abstract event, not registered).
+
+### Rules for a production harness
+1. Don't duplicate tool lifecycle events. Emit only domain facts and progress.
+2. Default to live-only; make an event durable only if a client rebuilding state from history needs it.
+3. Always `[EventType("...")]` and a family for a harness's event set: stable wire contract.
+4. Treat durable event shape as a stored schema (add optional fields, don't change types).
+5. Bounded payloads, no secrets (durable events are persisted and sent to clients).
+6. `PublishLiveAsync` for chatty progress; `PublishAsync` for facts.
+7. Test: subscribe before the run, assert by `CallId`, round-trip through `runtime.SessionStore.EventCodec`.
+
+---
+
 ## Open questions
 
 - **Description sources:** the Coding harness uses `System.ComponentModel.[Description]`

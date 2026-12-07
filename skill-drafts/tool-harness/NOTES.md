@@ -263,8 +263,8 @@ inside (the Coding `debug` tool checks the grant's call id, function and action)
 - `ResultMetadata.Set(key, value)`: per-call data for middleware (`AfterFunctionAsync`
   sees it); not sent to the model.
 - `Outputs.CreatePart(name, mediaType, sensitivity)`: capture large output (buffered
-  or streamed) into the content store instead of inlining it. Ties into `[Offload]`
-  and `ToolOutputConfig` (`MaxInlineResultBytes` defaults to 64 KiB). Covered later.
+  or streamed) into the content store instead of inlining it. Ties into `[Offload]`;
+  see section 8.
 
 ### Hidden from IntelliSense (avoid)
 `GetParentChatClient()`, `GetParentEventCoordinator()`, `GetParentAgentMetadata()`,
@@ -368,16 +368,8 @@ Diagnostics: `HPDAEVT005` (bad or duplicate discriminator), `HPDAEVT008`
 Sources: `HPD-Agent/Tools/TOOL_OUTPUTS.md` (not in the docs site), `Content/ToolOutputContracts.cs`,
 `Content/ContentRuntime.cs`, `Content/ContentToolHarness.cs`, generator `FunctionCapability.GetOffloadPaths`.
 
-### Gotcha first: every tool result has a size cap
-`ToolOutputConfig.MaxInlineResultBytes` (default **64 KiB**) applies to **all**
-tool results, offloaded or not. With the default `FailureMode = FailClosed`, a
-result over the cap is replaced by a `tool_output_too_large` error, and the model
-gets nothing useful. **No automatic offload, truncation or summarization happens.**
-The budget is a final guard, not an offload trigger.
-`PreserveInline` turns the guard off (trusted development only).
-
-So a production tool must either keep results bounded (paginate, summarize,
-truncate with a "more available" marker) or mark the big parts `[Offload]`.
+> **Ignored for the skill:** the `MaxInlineResultBytes` inline budget (64 KiB, `FailClosed`
+> → `tool_output_too_large`). It is planned for removal, so the skill does not teach it.
 
 ### How offload works
 1. The tool returns a **typed result object** (a record). Offload needs one JSON result,
@@ -390,10 +382,9 @@ truncate with a "more available" marker) or mark the big parts `[Offload]`.
 4. Each marked value in the result is replaced by a `ContentReference`
    (id, version, digest, size, media type, sensitivity, lifetime, parts, source call).
    Unmarked properties stay inline. A null marked property stays null.
-5. The inline budget is then checked on the projected result.
-6. Events: `ToolOutputProjectedEvent`, `ContentCaptureFinalizedEvent` (per capture),
+5. Events: `ToolOutputProjectedEvent`, `ContentCaptureFinalizedEvent` (per capture),
    `ToolOutputProjectionFailedEvent`.
-7. The model reads the content later through the built-in **`Content` tool**
+6. The model reads the content later through the built-in **`Content` tool**
    (actions `list`, `stat`, `read` with line/byte ranges and continuation).
    It is registered automatically when `ContentRetrievalEnabled` is true (the default).
 
@@ -452,7 +443,7 @@ read `Restricted` content. Sensitivity is a disclosure label, not authorization.
 
 ### Configuration
 Agent level (`AgentConfig.ToolOutputs`):
-`Enabled` (honor `[Offload]`), `MaxInlineResultBytes`, `FailureMode`,
+`Enabled` (honor `[Offload]`), `FailureMode` (what happens when offload fails),
 `ContentRetrievalEnabled` (registers the `Content` tool), `RetrievalLimits`
 (per call: 50 list results, 64 KiB read; per turn: 256 KiB, 8 reads, 8 lists).
 Per run: `AgentRunConfig.ToolOutputs` (`ToolOutputRunPolicy`, nullable overrides).
@@ -462,11 +453,9 @@ Per run: `AgentRunConfig.ToolOutputs` (`ToolOutputRunPolicy`, nullable overrides
 2. Put what the model needs to decide its next step inline (counts, status,
    top few items); offload the evidence.
 3. Mark sensitive bulk `Restricted`; never put secrets in inline fields.
-4. If offload can be disabled (`Enabled = false`), the bulk goes inline and can hit the
-   64 KiB guard. Keep bulk bounded or tell users to keep offload on.
-5. Tell the model in the description/instructions that large data comes back as a
+4. Tell the model in the description/instructions that large data comes back as a
    reference readable with the `Content` tool.
-6. Use a persistent content store in production if references must survive restarts.
+5. Use a persistent content store in production if references must survive restarts.
 
 ---
 

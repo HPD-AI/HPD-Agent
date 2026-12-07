@@ -951,12 +951,92 @@ Safety properties:
 
 ---
 
+## 13. Sandboxing
+
+Sources: `guides/sandboxing/*.md`, `Sandbox/WorkspaceAccess/RuntimeWorkspaceBinding.cs`,
+`Middleware/RuntimeProcessExecutionBinding.cs`, `Security/SandboxCapabilityPermission.cs`,
+HPD-Environment `WorkspaceAccessContracts.cs` / `IProcessProvider`, Coding `ExecuteCommand`.
+
+### Two separate questions
+| | Function permission (§12) | Sandbox capability |
+|---|---|---|
+| Asks | May this call run? | Given it runs, may it cross this path / network / port / terminal / unsandboxed boundary? |
+| Authority | yours (`billing/refund`) | fixed: `sandbox/filesystem-read`, `-write`, `network-egress`, `local-binding`, `interactive-terminal`, `unsandboxed-execution` |
+| Choices | policy-defined | `allow_once`, `allow_for_turn`, `deny_once` |
+Same `PermissionRequest/Response/ResolvedEvent` contract, but separate grants:
+auto-approving functions never approves a sandbox escape, and vice versa.
+
+### Who owns what
+- **App/runtime** chooses the boundary: `AgentRuntimeBuilder.WithSandbox(providerModule, request)`
+  - Host Process (`HostProcessSandbox.ForDirectory(path, readOnly)`): macOS Seatbelt,
+    Linux bubblewrap/namespaces/seccomp, Windows AppContainer (no network);
+  - Host Containers (one retained container per session, pinned image);
+  - Apple Virtualization (guest VM).
+  Shared by all agents; created lazily on the first message turn (a broken sandbox fails
+  there, not in `BuildAsync`); reused per workspace; released with the runtime.
+- **The Environment backend** places processes, projects the workspace, enforces isolation,
+  cleans up, and publishes two bindings into `context.RuntimeCapabilities`.
+- **The harness** consumes those bindings. It never picks a container, VM, host path or
+  process API itself.
+
+### The two bindings a harness uses
+```csharp
+if (!context.RuntimeCapabilities.TryGet<RuntimeWorkspaceBinding>(out var workspace))
+    return "No workspace is configured for this agent.";   // fail clearly, don't fall back to the host
+```
+- `RuntimeWorkspaceBinding`: `Files` (`IWorkspaceFileStore`: `GetInfoAsync`, `ReadTextAsync`,
+  `ReadBytesAsync`, `WriteTextAsync`, `WriteBytesAsync`, `DeleteAsync`, `CreateDirectoryAsync`),
+  `Paths` (`IWorkspacePathMapper`: logical `WorkspacePath` <-> execution path/URI),
+  `WorkingDirectory`, `Roots` (multi-root, read-only roots refuse writes), `Content`.
+- `RuntimeProcessExecutionBinding`: `ProcessProvider` (`IProcessProvider`: `StartAsync`, `RunAsync`,
+  `WaitAsync`, `ReadOutputAsync`, `SignalAsync`, `StopAsync`, ...), `ExecutionTarget`,
+  `Isolation` (`ProcessIsolationPolicy`), `Platform`, `EnforcementLocation`.
+
+Rules: all file access through `workspace.Files` with `WorkspacePath`s (no `System.IO.File`
+on host paths); all processes through `ProcessProvider` with the binding's target and
+isolation (no `Process.Start`). Then the same harness works on host, container or VM,
+and the app's sandbox actually applies.
+
+### Escalation (crossing the boundary)
+Coding `execute_command` pattern: run under the isolation policy → on a recognizable
+violation, classify the capability → ask (`PermissionDomains.SandboxCapability`) →
+on allow, retry **once** with a narrow exception (one path rule, local binding, or network
+mode) → on deny, return the original sandboxed failure. File tools never escalate;
+writes to a read-only root are refused.
+
+**Gap:** the helper that builds these requests (`SandboxCapabilityPermission`) is
+`internal`. A custom harness must build the `PermissionRequestEvent` itself with
+`context.RequestAsync(...)` (domain `SandboxCapability`, `sandbox/...` authority, the
+three standard choices) and publish `PermissionResolvedEvent`. Docs also say a core
+`SandboxCapabilityGate` and post-approval revalidation are future work; today enforcement
+is the provider plus the harness.
+
+### App-side posture
+Per run: `Security.Approval` (review / auto-approve functions), `Security.Sandbox.Escape`
+(`AgentSandboxEscapePolicy`, default `Ask`) and `Workspace`. Typical profiles:
+approval required (review + enforced + ask), sandboxed autonomy (auto-approve + enforced + ask),
+full access (auto-approve + no sandbox).
+
+### Rules for a production harness
+1. Any file, process or network work goes through the runtime bindings, never host APIs.
+2. Handle "no sandbox configured" explicitly with a clear tool error.
+3. Work in `WorkspacePath`s; map to execution paths only for process arguments.
+4. Respect read-only roots; never escalate silently.
+5. Escalate narrowly (one resource, one retry, no recursion) and keep the original failure on deny.
+6. Still mark the function `[RequiresPermission]`: the sandbox limits what a call can do,
+   permission decides whether it runs.
+7. Document for app owners which backend features the harness needs (network, ports, terminal).
+
+---
+
 ## Open questions
 
 - **Docs drift:** `concepts/tools-functions-and-harnesses.md` and `getting-started/tool-harness.md`
   still say `IHarnessConfig<T>`; the type is now `IConfig<T>` (see `changelog/component-configuration.md`).
 - **Docs drift (collapse):** `collapsing-and-containers.md` says `AgentRunConfig` does not configure
   collapsing, but `AgentRunConfig.Collapsing` (`CollapsingRunPolicy`) exists. `[CollapseFunction]` is undocumented.
+- **Sandbox escalation API is internal:** `SandboxCapabilityPermission` is `internal`; custom harnesses
+  have no public helper to raise sandbox capability requests.
 - **Description sources:** the Coding harness uses `System.ComponentModel.[Description]`
   and XML `<param>` docs on records instead of `[AIDescription]`. Confirm which the
   generator accepts and pick one for the skill.
@@ -965,6 +1045,5 @@ Safety properties:
 ## Still to cover
 
 - Client tools.
-- Sandboxing (capabilities, `WithSandbox`) for harnesses that touch files/processes/network.
 - AOT and the full diagnostics list.
 - Testing a harness.

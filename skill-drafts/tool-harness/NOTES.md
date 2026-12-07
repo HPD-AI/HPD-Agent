@@ -57,32 +57,47 @@ Missing generator, a non-public class, or no recognized capability shows up as
 
 ## 2. Constructor rule
 
-**Exactly one public constructor.** The implicit parameterless one counts, so
-writing none is fine.
-
-Why: the generator writes the creation code at build time:
+**Exactly one public constructor.** Any of these forms is fine:
 
 ```csharp
-Activate: context => new global::MyApp.SupportToolHarness(<arg1>, <arg2>)
+// No constructor written: C# supplies a public parameterless one.
+public sealed class WeatherTools { ... }
+
+// Primary constructor (C# 12): the recommended form for settings and services.
+public sealed class WeatherTools(IConfig<WeatherConfig> config, IWeatherClient client) { ... }
+
+// Classic constructor.
+public sealed class WeatherTools
+{
+    public WeatherTools(IConfig<WeatherConfig> config, IWeatherClient client) { ... }
+}
+```
+
+A primary constructor **is** the one public constructor, so adding another
+`public` constructor next to it is `HPDHIN010`. Extra constructors must be `private`/`internal`.
+
+Why one: the generator writes the creation code at build time:
+
+```csharp
+Activate: context => new global::MyApp.WeatherTools(<arg1>, <arg2>)
 ```
 
 - One constructor means no ambiguity and no runtime constructor selection (AOT safe).
 - The constructor's parameters **are** the harness's declared needs:
-  - `IConfig<T>` / `IHarnessConfig<T>`: immutable settings contract;
+  - `IConfig<T>`: immutable settings contract
+    (`IHarnessConfig<T>` is the old name; two doc pages still use it);
   - any other type: a service resolved from DI or from `.UseDependency<T>(...)`.
 
 | Diagnostic | Meaning |
 |---|---|
-| `HPDHIN009` | No public constructor |
+| `HPDHIN009` | No public constructor (e.g. only a `private` one) |
 | `HPDHIN010` | More than one public constructor |
 | `HPDHIN011` | Constructor parameter cannot be supplied by generated activation |
 | `HPDHIN012` | Invalid dependency default |
 
-Ways around it: make helper constructors `private`/`internal`, or register a
-prebuilt instance with `WithToolHarness(instance)`. Then `.Configure()` and
-`.UseDependency()` are rejected, and the instance is process-local (never stored or serialized).
-
----
+Opting out: register a prebuilt instance with `WithToolHarness(instance)`. Then the
+constructor rules don't apply, `.Configure()` and `.UseDependency()` are rejected,
+and the instance is process-local (never stored or serialized).
 
 ## 3. `[AIFunction]`: a tool
 
@@ -461,6 +476,8 @@ Per run: `AgentRunConfig.ToolOutputs` (`ToolOutputRunPolicy`, nullable overrides
 
 ## Open questions
 
+- **Docs drift:** `concepts/tools-functions-and-harnesses.md` and `getting-started/tool-harness.md`
+  still say `IHarnessConfig<T>`; the type is now `IConfig<T>` (see `changelog/component-configuration.md`).
 - **Description sources:** the Coding harness uses `System.ComponentModel.[Description]`
   and XML `<param>` docs on records instead of `[AIDescription]`. Confirm which the
   generator accepts and pick one for the skill.

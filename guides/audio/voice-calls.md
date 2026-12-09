@@ -78,7 +78,14 @@ When the agent asks for permission to use a tool during a call, the caller is as
 - An unclear answer is asked again once; a second unclear answer, or silence for `ApprovalTimeout`, denies the request.
 - The answer is given with `RespondAsync`, with the caller as the responder. An answer from anywhere else first (a dashboard, another channel) wins, and the spoken prompt stops.
 - Requests are asked one at a time, oldest first.
-- On a realtime model the caller's words are not known when their turn ends (their transcript comes with the model's reply), so a request can be answered by keypad only; with `Speech`, the caller is told someone else must approve.
+- The caller's answer is matched by code (yes and no words, a choice's name or number), never by the model, and it is not a turn the model replies to. The thread stores no message for it, though its `UserAudioTranscript*` events are published so a client can show what the caller said.
+
+On a [realtime model](#on-a-realtime-model) the caller answers by voice too, on browser and phone calls alike:
+
+- The caller's speech goes to the realtime session as an answer, not a turn, so the model does not reply to it. The call waits about 3 seconds for the provider's transcript of it; no transcript in that time, or a failed one, counts as unclear.
+- Before the answer is given, it is removed from the model's conversation (OpenAI `conversation.item.delete`), so the model's context holds the tool call and its result, as the thread does. A provider that cannot remove items keeps the answer in the model's context; the answer still counts.
+- If the request is answered elsewhere while the caller is speaking, their words are an ordinary turn and the model replies to them.
+- The prompt is spoken with the agent's text-to-speech client (`Clients.TextToSpeech`); without one it is not spoken, and the caller can still answer.
 
 ### Read-Aloud
 

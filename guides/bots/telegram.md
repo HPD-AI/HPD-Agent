@@ -83,13 +83,23 @@ A turn posts a `...` placeholder and edits it as text streams; an edit that woul
 
 A message sent while a turn runs joins it (the default `WhenBusy`) and gets a 👀 reaction instead of a reply of its own; with `WhenBusy = Queue` it waits for the next turn and gets the same reaction. With `Reject`, the bot replies that it is busy.
 
-There is no Stop button on Telegram yet.
+`/stop` (or `/stop@yourbot` in a group) stops the running turn; it is not sent to the agent.
 
 Cards are posted as new messages with inline keyboards, after the text.
 
 ## Requests
 
-Requests cannot be answered from Telegram yet. Each request, such as a tool permission or a question, is posted as text: its title, detail and questions, and a line saying the agent is waiting for an answer that can't be given from Telegram. The request stays pending until it is answered elsewhere, such as from your own code with `TelegramBot.Channels.RespondAsync`, or until it ends; its message then says how it closed.
+Every request is posted in the conversation from its prompt, with an inline keyboard:
+
+| Request | Shown as |
+| --- | --- |
+| Tool permission | Its tool and reason, with a button per choice. |
+| Question with options | A button per option, then the Discuss and Dismiss choices. |
+| Other questions | The questions, numbered options, and the Discuss and Dismiss choices. The conversation's next message answers them: one line per question when there are several. That message is not sent to the agent. |
+| Client-tool call | The tool and a Decline button. |
+| A request that cannot be answered from Telegram | Its text, without buttons. |
+
+Telegram's `callback_data` holds 64 bytes, so a button carries a short token of the request's ID and the choice's index rather than the IDs themselves. A click answers the request as the Telegram user who clicked; if it was already answered or has ended, the button's alert says so. When a request closes, its message loses its buttons and says how it closed.
 
 ## Your Own Code
 
@@ -105,7 +115,8 @@ Requests cannot be answered from Telegram yet. Each request, such as a tool perm
 | Cards | Render as inline keyboards where possible. |
 | Callback data | Telegram callback data is limited to 64 bytes. |
 | History | Telegram does not expose full historical thread listing; HPD can only use cached/runtime context. |
-| Requests | Posted as text; they cannot be answered from Telegram yet. |
+| Requests | Inline buttons per choice and option; other questions are answered by the next message. |
+| Stop | `/stop`. |
 
 ## Troubleshooting
 

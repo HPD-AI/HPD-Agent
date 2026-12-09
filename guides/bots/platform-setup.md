@@ -267,4 +267,4 @@ The runtime maps each key to the session the conversation lives in: the first me
 
 Bot adapters show the runtime's output in platform-native responses: edited placeholders on Slack, Discord and Telegram, complete messages on WhatsApp, and native streams on Teams. See [Streaming](overview.md#streaming).
 
-Not every platform can answer every request yet. Slack answers every request with buttons and forms, Teams answers tool permissions with Adaptive Card buttons, and Discord, Telegram and WhatsApp show requests as text that can't be answered there. See [Requests And Cards](overview.md#requests-and-cards).
+Every platform answers requests: Slack and Discord with buttons and forms, Telegram and WhatsApp with buttons and the next message, and Teams with Adaptive Cards. To use Discord's `/stop`, register it as a slash command of your app. See [Requests And Cards](overview.md#requests-and-cards).

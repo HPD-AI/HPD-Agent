@@ -69,11 +69,12 @@ Invalid verification returns `403`. Invalid signatures return `401`. Unsupported
 | --- | --- |
 | Inbound content | Text, image, document, audio, voice, video, sticker, and location. |
 | Inbound actions | Interactive button replies, list replies, legacy button replies, and reactions. |
-| Outbound content | Text, card fallback text, reply buttons, reactions, read receipts, and typing indicators. |
-| Streaming | Each message is sent once, complete. WhatsApp cannot edit a message. |
+| Outbound content | Text, card fallback text, reply buttons, list messages, reactions, read receipts, and typing indicators. |
+| Streaming | Buffered: each message is sent once, complete. WhatsApp cannot edit a message. |
 | Text size | Messages are chunked around the 4096 character limit. |
 | History | WhatsApp does not expose thread history to HPD. |
-| Requests | Sent as text; they cannot be answered from WhatsApp yet. |
+| Requests | Reply buttons, or a list message beyond three; other questions are answered by the next message. |
+| Stop | The message `stop`. |
 
 WhatsApp also enforces the 24-hour customer service window. HPD does not bypass that policy; Meta rejects sends that require approved templates.
 
@@ -103,11 +104,21 @@ WhatsApp has no placeholder: each assistant message is sent once, when it comple
 
 A message sent while a turn runs joins it (the default `WhenBusy`) and gets a 👀 reaction instead of a reply of its own; with `WhenBusy = Queue` it waits for the next turn and gets the same reaction. With `Reject`, the bot replies that it is busy.
 
-There is no Stop button on WhatsApp yet.
+The message `stop` (any case) stops the running turn; it is not sent to the agent.
 
 ## Requests
 
-Requests cannot be answered from WhatsApp yet. Each request, such as a tool permission or a question, is sent as text: its title, detail and questions, and a line saying the agent is waiting for an answer that can't be given from WhatsApp. The request stays pending until it is answered elsewhere, such as from your own code with `WhatsAppBot.Channels.RespondAsync`, or until it ends.
+Every request is sent from its prompt. Its choices, and the options of its only question, become reply buttons; with more than three they become a list message with a Choose button and up to ten rows. Titles are cut to WhatsApp's limits (20 characters for a button, 24 for a row).
+
+| Request | Shown as |
+| --- | --- |
+| Tool permission | Its tool and reason, with a button per choice. |
+| Question with options | A button or row per option, then the Discuss and Dismiss choices. |
+| Other questions | The questions and the Discuss and Dismiss choices. The conversation's next text message answers them: one line per question when there are several. That message is not sent to the agent. |
+| Client-tool call | The tool and a Decline button. |
+| A request that cannot be answered from WhatsApp, or with more than ten buttons | Its text, without buttons. |
+
+A tap answers the request as the WhatsApp user who tapped; if it was already answered or has ended, the bot replies so. A sent WhatsApp message cannot be edited, so a closed request's message stays as it was.
 
 ## Your Own Code
 

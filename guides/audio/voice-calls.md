@@ -8,7 +8,7 @@ Settings live in three places:
 | --- | --- |
 | How the agent behaves on a call: greeting, approvals, read-aloud, barge-in, end of turn, output | `AgentConfig.Voice`, set with `WithVoice` |
 | Who answers callers, in which session, and what their speech does to a running turn | `AddVoice(options => ...)` on the runtime builder |
-| Phone lines and browser calls | Route extensions: `AddWebRtcCalls`, `AddSipCalls`, or `AddVoiceCalls` in ASP.NET |
+| Phone lines and browser calls | Route extensions: `AddWebRtcCalls`, `AddSipCalls`, `AddTwilioCalls`, `AddLiveKitCalls`, or `AddVoiceCalls` in ASP.NET |
 
 ## Configure The Agent
 
@@ -56,7 +56,7 @@ A run can override the agent's settings with `AgentRunConfig.Voice` (`VoiceRunCo
 
 ### Greeting
 
-`Greeting` is said when a call starts, before the caller is heard, without a model call. It is stored in the conversation as the agent's message, like any reply. The first call is greeted, and so is a later one, unless it starts within `GreetingRedialWindow` of the caller's last call ending: a dropped call redialled carries on without a second greeting. The window is measured from this process's memory, so the first call after a restart is greeted.
+`Greeting` is said when a call starts, before the caller is heard, without a model call. It is stored in the conversation as the agent's message, like any reply. The first call is greeted, and so is a later one, unless it starts within `GreetingRedialWindow` of the caller's last call ending: a dropped call redialled carries on without a second greeting. The window is measured from this process's memory, so the first call after a restart is greeted. A call that joins a thread already holding messages ([Calls On A Thread](#calls-on-a-thread)) is not greeted: the caller is continuing that conversation (`CallStartedContext.ContinuesConversation`).
 
 If the caller talks over the greeting, the greeting stops, and the stored message becomes the part the caller heard.
 
@@ -122,7 +122,7 @@ await using var runtime = await new AgentRuntimeBuilder()
 | `Persist` | `true` | Keep the caller's key, so their next call continues the conversation. |
 | `CallStartedTimeout` | 5 s | How long the caller's first turn waits for the call-started hooks. |
 | `Host` | defaults | Options of the call host the runtime owns. |
-| `Dialer` | the SIP route, else the services' dialer | What `DialAsync` places calls with. |
+| `Dialer` | the first route added that dials, else the services' dialer | What `DialAsync` places calls with. |
 
 ```csharp
 .AddVoice(o =>
@@ -140,7 +140,12 @@ The agent that answers a call is fixed for the whole call: the binding or `Route
 | --- | --- |
 | `AddWebRtcCalls(WebRtcAudioCallOptions)` | Browser calls. Pass the browser's offers, candidates and hang-ups to `runtime.WebRtcCalls` from your signalling endpoint. |
 | `AddSipCalls(SipEndpointOptions)` | Phone calls over SIP trunks. The endpoint starts with the runtime and places outbound calls. |
+| `AddTwilioCalls(TwilioCarrierOptions, configure)` | Phone calls through Twilio Media Streams. Pass Twilio's webhooks to `runtime.CarrierCalls.HandleWebhookAsync`, and its media WebSocket to `AuthorizeMediaSocket` and `RunMediaSocketAsync`. Outbound calls go through Twilio's REST API, which assigns each call's ID. Twilio's marks confirm what the caller heard, so an interrupted answer keeps exactly the text that was played. Added once; `configure` sets the carrier endpoint's other options. |
+| `AddLiveKitCalls(LiveKitOptions)` | Participants in LiveKit rooms. The rooms in `LiveKitOptions` are joined when the runtime starts, and others with `runtime.LiveKitCalls.JoinAsync`; each remote participant is a call that ends when they leave. With `LiveKitOptions.Sip` set, outbound calls are placed through LiveKit's SIP trunk. LiveKit's audio is Opus, so libopus must be installed. |
 | `runtime.AnswerCallAsync(call)` | Any other host: run it as the handler of an `AudioCallHost` you own. |
+| `runtime.AnswerCallAsync(call, thread, agentId)` | A call that joins a thread you own: see [Calls On A Thread](#calls-on-a-thread). |
+
+Every route answers its calls with `runtime.AnswerCallAsync`, on the caller's channel, so a call behaves the same whichever route it came in on. Routes start with the runtime and stop with it. `DialAsync` and `BridgeAsync` use the first route added that dials (SIP, Twilio, or LiveKit with a SIP trunk) unless `VoiceOptions.Dialer` is set.
 
 ### ASP.NET
 
@@ -170,6 +175,76 @@ var call = await runtime.DialAsync("+15551234567", new ChannelBinding.Agent("sal
 ```
 
 The call is answered on this side like an incoming one, on the channel `("call", "+15551234567")`, by the binding you pass.
+
+## Calls On A Thread
+
+A call can join a thread your application already owns, such as a chat the user is typing in. The call continues the thread's history: the agent hears the call with the text turns before it, and every spoken turn is written to the thread like a typed one.
+
+```csharp
+// Your own call host, or any route: the handler names the thread.
+await runtime.AnswerCallAsync(call, new ThreadKey(sessionId, "main"), agentId: "support", cancellationToken);
+```
+
+The call gets a channel of its own, keyed `("call", callId)` and attached to the thread, and the key is not kept after the call. The agent you name answers every turn of the call. With no agent, the call's agent is chosen once, when the call opens, as for any call: `VoiceOptions.Route` (its context has the call's key and the thread as scope), else `VoiceOptions.Binding`, else the default agent.
+
+The session, the thread and a named agent must exist. A thread has one live call at a time: a second call on it is refused until the first ends. `AnswerCallAsync` throws `InvalidOperationException` for a missing thread, no agent, or a busy thread, and `KeyNotFoundException` for an unknown agent; the call host then ends the call.
+
+A browser offer can name the thread before it is answered, so a refusal reaches the browser:
+
+```csharp
+var answer = await runtime.AnswerWebRtcOfferAsync(
+    offer, caller, new ThreadKey(sessionId, threadId), agentId: "support", cancellationToken: ct);
+```
+
+It uses the runtime's own WebRTC route (`AddWebRtcCalls`). For a route on a call host you own, pass its endpoint as `endpoint:`.
+
+Refusals are `AudioCallException`s: `NotFound` for a missing session, thread or agent, `InvalidState` for a busy thread. An offer that renegotiates a running call (its `pc_id`, no restart) keeps the call where it is.
+
+### Over HTTP
+
+With `AddVoiceCalls().AddWebRtc(...)`, `MapVoiceCalls` also maps the thread's call route beside its `/inputs` and `/events`:
+
+```http
+POST /sessions/{sessionId}/threads/{threadId}/voice?agentId=support
+Content-Type: application/json
+
+{ "sdp": "v=0...", "type": "offer" }
+```
+
+The body is the WebRTC offer, as `POST /offer` takes it. `agentId` is optional. The session, thread and agent are checked as for `/inputs`. The caller is identified by the WebRTC route's `IdentifyCaller`, as on `/offer`. The answer is the WebRTC answer and the call's ID:
+
+```json
+{ "sdp": "v=0...", "type": "answer", "pc_id": "pc_4f1c..." }
+```
+
+`PATCH` (candidates) and `DELETE` (hang-up) at the same path act on the call by its `pc_id`, so a realtime client pointed at this path works unchanged. Refusals are `application/problem+json` with a `reason`: `not_found` (404) for a missing session, thread or agent, `invalid_state` (409) for a busy thread, `invalid_request` (400) for a bad body or no agent. Who may call which thread is your authorization: `MapVoiceCalls` returns the conventions of these routes and the signalling routes, such as `RequireAuthorization()`. If the agent API is mapped under a prefix, map the calls in a group with the same prefix.
+
+The route only starts the call. Everything else is the thread's endpoints: observe it with `/events?hierarchy=threadAndDescendants` for the caller's transcript (`USER_AUDIO_TRANSCRIPT_*`), the agent's text and speech (`TEXT_*`, `SPEECH_OUTPUT_*`), the call's events and subagent threads; answer requests with `/responses` on the request's own thread; stop a turn with `/executions/{id}/cancel`.
+
+### In The Browser
+
+`@hpd-research/hpd-agent-client/voice` does this for you. It is a separate entry point, and its WebRTC client, `@hpd/realtime-media-client`, is an optional peer dependency: an app that imports only the main entry point bundles no WebRTC code.
+
+```ts
+import { AgentClient } from '@hpd-research/hpd-agent-client';
+import { connectVoice } from '@hpd-research/hpd-agent-client/voice';
+
+const client = new AgentClient({ baseUrl });
+const voice = await connectVoice(client, { sessionId, threadId, agentId: 'support' });
+
+voice.on('transcript', t => ui.caption(t.text, t.final));   // what the caller said
+voice.on('text', d => ui.agentSays(d.messageId, d.text));   // what the agent is saying
+voice.on('request', r => ui.showApproval(r));               // answer by click, or by voice on the call
+voice.on('state', s => ui.status(s));                       // connecting, listening, thinking, speaking, ended
+voice.on('event', e => ui.timeline(e));                     // everything under the thread: tools, subagents, call events
+
+await voice.respond({ type: 'PERMISSION_RESPONSE', permissionId, sourceName, choiceId });  // on the request's own thread
+await voice.interrupt();                                    // Stop: cancels the thread's active execution
+voice.thread;                                               // the thread: history, send, fork
+await voice.hangUp();
+```
+
+`connectVoice` observes the thread from its current head with `threadAndDescendants`, then opens the call with `RealtimeAudioCall.connect` against the thread's `/voice` path, with the client's headers. It takes the realtime call's options (microphone, playback, ICE servers, reconnect), and `on` handlers attached before the call starts. Requests raised before the call are in `voice.pendingRequests`. A spoken message is reported from its speech as the caller hears it (`spoken: true`); show the latest `text` event per `messageId`.
 
 ## Call Middleware
 

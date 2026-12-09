@@ -79,11 +79,21 @@ A turn posts a placeholder, then shows its text as it streams. Edits are throttl
 | Slack, Telegram | 500 ms |
 | Discord | 1000 ms |
 | WhatsApp | None: no placeholder, and each message is sent once, complete |
-| Teams | Every piece of text, appended to Teams' native stream |
+| Teams | Every piece of text, appended to Teams' native stream; with no open Teams turn, each message once, complete, posted proactively |
 
 The interval comes from the adapter's `[HpdStreaming]` attribute and is registered as the named `BotStreamingOptions` for the platform. Change it with `services.Configure<BotStreamingOptions>("slack", o => o.EditInterval = TimeSpan.FromSeconds(1))`; a null interval shows each message once, complete.
 
-On Slack the placeholder carries a Stop button, which calls `BotChannels.InterruptAsync` for its turn; the turn ends as cancelled. The other platforms have no Stop button yet; your own code can call `InterruptAsync`.
+Every platform has a stop control, which calls `BotChannels.InterruptAsync` for the running turn; the turn ends as cancelled and says `(stopped)`. Your own code can call `InterruptAsync` too.
+
+| Platform | Stop control |
+| --- | --- |
+| Slack | A Stop button on the placeholder. |
+| Discord | A Stop button on the placeholder, and the `/stop` slash command. |
+| Telegram | The `/stop` command. |
+| WhatsApp | The message `stop`. |
+| Teams | `/stop`. |
+
+A stop command is not sent to the agent.
 
 ## Requests And Cards
 
@@ -91,9 +101,15 @@ Every request a conversation raises is shown from its `ChannelRequestPrompt`: to
 
 | Platform | Answer controls |
 | --- | --- |
-| Slack | Every request: buttons per choice, and a form for questions. |
-| Teams | Tool permissions, as an Adaptive Card with a button per choice. Other requests are shown as text. |
-| Discord, Telegram, WhatsApp | None yet: each request is posted as text saying it can't be answered from the platform, and stays pending until it is answered elsewhere, such as from your own code, or ends. |
+| Slack | Buttons per choice, and a form for questions. |
+| Discord | Buttons per choice, and an Answer button that opens a form for questions (five at most). |
+| Telegram | Inline buttons per choice, and per option of a single question. Other questions are answered by the next message. |
+| WhatsApp | Reply buttons per choice, and per option of a single question: three at most, then a list message of up to ten rows. Other questions are answered by the next message. |
+| Teams | An Adaptive Card: a button per choice, or an input per question and Submit. |
+
+Where a question is answered by the next message, that message is not sent to the agent: a single question takes the whole message, and several take one line each, in order. An option is matched by its number, ID or label; any other text is the answer's own text.
+
+On Discord, Telegram and WhatsApp a button names the request by a short token of its ID, so it still works after a restart, and it is answered in the conversation it was clicked in. A click on a request that was already answered, or has ended, is told so: privately on Slack and Discord, in the button's alert on Telegram, and in a reply on WhatsApp and Teams.
 
 A card (`CardContentEvent`) is posted as a new message, after the text that was streaming when it arrived.
 

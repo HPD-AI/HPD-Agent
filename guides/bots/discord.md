@@ -53,6 +53,7 @@ For Gateway message handling, enable the intents your app needs. Message-based H
 | `GatewayForwardUrl` | Gateway only | Absolute public URL for the mapped interaction endpoint. |
 | `GatewaySessionDuration` | Optional | Gateway session lifetime. |
 | `MentionRoleIds` | Optional | Role ids that should trigger the bot when mentioned. |
+| `MaxAttachmentBytes` | Optional | The largest attachment given to the agent; 20 MB. |
 
 Streamed text is edited at most every 1000 ms. Change it with `services.Configure<BotStreamingOptions>("discord", o => o.EditInterval = ...)`.
 
@@ -78,23 +79,32 @@ The conversation's key is `discord` / `{guild}:{channel}:{thread}`, with `@me` a
 
 Each mention is sent with `ClientInputId` `discord:{message id}`, and each slash command with `discord:i:{interaction id}`, so a redelivered event is answered once.
 
-Attachments are not downloaded: their file names and links are added to the message's text.
+A message's attachments are downloaded from Discord's CDN and given to the agent with the message. An attachment larger than `MaxAttachmentBytes`, or one that can't be downloaded, is named in the message's text instead.
 
 The adapter answers Discord at once and does the rest after the response; a slash command is deferred, which Discord shows as the bot thinking.
 
 ## Replies
 
-A turn started by a mention posts a `...` placeholder and edits it as text streams. A turn started by a slash command edits the command's deferred response instead; its later messages are posted as follow-ups, each once, complete. Long text continues in new messages of at most 2,000 characters. When the turn ends, a stopped turn says `(stopped)`, a failed one shows the error's code, and a turn with no text says `(no reply)`.
+A turn started by a mention posts a `...` placeholder with a Stop button and edits it as text streams. A turn started by a slash command edits the command's deferred response instead; its later messages are posted as follow-ups, each once, complete. Long text continues in new messages of at most 2,000 characters. When the turn ends, the Stop button goes; a stopped turn says `(stopped)`, a failed one shows the error's code, and a turn with no text says `(no reply)`.
 
 A message sent while a turn runs joins it (the default `WhenBusy`) and gets a 👀 reaction instead of a reply of its own; with `WhenBusy = Queue` it waits for the next turn and gets the same reaction. A slash command that joins or queues gets a short reply instead, since every interaction must be answered. With `Reject`, the sender is told the bot is busy.
 
-There is no Stop button on Discord yet.
+Clicking Stop, or the `/stop` slash command, stops the running turn. `/stop` is not sent to the agent; register it as a slash command of your app to use it.
 
 Cards are posted as embeds with buttons or link buttons, after the text.
 
 ## Requests
 
-Requests cannot be answered from Discord yet. Each request, such as a tool permission or a question, is posted as text: its title, detail and questions, and a line saying the agent is waiting for an answer that can't be given from Discord. The request stays pending until it is answered elsewhere, such as from your own code with `DiscordBot.Channels.RespondAsync`, or until it ends; its message then says how it closed.
+Every request is posted in the conversation from its prompt:
+
+| Request | Shown as |
+| --- | --- |
+| Tool permission | Its tool and reason, with a button per choice: approve (green), deny (red), others (grey). |
+| Question, or a subagent's question | The questions, an Answer… button and the Discuss and Dismiss choices. Answer… opens a form with a text box per question (Discord allows five); a question's options are listed in its placeholder, and are answered by number, ID or label. |
+| Client-tool call | The tool and a Decline button. |
+| A request that cannot be answered from Discord | Its text, without buttons. |
+
+A click or a form answers the request as the Discord user who clicked. If the request was already answered or has ended, the user is told privately. When a request closes, its message loses its buttons and says who answered, or that it expired or was cancelled.
 
 ## Your Own Code
 
@@ -108,4 +118,5 @@ Requests cannot be answered from Discord yet. Each request, such as a tool permi
 | Slash commands work but messages do not | Gateway is not configured, intents are missing, or Message Content Intent is disabled. |
 | Gateway starts but no events reach HPD | `GatewayForwardUrl` is missing, wrong, private, or not mapped to `MapDiscordWebhook(...)`. |
 | A top-level mention gets no answer | The bot lacks Create Public Threads or Send Messages in Threads in that channel. |
+| `/stop` does nothing | The command is not registered for the application. |
 | Bot answers in a new conversation after a restart | The runtime keeps channels in memory; configure a durable channel store. |

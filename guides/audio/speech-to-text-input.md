@@ -1,8 +1,8 @@
 # Uploaded Audio
 
-A user can send an audio file in a message: a voice note, an MP3 or a WAV. `VoiceConfig.Uploads` decides what the model gets. It is part of core `HPD-Agent`; no audio package is needed, only a speech-to-text provider when files are transcribed.
+A user can send an audio file in a message: a voice note, an MP3 or a WAV. `VoiceConfig.Uploads` decides what the model gets. It is part of core `HPD-Agent`; no audio package is needed, only a speech-to-text provider for transcripts.
 
-This page is about files in messages. Calls are in [Voice Calls](voice-calls.md). A run on a [realtime model](realtime-audio.md) always gives the file to the model as audio (MP3 and WAV are converted to PCM first), whatever `Uploads` says.
+This page is about files in messages. Calls are in [Voice Calls](voice-calls.md). A run on a [realtime model](realtime-audio.md) always gives the file to the model as audio (MP3 and WAV are converted to PCM first); `Uploads` does not apply to it.
 
 ## Send Audio
 
@@ -25,35 +25,44 @@ Any `DataContent` with an `audio/*` media type counts. Typed text in the same me
 
 ## Handling
 
+A chat model is assumed not to hear audio, so by default the agent transcribes the file with its speech-to-text client and the model gets the transcript.
+
 | `Uploads.Handling` | The model gets |
 | --- | --- |
-| `RouteByModel` (default) | The file when the chat model takes audio; otherwise a transcript made with the agent's speech-to-text client. |
-| `TranscribeOnly` | Always a transcript, never the file. |
+| `Transcribe` (default) | A transcript made with the agent's speech-to-text client, never the file. |
 | `ReferenceOnly` | A note that an audio file was sent (name, type and size): no file and no transcript. |
 | `Reject` | Nothing: the run is refused before the model is called. |
-
-Whether the chat model takes audio comes from `Uploads.ModelTakesAudio` when it is set. Otherwise it comes from the runtime's model catalog (`WithProviderModelCatalog`): a model listed with an `audio` input modality takes the file, and one listed without it gets the transcript. A model the catalog does not list gets the transcript when the agent has a speech-to-text client, and the file when it has none.
-
-`Uploads.AllowTranscription` (default `true`) set to `false` forbids transcripts: `TranscribeOnly`, and `RouteByModel` with a model that does not take audio, then refuse the file.
+| `SendToModel` | The file, unchanged. No speech-to-text client is needed. |
 
 ```csharp
 var assistant = new AgentConfig { Name = "assistant" }
     .WithOpenAI("gpt-5-mini")
-    .WithOpenAISpeechToText("gpt-4o-mini-transcribe")
+    .WithOpenAISpeechToText("gpt-4o-mini-transcribe");   // Transcribe is the default
+```
+
+A run overrides the section with `AgentRunConfig.Voice` (`VoiceRunConfig.Uploads`).
+
+## Models That Take Audio
+
+Some chat models take audio input directly, for example `gpt-4o-audio-preview`, Gemini models and Voxtral. To give them the file instead of a transcript, use `SendToModel`:
+
+```csharp
+var listener = new AgentConfig { Name = "listener" }
+    .WithOpenAI("gpt-4o-audio-preview")
     .WithVoice(voice => voice with
     {
-        Uploads = new VoiceUploadsConfig { Handling = UploadedAudioHandling.TranscribeOnly }
+        Uploads = new VoiceUploadsConfig { Handling = UploadedAudioHandling.SendToModel }
     });
 ```
 
 ```json
 {
-  "name": "assistant",
-  "voice": { "uploads": { "handling": "transcribeOnly" } }
+  "name": "listener",
+  "voice": { "uploads": { "handling": "sendToModel" } }
 }
 ```
 
-A run overrides the section with `AgentRunConfig.Voice` (`VoiceRunConfig.Uploads`).
+The agent does not check whether the model takes audio; with `SendToModel` a model that does not will fail or ignore the file.
 
 ## Transcripts
 
@@ -66,9 +75,8 @@ The run is refused with an `AgentRunConfigurationException` (path `voice.uploads
 | Code | Why |
 | --- | --- |
 | `uploaded_audio.rejected` | `Handling` is `Reject`. |
-| `uploaded_audio.no_speech_to_text` | A transcript is needed and the agent has no speech-to-text client. |
-| `uploaded_audio.transcription_not_allowed` | A transcript is needed and `AllowTranscription` is `false`. |
-| `uploaded_audio.not_transcribable` | A transcript is needed for a file sent by URI or hosted-file reference; only a file sent with its bytes can be transcribed. |
+| `uploaded_audio.no_speech_to_text` | `Handling` is `Transcribe` and the agent has no speech-to-text client. Add one, or use `SendToModel` for a model that takes audio. |
+| `uploaded_audio.not_transcribable` | `Handling` is `Transcribe` for a file sent by URI or hosted-file reference; only a file sent with its bytes can be transcribed. |
 
 ## Related Reading
 

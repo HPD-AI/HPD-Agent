@@ -22,23 +22,21 @@ A stored definition with an `audio` section is refused, as any unknown field is.
 
 What a run does with an audio file in a user message moves into core as `VoiceConfig.Uploads`. No audio package is needed.
 
+A chat model is assumed not to hear audio: by default the file is transcribed with the agent's speech-to-text client and the model gets the transcript.
+
 ```csharp
 var assistant = new AgentConfig { Name = "assistant" }
     .WithOpenAI("gpt-5-mini")
-    .WithOpenAISpeechToText("gpt-4o-mini-transcribe")
-    .WithVoice(voice => voice with
-    {
-        Uploads = new VoiceUploadsConfig { Handling = UploadedAudioHandling.RouteByModel }
-    });
+    .WithOpenAISpeechToText("gpt-4o-mini-transcribe");   // Transcribe is the default
 ```
 
 | `Handling` | The model gets |
 | --- | --- |
-| `RouteByModel` (default) | The file when the chat model takes audio, else a transcript from the agent's speech-to-text client. |
-| `TranscribeOnly` | A transcript. |
+| `Transcribe` (default) | A transcript from the agent's speech-to-text client. |
 | `ReferenceOnly` | A note that a file was sent. |
 | `Reject` | Nothing; the run is refused. |
+| `SendToModel` | The file, unchanged, for chat models that take audio (`gpt-4o-audio-preview`, Gemini, Voxtral). No speech-to-text client is needed. |
 
-Whether the model takes audio is `ModelTakesAudio` when set, else the model catalog's `audio` input modality. `AllowTranscription = false` forbids transcripts. A transcript that is needed with no speech-to-text client refuses the run with `uploaded_audio.no_speech_to_text`. Realtime runs still get the file as audio. See [Uploaded Audio](../guides/audio/speech-to-text-input.md).
+With `Transcribe` and no speech-to-text client the run is refused with `uploaded_audio.no_speech_to_text`. Realtime runs always get the file as audio; `Uploads` does not apply to them. See [Uploaded Audio](../guides/audio/speech-to-text-input.md).
 
 The old policy's `RetainInputMediaArtifact`, `AllowDerivedTextPersistence` and `AllowDigestCapture` have no replacement: a transcribed file is stored as its transcript, and a file the model gets is stored like any other attachment.

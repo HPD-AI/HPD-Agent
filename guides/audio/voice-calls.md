@@ -26,7 +26,7 @@ var support = new AgentConfig { Name = "support" }
 | --- | --- | --- |
 | `Enabled` | `true` | `false` refuses calls to this agent. |
 | `Greeting` | `null` | A fixed line said when a call starts. Null says nothing. See [Greeting](#greeting). |
-| `GreetingRedialWindow` | 2 min | A call that starts this soon after the caller's last call ended is not greeted again. `0` greets every call. |
+| `GreetingRedialWindow` | 2 min | A call that starts this soon after the caller's last call ended is not greeted again. `0` greets every call that does not continue a conversation. |
 | `Approvals` | `SpeechOrDtmf` | How the caller answers a permission request: `Off`, `Speech`, or `SpeechOrDtmf` (also by keypad). See [Approvals](#approvals). |
 | `ApprovalTimeout` | 15 s | How long the caller has to answer a permission request before it is denied. |
 | `ReadAloud` | `Off` | Whether replies outside calls are also spoken: `Off`, `Always`, or `WhenInputWasAudio`. See [Read-Aloud](#read-aloud). |
@@ -56,7 +56,7 @@ A run can override the agent's settings with `AgentRunConfig.Voice` (`VoiceRunCo
 
 ### Greeting
 
-`Greeting` is said when a call starts, before the caller is heard, without a model call. It is stored in the conversation as the agent's message, like any reply. The first call is greeted, and so is a later one, unless it starts within `GreetingRedialWindow` of the caller's last call ending: a dropped call redialled carries on without a second greeting. The window is measured from this process's memory, so the first call after a restart is greeted. A call that joins a thread already holding messages ([Calls On A Thread](#calls-on-a-thread)) is not greeted: the caller is continuing that conversation (`CallStartedContext.ContinuesConversation`).
+`Greeting` is said when a call starts, before the caller is heard, without a model call. It is stored in the conversation as the agent's message, like any reply. The first call is greeted. A call that continues a conversation is not (`CallStartedContext.ContinuesConversation`): a later call from a caller who said something on an earlier call, since it continues their conversation, and a call that joins a thread already holding messages ([Calls On A Thread](#calls-on-a-thread)). This is the same on a chat and a realtime model. A later call whose thread holds only greetings (the caller never spoke) is greeted, unless it starts within `GreetingRedialWindow` of the caller's last call ending: a dropped call redialled carries on without a second greeting. The window is measured from this process's memory, so the first call after a restart is greeted.
 
 If the caller talks over the greeting, the greeting stops, and the stored message becomes the part the caller heard.
 
@@ -107,6 +107,8 @@ await runtime.RunAsync("Read me today's agenda", sessionId, "main",
 ### On A Realtime Model
 
 When the agent's transport is `Realtime` ([Realtime Audio](realtime-audio.md)), the call streams the caller's audio into one realtime session and plays the model's audio as it arrives. The call, not the provider, decides when the caller's turn ends: the provider's own turn detection is off, the same voice activity and end-of-turn detection as a chat call ends the turn under `Turn` (`Turn.Commits` and `TranscriptWait` do not apply), and the model answers only the turns the call sends.
+
+A call that continues a conversation (a caller's later call, or a call on a thread) starts a new realtime session, and gives it the conversation so far before the caller's first turn: every message the agent's model would get on a chat call (after history reduction), in order. The caller's lines and the agent's replies go as text (a spoken turn as its transcript), and tool calls and their results as the provider's function call items. Then each turn adds only what is new. The provider trims the oldest of it when the conversation outgrows the model's context (OpenAI: the session's `truncation`, on by default).
 
 The call always asks the provider to transcribe the caller. `Clients.Realtime.Transcription` chooses the transcription model, language and prompt; without it the provider's default is used (OpenAI: `gpt-live-transcribe`). The transcript becomes the text of the caller's message in history and streams as the same `UserAudioTranscript*` events as on a chat call. The agent's live transcript is the model's transcript of its own speech, as the same `SpeechOutputProgressEvent`s, under `Output.TranscriptTiming`.
 

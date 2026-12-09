@@ -111,6 +111,8 @@ Realtime can emit user audio transcript deltas, completed transcripts, and faile
 
 Assistant text from realtime responses is also part of the thread projection path. Provider-owned assistant audio is not the same path as post-turn final-text TTS.
 
+The realtime session gets the same history a chat model would: the messages of the run, after history reduction and middleware. A new session (the first realtime turn on a thread, or a call continuing a conversation) is given all of them, in order, as conversation items: text for user, assistant and system messages, an earlier audio message as its transcript, and tool calls and results as function call items. A later turn on the same session sends only the messages the session has not seen; its own replies, and the tool results it was sent, are not sent again. The model answers the session's conversation, not a separate input. When a run on the agent's own session (outside a call) is about another thread, the agent opens a new session for it.
+
 ## Calls
 
 `HPD-Agent.Voice` answers phone and browser calls with a realtime model when the agent's transport is `Realtime`. See [Voice Calls](voice-calls.md).

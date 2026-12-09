@@ -12,6 +12,26 @@
       "port": 8091
     },
     {
+      "name": "ui-mockups",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        ".claude/serve-nocache.py",
+        "8094",
+        "/Users/localdmluser/Desktop/HPD-Agent-InternalDocs/HPD-AI-Framework/HPD.UI/Proposals"
+      ],
+      "port": 8094
+    },
+    {
+      "name": "msaf-devui",
+      "runtimeExecutable": "/private/tmp/claude-502/s/242245623876/scratchpad/devui-venv/bin/python",
+      "runtimeArgs": [
+        "-I",
+        "/private/tmp/claude-502/s/242245623876/scratchpad/devui-demo/demo.py"
+      ],
+      "port": 8099,
+      "autoPort": false
+    },
+    {
       "name": "hpd-ai-site",
       "runtimeExecutable": "python3",
       "runtimeArgs": [
@@ -25,11 +45,13 @@
       "name": "agent-studio",
       "runtimeExecutable": "/Users/localdmluser/.dotnet/dotnet",
       "runtimeArgs": [
-        "/private/tmp/claude-502/-Users-localdmluser-Desktop-HPD-Agent/53fdaf3e-6a7a-4256-be3b-5a874480ece1/scratchpad/StudioDevHost/bin/Debug/net10.0/StudioDevHost.dll",
-        "--urls",
-        "http://localhost:5080"
+        "/Users/localdmluser/Desktop/HPD-Agent/vendor/HPD-AI-Framework/dotnet/HPD-AI/distribution/studio-preview/bin/Debug/net10.0/StudioPreview.dll",
+        "--contentRoot",
+        "/Users/localdmluser/Desktop/HPD-Agent/vendor/HPD-AI-Framework/dotnet/HPD-AI/distribution/studio-preview"
       ],
-      "port": 5080
+      "port": 5189,
+      "url": "https://localhost:5189",
+      "autoPort": false
     },
     {
       "name": "webrtc-harness",
@@ -195,6 +217,26 @@
         "/Users/localdmluser/Desktop/HPD-Agent/vendor/HPD-AI-Framework/dotnet/shared/test/HPD-RealtimeMedia/HPD.Audio.Sip.Tests/Interop/pbx/recordings/bridge.wav"
       ],
       "port": 5199,
+      "autoPort": false
+    },
+    {
+      "name": "voice-call-demo",
+      "runtimeExecutable": "/bin/sh",
+      "runtimeArgs": [
+        "-c",
+        "export PATH=\"$HOME/.dotnet:$PATH\" DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1; exec dotnet run --project /Users/localdmluser/Desktop/HPD-Agent/hpd-voice-call-demo"
+      ],
+      "port": 5230,
+      "autoPort": false
+    },
+    {
+      "name": "voice-call-demo-release",
+      "runtimeExecutable": "/bin/sh",
+      "runtimeArgs": [
+        "-c",
+        "export PATH=\"$HOME/.dotnet:$PATH\" DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1; exec dotnet run -c Release --project /Users/localdmluser/Desktop/HPD-Agent/hpd-voice-call-demo"
+      ],
+      "port": 5230,
       "autoPort": false
     }
   ]

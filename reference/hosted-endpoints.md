@@ -109,8 +109,9 @@ Projected execution status values are `active`, `succeeded`, `failed`, `cancelle
 
 Only one active hosted thread execution is allowed for a given `sessionId + threadId`. The session
 store's execution controller owns it. A `UserMessagesInputEvent` sent to a busy thread joins the
-running turn (`steered`, with the running `threadExecutionId`) or starts the next turn (`started`);
-it never names a `threadExecutionId`. Other work on a busy thread returns `409 ThreadExecutionActive`.
+running turn (`joined`, with the running `threadExecutionId`) or waits and starts the next turn
+(`queued`, with the `activeThreadExecutionId` it waits behind); it never names a `threadExecutionId`.
+Other work on a busy thread is `queued` too and runs after the active turn.
 
 The dedicated `cancel` route targets one exact runtime-owned execution and waits for its terminal
 fact. Messages that joined the cancelled turn before it read them are answered in one follow-up turn.
@@ -213,26 +214,27 @@ Default hosted content storage is in-memory. Do not assume durability unless the
 
 | Method | Route | Body or protocol | Success | Common failures |
 | --- | --- | --- | --- | --- |
-| `POST` | `/sessions/{sessionId}/threads/{threadId}/inputs` | `StreamTextRequest` or input event envelope, each with optional `agentId` | `202 InputSubmissionDto` | `400`, `404`, `409 ThreadExecutionActive` (work other than a message), `500` |
+| `POST` | `/sessions/{sessionId}/threads/{threadId}/inputs` | `StreamTextRequest` or input event envelope, each with optional `agentId` | `202 InputSubmissionDto` | `400`, `404`, `500` |
 | `GET` | `/sessions/{sessionId}/threads/{threadId}/state` | none | `200 ThreadRuntimeStateDto` | `404` |
-| `GET` | `/sessions/{sessionId}/threads/{threadId}/events?after={sequence}` | SSE | catch-up then live `text/event-stream` | `404` before headers, cursor conflict after headers |
+| `GET` | `/sessions/{sessionId}/threads/{threadId}/events?after={cursor}&hierarchy={hierarchy}` | SSE | catch-up then live `text/event-stream` | `404` before headers, cursor conflict after headers |
 | `POST` | `/sessions/{sessionId}/threads/{threadId}/context-usage` | `ContextUsageRequest` | `200 ThreadContextUsage` | `404`, `400`, `500` |
 | `POST` | `/sessions/{sessionId}/threads/{threadId}/responses` | serialized `AgentEvent` envelope implementing `IAgentResponseEvent` | `200 AgentRespondResult` | `404`, `409`, `400` |
 
-`ThreadRuntimeStateDto` contains `observedCursor`, the backend-owned `activeExecution`, and durable answerable `pendingRequests` owned by that exact thread execution. It does not contain event history. Query a child thread directly for its pending requests. `InputSubmissionDto` contains a `disposition`, the targeted or assigned `threadExecutionId`, `startedAt` when an execution started, and `result` for input that completes within the request. Read `/state` for the thread's active execution.
+`ThreadRuntimeStateDto` contains `observedCursor`, the backend-owned `activeExecution`, and durable answerable `pendingRequests` owned by that exact thread execution. It does not contain event history. Query a child thread directly for its pending requests. `InputSubmissionDto` contains the input's `admission`, tagged by `type` (`started`, `interrupted`, `joined`, `queued`, `rejected`, `duplicate` or `noExecution`) with its execution ids and `startedAt`, and `result` for a control, which completes within the request. Read `/state` for the thread's active execution.
 
-SSE sends committed events after the requested applied cursor, catches up to the current head, and remains open for future commits. Every canonical frame has `id: {ThreadSequenceNumber}` as a plain integer, `event: agent-event` for catch-up or `event: live-agent-event` for live deliveries, and the exact serialized event in `data:`. The server accepts `Last-Event-ID` when `after` is absent; comment heartbeats keep quiet streams alive. HTTP clients post any serialized `AgentEvent` envelope implementing `IAgentResponseEvent` to the single `/responses` route. Ordinary response races are typed `200` results rather than HTTP conflicts.
+SSE sends committed events after the requested applied cursor, catches up to the current head, and remains open for future commits. Every canonical frame has `id:` set to the cursor after it: the event's `ThreadSequenceNumber` while only the anchor thread has a position, otherwise an opaque token with a position per thread (`hierarchy=ThreadAndDescendants` replays descendant threads too). A malformed cursor returns `400`. Each frame has `event: agent-event` for catch-up or `event: live-agent-event` for live deliveries, and the exact serialized event in `data:`. The server accepts `Last-Event-ID` when `after` is absent; comment heartbeats keep quiet streams alive. HTTP clients post any serialized `AgentEvent` envelope implementing `IAgentResponseEvent` to the single `/responses` route. Ordinary response races are typed `200` results rather than HTTP conflicts.
 
 `/inputs` is the only semantic-input mutation route. Every input gets the same checks: an input
-type reserved for the runtime returns `400 InternalInput`, and a missing session, thread, or named
+type reserved for the runtime returns `400 InternalInput`, an input type the runtime does not run returns `400 UnsupportedInput`, and a missing session, thread, or named
 agent returns `404`. The input's `agentId` selects the answering
 agent on the hosted runtime: a code agent, a code-owned subagent, or a stored definition. An input
 that names no agent runs on the default agent; a runtime without one returns `400 AgentIdRequired`.
-An unknown `agentId` returns `404`. A `UserMessagesInputEvent` returns `started` with a newly
-assigned execution id, or `steered` with the running execution id when it joined the running turn.
-A message that names a `threadExecutionId` returns `400 ThreadExecutionIdNotAllowed`. Other work
-returns `started`, or `409 ThreadExecutionActive` on a busy thread. A client tool result returns
-`accepted`, or `no_active_execution` when its operation has already ended. Cancellation uses the
+An unknown `agentId` returns `404`. A `UserMessagesInputEvent` is admitted as `started` with a newly
+assigned execution id, `joined` with the running execution id when it joined the running turn, or
+`queued` behind a turn it cannot join. A message that names a `threadExecutionId` returns
+`400 ThreadExecutionIdNotAllowed`. Other work is `started`, or `queued` on a busy thread. An input that repeats a `clientInputId` the session already received is `duplicate` and does not run. A control,
+such as a client tool result, is admitted as `noExecution`, and its `result` is a `control` result
+whose `disposition` is `accepted`, or `no_active_execution` when its operation has already ended. Cancellation uses the
 dedicated execution `cancel` route. See [Hosted Lifecycle And Recovery](../guides/hosting/hosted-lifecycle-and-recovery.md).
 
 `context-usage` estimates the scoped thread's current input-token pressure against the supplied `runConfig`, including model context-window metadata when the client has it. It does not start a thread execution and does not compact history.

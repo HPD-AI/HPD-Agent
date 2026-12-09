@@ -108,39 +108,58 @@ Examples:
 
 ## Replay, Then Follow Live
 
-A client that opens on an existing thread renders its history and then keeps up with new events. `store.ReadThreadDeliveriesAsync` replays a thread's journal as the same `AgentEventDelivery` values that a routed `Subscribe` inbox yields, so one handler serves both:
+A client that opens on an existing conversation renders its history and then keeps up with new events. `runtime.Observe(scope)` does both as one stream: it replays every thread in scope from a cursor, then follows their live events, with no event twice and none missed.
 
 ```csharp
-var thread = new ThreadKey(sessionId, "main");
+await using var observation = runtime.Observe(ThreadSetScope.Session(sessionId));
 
-// Subscribe first so no event is missed between the replay and the live stream.
-await using var live = runtime.Subscribe(thread, AgentEventHierarchy.ThreadAndDescendants);
-
-var head = (await runtime.Executions.GetStateAsync(thread))!.Head;
-await foreach (var batch in runtime.SessionStore.ReadThreadDeliveriesAsync(
-    thread,
-    new ThreadEventReadRequest(ThreadJournalCursor.Start, head.SequenceNumber)))
+await foreach (var item in observation.ReadAsync(ThreadSetReadStart.After(savedCursor)))
 {
-    foreach (var delivery in batch.Deliveries)
-        Render(delivery);
-}
-
-await foreach (var delivery in live.Reader.ReadAllAsync())
-{
-    var evt = delivery.Event;
-    var replayed = delivery.Route.Origin == thread &&
-                   evt.ThreadSequenceNumber > 0 &&
-                   evt.ThreadSequenceNumber <= head.SequenceNumber;
-    if (!replayed)
-        Render(delivery);
+    Render(item.Delivery);
+    savedCursor = item.Cursor;   // store it to resume later
 }
 ```
 
-Replay stops at the head captured before it starts. The inbox may also hold events up to that head, so the loop skips the thread's own events at or below it. Each delivery's `Route` carries the origin thread, the path from the anchor to it, and the execution id, which places descendant events under the right child.
+Pick the scope:
+
+| Scope | Threads observed |
+| --- | --- |
+| `ThreadSetScope.Session(sessionId)` | Every thread of the session, including threads created while it is read: subagent threads, a workflow run's threads, forks. |
+| `ThreadSetScope.Thread(thread)` | The thread and its descendants, found from the parents threads store. Pass `AgentEventHierarchy.ExactThread` for the thread alone. |
+
+A `ThreadSetCursor` holds a journal position per thread. `item.Cursor` is the position after that event. `ReadAsync` starts from `ThreadSetReadStart.Beginning` (the default), `After(cursor)`, or `Live`: only events published after the observation was opened, with nothing replayed. `cursor.ToString()` gives a token to store and `ThreadSetCursor.Parse(token)` reads it back. `item.IsLive` is false while history is replayed. Each delivery's `Route` carries the origin thread, the path from the root to it, and the execution id, which places descendant events under the right child.
+
+Events stay in order within each thread; threads are not interleaved in a promised order. A thread is read at most once per observation, so open a new observation to read again.
+
+A message's text is read once. Live, it arrives as the chunks the model streamed; on replay, as one stored delta.
+
+A slow reader never slows the agents. If a reader falls far enough behind the live events to fill its buffer, reading throws `ThreadSetObservationFellBehindException` once the buffered events have been read. Open a new observation and read it after the exception's `Cursor`; the missed events are replayed from the journal. A message that was streaming when the reader fell behind is replayed in full, so a renderer that showed part of it replaces that part.
+
+```csharp
+while (true)
+{
+    try
+    {
+        await using var observation = runtime.Observe(scope);
+        await foreach (var item in observation.ReadAsync(ThreadSetReadStart.After(savedCursor)))
+        {
+            Render(item.Delivery);
+            savedCursor = item.Cursor;
+        }
+        break;
+    }
+    catch (ThreadSetObservationFellBehindException behind)
+    {
+        savedCursor = behind.Cursor;
+    }
+}
+```
+
+`Subscribe` is for code that only reacts to events as they happen and needs no route or cursor: it pushes events to a handler, or fills a typed inbox, for all events, one thread, a thread hierarchy or a session. Anything that reads routed events, live or replayed, uses `Observe`. `runtime.GetPendingRequests(sessionId)` lists the requests waiting for an answer across a session's threads.
 
 ## Hosted Streams
 
-Hosted SSE sends committed event envelopes in sequence order as described in [Hosted Streaming API](../hosting/hosted-streaming-api.md). Each event's SSE `id` is its journal sequence number. Resume with `after={sequence}` or the standard `Last-Event-ID` header. The projection rules are the same once the client has parsed each event.
+Hosted SSE sends the same observation as described in [Hosted Streaming API](../hosting/hosted-streaming-api.md). Each event's SSE `id` is the cursor after it. Resume with `after={id}` or the standard `Last-Event-ID` header. The projection rules are the same once the client has parsed each event.
 
 Use HTTP command routes to submit input or respond to bidirectional events such as permissions. Keep commands separate from observation so reconnecting the SSE stream cannot duplicate them.
 
@@ -169,4 +188,5 @@ Live `CompactionEvent` belongs in a diagnostic lane. It is not the durable threa
 - [Thread History And Forking](thread-history-and-forking.md)
 - [Compaction](compaction.md)
 - [Run A Workflow](../workflows/running.md)
+- [Channel Output And Requests](../channels/output-and-requests.md): a platform conversation's events as turns, text and requests
 - [Events Reference](../../reference/events.md)

@@ -1,6 +1,6 @@
 # Bot Platform Setup
 
-Bot adapters bridge a platform conversation to an HPD agent run. The platform package receives the webhook, socket event, polling update, or Teams activity; maps it to a platform thread key; resolves an HPD session and thread; runs the configured agent; and sends output back to the platform.
+Bot adapters bridge a platform conversation to the HPD runtime through a [runtime channel](../channels/overview.md). The platform package receives the webhook, socket event, polling update, or Teams activity; builds the conversation's channel key and input; sends it to the conversation's channel; and shows the channel's output on the platform. See the [Bots Overview](overview.md) for how every adapter does that.
 
 The built-in host examples use ASP.NET for public webhook endpoints, but the generated adapter contract is not ASP.NET-only. An adapter can receive a `BotInboundEnvelope` from HTTP, polling, socket forwarding, or another host, then return a `BotAdapterResponse`. The `Map...Webhook(...)` helpers are the ASP.NET bridge around that neutral adapter surface.
 
@@ -23,19 +23,21 @@ builder.Services.AddHPDAgentRuntime("support", runtime => runtime
 var agentId = builder.Configuration["Agent:Id"] ?? "support-agent";
 ```
 
+The adapter examples below also use `using HPD.Agent.Channels;` for `ChannelBinding`.
+
 `AddHPDAgentRuntime(...)` hosts one `AgentRuntime`. The `runtime => ...` recipe registers its agents (here the code agent `support-agent`, its default) and configures the runtime itself (stores, secrets, permissions). Adapters resolve the unkeyed `HPDAgentHost`, which is the first registered runtime, from dependency injection and run every platform conversation through `host.Runtime`.
 
-Then add one or more platform adapters. The adapter `AgentId` names the agent that answers inbound platform messages. It must be an agent the runtime knows: a code agent the recipe registers or a stored definition. The runtime's registration name (`support`) is not an agent id.
+Then add one or more platform adapters. The adapter's `Binding` (`new ChannelBinding.Agent(agentId)`) names the agent that answers inbound platform messages; without it, the runtime's default agent answers. It must be an agent the runtime knows: a code agent the recipe registers or a stored definition. The runtime's registration name (`support`) is not an agent id.
 
 ## Platform Matrix
 
 | Platform | Register | Map | Transport | Required config |
 | --- | --- | --- | --- | --- |
-| Slack | `AddSlackBot(...)` | `MapSlackWebhook("/slack/events")` | HTTP Events API, or Socket Mode with `AppToken` | `SigningSecret`, `BotToken`, `AgentId` |
-| Discord | `AddDiscordBot(...)` | `MapDiscordWebhook("/discord/interactions")` | Interaction webhook, optional Gateway forwarding | `PublicKey`, `BotToken`, `ApplicationId`, `AgentId` |
-| Telegram | `AddTelegramBot(...)` or `AddTelegramBotWithPolling(...)` | `MapTelegramWebhook("/telegram/webhook")` in webhook mode | Webhook or long polling | `BotToken`, `AgentId`; optional `SecretToken` |
-| WhatsApp | `AddWhatsappBot(...)` | `MapWhatsappWebhook("/whatsapp/webhook")` | Meta Cloud API webhook | `AccessToken`, `AppSecret`, `PhoneNumberId`, `VerifyToken`, `AgentId` |
-| Teams | `builder.AddTeamsBot(...)` | `app.MapTeamsBot()` | Microsoft 365 Agents SDK endpoints | `AppId`, one auth method, `AgentId` |
+| Slack | `AddSlackBot(...)` | `MapSlackWebhook("/slack/events")` | HTTP Events API, or Socket Mode with `AppToken` | `SigningSecret`, `BotToken` |
+| Discord | `AddDiscordBot(...)` | `MapDiscordWebhook("/discord/interactions")` | Interaction webhook, optional Gateway forwarding | `PublicKey`, `BotToken`, `ApplicationId` |
+| Telegram | `AddTelegramBot(...)` or `AddTelegramBotWithPolling(...)` | `MapTelegramWebhook("/telegram/webhook")` in webhook mode | Webhook or long polling | `BotToken`; optional `SecretToken` |
+| WhatsApp | `AddWhatsappBot(...)` | `MapWhatsappWebhook("/whatsapp/webhook")` | Meta Cloud API webhook | `AccessToken`, `AppSecret`, `PhoneNumberId`, `VerifyToken` |
+| Teams | `builder.AddTeamsBot(...)` | `app.MapTeamsBot()` | Microsoft 365 Agents SDK endpoints | `AppId`, one auth method |
 
 You can also call `app.MapHPDBots()` for generated adapters that registered an `IBotRegistryProvider`. For first integrations, explicit `MapSlackWebhook(...)`, `MapDiscordWebhook(...)`, and similar calls are easier to inspect and easier to expose through platform dashboards.
 
@@ -80,9 +82,8 @@ builder.Services.AddSlackBot(options =>
     options.SigningSecret = builder.Configuration["Slack:SigningSecret"]!;
     options.BotToken = builder.Configuration["Slack:BotToken"]!;
     options.AppToken = builder.Configuration["Slack:AppToken"];
-    options.AgentId = agentId;
+    options.Binding = new ChannelBinding.Agent(agentId);
     options.UseNativeStreaming = false;
-    options.StreamingDebounceMs = 500;
 }, registerDefaultSecretResolver: true);
 
 var app = builder.Build();
@@ -92,7 +93,7 @@ app.MapSlackWebhook("/slack/events");
 
 `SigningSecret` verifies inbound Slack requests. `BotToken` is the bot user token used to post replies. For multi-workspace apps, the adapter can resolve team-specific bot tokens through the secret resolver using keys such as `slack:BotToken:{teamId}`.
 
-Slack has two output modes. `PostAndEdit` works broadly by posting a placeholder and editing it as text arrives. Native streaming uses Slack assistant stream APIs when an assistant thread provides the needed recipient context; it requires the Slack Assistants feature and the right OAuth scopes.
+Slack has two output modes. By default it posts a placeholder and edits it as text arrives, at most every 500 ms. Native streaming uses Slack assistant stream APIs when an assistant thread provides the needed recipient context; it requires the Slack Assistants feature and the right OAuth scopes.
 
 Slack OAuth is optional. Add it only when the host owns the install flow:
 
@@ -121,7 +122,7 @@ builder.Services.AddDiscordBot(options =>
     options.PublicKey = builder.Configuration["Discord:PublicKey"]!;
     options.BotToken = builder.Configuration["Discord:BotToken"]!;
     options.ApplicationId = builder.Configuration["Discord:ApplicationId"]!;
-    options.AgentId = agentId;
+    options.Binding = new ChannelBinding.Agent(agentId);
     options.GatewayToken = builder.Configuration["Discord:GatewayToken"];
     options.GatewayForwardUrl = builder.Configuration["Discord:GatewayForwardUrl"];
 }, registerInfrastructure: true);
@@ -149,7 +150,7 @@ builder.Services.AddTelegramBot(options =>
     options.BotToken = builder.Configuration["Telegram:BotToken"]!;
     options.SecretToken = builder.Configuration["Telegram:SecretToken"];
     options.UserName = builder.Configuration["Telegram:UserName"];
-    options.AgentId = agentId;
+    options.Binding = new ChannelBinding.Agent(agentId);
     options.Mode = TelegramBotMode.Webhook;
 }, registerInfrastructure: true);
 
@@ -164,7 +165,7 @@ For polling:
 builder.Services.AddTelegramBotWithPolling(options =>
 {
     options.BotToken = builder.Configuration["Telegram:BotToken"]!;
-    options.AgentId = agentId;
+    options.Binding = new ChannelBinding.Agent(agentId);
     options.Mode = TelegramBotMode.Polling;
 });
 ```
@@ -188,7 +189,7 @@ builder.Services.AddWhatsappBot(options =>
     options.AppSecret = builder.Configuration["WhatsApp:AppSecret"]!;
     options.PhoneNumberId = builder.Configuration["WhatsApp:PhoneNumberId"]!;
     options.VerifyToken = builder.Configuration["WhatsApp:VerifyToken"]!;
-    options.AgentId = agentId;
+    options.Binding = new ChannelBinding.Agent(agentId);
 }, registerInfrastructure: true);
 
 var app = builder.Build();
@@ -215,7 +216,7 @@ builder.AddTeamsBot(options =>
     options.AppPassword = builder.Configuration["Teams:AppPassword"];
     options.AppTenantId = builder.Configuration["Teams:TenantId"];
     options.AppType = "SingleTenant";
-    options.AgentId = agentId;
+    options.Binding = new ChannelBinding.Agent(agentId);
 });
 
 var app = builder.Build();
@@ -250,22 +251,20 @@ Use that only when the host already has a configured `GraphServiceClient`.
 
 For Agents SDK configuration, Teams auth modes, capabilities, and troubleshooting, see [Teams Bots](teams.md).
 
-## Sessions And Thread Keys
+## Conversations
 
-Each adapter turns platform identity into a thread key:
+Each adapter turns a platform conversation into a channel key:
 
-- Slack: channel id plus thread timestamp.
-- Discord: interaction, channel, or thread identity depending on event source.
-- Telegram: chat id plus optional message thread id.
-- WhatsApp: phone number id plus user WhatsApp id.
-- Teams: conversation id plus service URL.
+- Slack: `slack` / `{team}:{channel}:{thread_ts}`.
+- Discord: `discord` / `{guild}:{channel}:{thread}`.
+- Telegram: `telegram` / `{chat}:{topic}`.
+- WhatsApp: `whatsapp` / `{phone_number_id}:{wa_id}`.
+- Teams: `teams` / `{conversation id}`.
 
-`PlatformSessionMapper` maps that key to an HPD session and thread on the hosted runtime. The first message creates the HPD session and thread; later messages in the same platform thread reuse them. The platform packages register the mapper; a custom host registers it with `services.TryAddPlatformSessionMapper()`.
+The runtime maps each key to the session the conversation lives in: the first message opens it, later messages in the same platform conversation continue it. The mapping is in the runtime's channel store; configure a durable one with `WithChannelStore(...)` so conversations survive a restart.
 
-One adapter stream runs per platform thread at a time.
+## Requests And Streaming
 
-## Permissions And Streaming
+Bot adapters show the runtime's output in platform-native responses: edited placeholders on Slack, Discord and Telegram, complete messages on WhatsApp, and native streams on Teams. See [Streaming](overview.md#streaming).
 
-Bot adapters project HPD runtime output into platform-native responses. Text deltas may become message edits, native streams, buffered posts, or final messages depending on the adapter. Cards and permission requests are also platform-specific.
-
-Do not assume all platforms expose the same permission interaction. Slack currently has the richest button-oriented flow. Other adapters may render simpler controls, deny automatically, or require platform-specific action handling.
+Every platform answers requests: Slack and Discord with buttons and forms, Telegram and WhatsApp with buttons and the next message, and Teams with Adaptive Cards. To use Discord's `/stop`, register it as a slash command of your app. See [Requests And Cards](overview.md#requests-and-cards).

@@ -84,6 +84,12 @@ if (outcome is AgentInputResult.Responded { Result.Accepted: false } responded)
 
 A `RespondInputEvent` whose `Response` is not an `IAgentResponseEvent` is rejected with `ArgumentException`.
 
+Set `ResponderId` to record who answered, such as the user who clicked "Allow". It is stored with the response, so it is still known after a restart, and channels report it on `RequestClosed`. A response that names its own responder, such as a client tool outcome, keeps it.
+
+```csharp
+await runtime.RunAsync(new RespondInputEvent { Response = response, ResponderId = userId });
+```
+
 ASP.NET Core hosted clients do not call `runtime.Subscribe(...)` or run `RespondInputEvent` directly. Canonical request events arrive through the hosted `/events` stream and currently answerable requests are also included in `/state`. Their response command is the hosted `/responses` route.
 
 ## Ask From Middleware

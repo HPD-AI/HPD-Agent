@@ -1,0 +1,169 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>HPD voice call demo</title>
+<style>
+  body { font: 14px system-ui, sans-serif; margin: 1.5rem; max-width: 1100px; }
+  fieldset { display: inline-block; margin: 0 .5rem .5rem 0; vertical-align: top; }
+  #panes { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+  #transcript, #log { height: 420px; overflow: auto; border: 1px solid #ccc; padding: .5rem; white-space: pre-wrap; }
+  #log { font: 12px ui-monospace, monospace; }
+  .caller { color: #0b5394; } .agent { color: #38761d; } .interim { opacity: .55; }
+  #status { font-weight: 600; } .warn { color: #b45f06; }
+</style>
+<h1>HPD voice call demo</h1>
+<p id="setup">loading...</p>
+<p id="keys" class="warn"></p>
+
+<fieldset><legend>Transport</legend>
+  <label><input type="radio" name="transport" value="chat" checked> chat</label>
+  <label><input type="radio" name="transport" value="realtime"> realtime (OpenAI)</label>
+</fieldset>
+<fieldset id="chat-only"><legend>Chat: speech to text / text to speech</legend>
+  STT <select id="stt"><option>openai</option><option>elevenlabs</option></select>
+  TTS <select id="tts"><option>openai</option><option>elevenlabs</option></select>
+</fieldset>
+<fieldset><legend>Definition source</legend>
+  <select id="source">
+    <option value="json">JSON file only</option>
+    <option value="fluent">C# fluent only</option>
+    <option value="mixed-borrowed">JSON + code TTS override (Borrowed)</option>
+    <option value="mixed-transferred">JSON + code TTS override (Transferred)</option>
+    <option value="default-transport">transport from WithDefaultTransport (realtime only)</option>
+  </select>
+</fieldset>
+<p>Agent: <code id="agent"></code> &mdash; overrides: <span id="overrides"></span></p>
+<p>
+  <button id="call">Call</button>
+  <button id="hang-up" disabled>Hang up</button>
+  status: <span id="status">idle</span>
+  &nbsp; | &nbsp;
+  <input id="say" size="30" placeholder="text for a read-aloud run">
+  <button id="read-aloud">Run with ReadAloud = Always</button>
+</p>
+<audio id="remote" autoplay></audio>
+<div id="panes">
+  <div><h3>Transcript</h3><div id="transcript"></div></div>
+  <div><h3>Events</h3><div id="log"></div></div>
+</div>
+
+<script type="module">
+const $ = id => document.getElementById(id);
+const browser = localStorage.browserId ??= Math.random().toString(36).slice(2, 10);
+let config = { agents: [] };
+let pc = null, pcId = null;
+
+function log(text) {
+  const line = document.createElement('div');
+  line.textContent = `${new Date().toLocaleTimeString()}  ${text}`;
+  $('log').append(line);
+  $('log').scrollTop = $('log').scrollHeight;
+}
+
+// One transcript line per message id; each update replaces its text (the agent's is the text spoken so far).
+const lines = new Map();
+function say(who, id, text, { append = false, final = true } = {}) {
+  let line = id && lines.get(id);
+  if (!line) {
+    line = document.createElement('div');
+    line.className = who;
+    line.dataset.text = '';
+    $('transcript').append(line);
+    if (id) lines.set(id, line);
+  }
+  line.dataset.text = append ? line.dataset.text + text : text;
+  line.textContent = `${who === 'caller' ? 'Caller' : 'Agent'}: ${line.dataset.text}`;
+  line.classList.toggle('interim', !final);
+  $('transcript').scrollTop = $('transcript').scrollHeight;
+}
+
+function selected() {
+  const transport = document.querySelector('input[name=transport]:checked').value;
+  const combo = transport === 'realtime' ? 'realtime-openai' : `chat-${$('stt').value}-${$('tts').value}`;
+  const id = `${$('source').value}--${combo}`;
+  return config.agents.find(agent => agent.id === id);
+}
+
+function refresh() {
+  const realtime = document.querySelector('input[name=transport]:checked').value === 'realtime';
+  $('chat-only').disabled = realtime;
+  $('source').querySelector('[value=default-transport]').disabled = !realtime;
+  if (!realtime && $('source').value === 'default-transport') $('source').value = 'json';
+  const agent = selected();
+  $('agent').textContent = agent ? agent.id : 'none';
+  $('overrides').textContent = agent ? `agent client: ${agent.overrides}; runtime-wide: none; run config: none` : '';
+  $('read-aloud').disabled = realtime;
+}
+document.querySelectorAll('input, select').forEach(input => input.onchange = refresh);
+
+config = await (await fetch('/config')).json();
+$('setup').textContent = `Hosting: ${config.hosting}. ${config.agents.length} agents.`;
+if (config.missingKeys.length) $('keys').textContent = `Missing on the server: ${config.missingKeys.join(', ')}`;
+refresh();
+log(`page loaded; hosting ${config.hosting}`);
+
+const events = new EventSource('/events');
+events.onmessage = message => {
+  const line = JSON.parse(message.data);
+  switch (line.kind) {
+    case 'caller': say('caller', line.id, line.text, { final: line.final }); break;
+    case 'agent': say('agent', line.id, line.text); break; // the text spoken so far: each update replaces the line
+    case 'agent-replaced': say('agent', line.id, line.text + ' [cut: stored as heard]'); break;
+    // Every call's end comes through this feed: close the connection only when it is this page's call that ended.
+    case 'call': if (line.text === 'ended' && pcId && line.id === pcId) ended(); break;
+    default: log(line.text);
+  }
+};
+
+function ended() {
+  pcId = null;
+  $('status').textContent = 'ended';
+  $('call').disabled = false;
+  $('hang-up').disabled = true;
+  pc?.close();
+  pc = null;
+}
+
+$('call').onclick = async () => {
+  const agent = selected();
+  if (!agent) return log('no agent for this selection');
+  $('call').disabled = true;
+  log(`calling ${agent.id} (source ${agent.source}, combo ${agent.combo}, hosting ${config.hosting}, overrides: ${agent.overrides})`);
+  // The WebRTC offer, as in HPD-RealtimeMedia's browser examples; the query names the agent (fixed for the call).
+  pc = new RTCPeerConnection();
+  pc.onconnectionstatechange = () => { $('status').textContent = pc?.connectionState ?? 'ended'; };
+  pc.ontrack = event => { $('remote').srcObject = event.streams[0] ?? new MediaStream([event.track]); };
+  const microphone = await navigator.mediaDevices.getUserMedia({ audio: true });
+  microphone.getTracks().forEach(track => pc.addTrack(track, microphone));
+  await pc.setLocalDescription(await pc.createOffer());
+  await new Promise(resolve => {
+    if (pc.iceGatheringState === 'complete') return resolve();
+    pc.onicegatheringstatechange = () => pc.iceGatheringState === 'complete' && resolve();
+    setTimeout(resolve, 1000);
+  });
+  const query = new URLSearchParams({ agent: agent.id, browser });
+  const response = await fetch(`/offer?${query}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ sdp: pc.localDescription.sdp, type: 'offer', pc_id: null }),
+  });
+  const body = await response.json();
+  if (!response.ok) { log(`refused (${response.status}): ${body.reason}: ${body.detail}`); return ended(); }
+  pcId = body.pc_id;
+  await pc.setRemoteDescription({ type: body.type, sdp: body.sdp });
+  $('hang-up').disabled = false;
+};
+
+$('hang-up').onclick = async () => {
+  await fetch('/offer', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pc_id: pcId }) });
+  log('hung up');
+  ended();
+};
+
+$('read-aloud').onclick = async () => {
+  const agent = selected();
+  log(`read-aloud run on ${agent.id}`);
+  say('caller', null, $('say').value || 'Say hello.');
+  const response = await fetch(`/read-aloud?agent=${encodeURIComponent(agent.id)}`, { method: 'POST', body: $('say').value });
+  if (!response.ok) log(`read-aloud failed: ${response.status}`);
+};
+</script>

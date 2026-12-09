@@ -1,92 +1,64 @@
 # Audio Overview
 
-HPD Agent audio support has three different paths. Pick the path first, then configure providers.
+`HPD-Agent.Voice` is the audio package. With an audio provider package it gives an agent four kinds of audio:
 
-| Path | Use it when | Main docs |
+| You want | Use | Guide |
 | --- | --- | --- |
-| Finite speech-to-text input | A user uploads or sends an audio file and the model should receive transcript text. | [Speech To Text Input](speech-to-text-input.md) |
-| Assistant text-to-speech output | The model produces text and the app also wants an audio artifact or playback flow. | [Text To Speech Output](text-to-speech-output.md) |
-| Native realtime audio | The model/provider owns realtime audio and transcript streaming during the turn. | [Realtime Audio](realtime-audio.md) |
+| Phone and browser calls answered by your agents | `AddVoice` on the runtime builder, with call routes | [Voice Calls](voice-calls.md) |
+| Replies spoken outside calls, such as a read-aloud button or a reply to a voice note | `VoiceConfig.ReadAloud` | [Read-Aloud](text-to-speech-output.md) |
+| An audio file a user sends in a message: given to the model, or transcribed first | `VoiceConfig.Uploads` (core, no package needed) | [Uploaded Audio](speech-to-text-input.md) |
+| A realtime model that hears and speaks itself | `Clients.Realtime` and the realtime transport | [Realtime Audio](realtime-audio.md) |
 
-Input and output are separate choices. A user can send text, audio, or both; the assistant can return text, audio, or both. The runtime path decides how those shapes are bridged.
-
-| User sends | Assistant returns | What to expect |
-| --- | --- | --- |
-| Text | Text | Normal chat turn. Audio runtime does not run finite input handling. |
-| Text | Audio | The model produces text, then TTS or realtime provider audio produces spoken output. |
-| Text | Text + audio | Assistant text remains primary; audio is a realtime stream or synthesized artifact. |
-| Audio | Text | Finite STT can inject transcript text before the normal model turn, or realtime can produce transcript text during the turn. |
-| Audio | Audio | Use realtime audio for provider-owned voice loops, or finite STT input plus TTS output for pipeline-style voice UX. |
-| Audio | Text + audio | Common assistant voice UX: durable text/transcript plus spoken response. |
-| Text + audio | Text, audio, or both | Typed text is preserved. Audio can become transcript context, realtime media, or reference content depending on input mode. |
-
-The important distinction is that audio input, model input, assistant output, and durability are different axes. Audio does not always mean realtime, and realtime does not always mean audio-only.
-
-Audio runtime behavior is part of an agent's definition: `WithAudio()` and `WithAudioRuntimeAttachment(...)` are `AgentConfig` methods, and every agent the runtime builds from that definition gets the audio attachment. See [The Runtime And Its Agents](../../concepts/runtime-and-agents.md).
-
-```csharp
-using HPD.Agent;
-using HPD.Agent.Audio;
+```bash
+dotnet add package HPD-Agent.Voice
+dotnet add package HPD-Agent.Providers.Audio.OpenAI
+dotnet add package HPD-Agent.Providers.Audio.ElevenLabs
 ```
 
-```csharp
-var assistant = new AgentConfig()
-    .WithChatClient(chatClient)
-    .WithAudio();
+## Where Settings Live
 
-await using var runtime = await new AgentRuntimeBuilder()
-    .AddAgent("assistant", assistant)
-    .BuildAsync();
-```
+| What | Where |
+| --- | --- |
+| How the agent behaves by voice: greeting, approvals, read-aloud, barge-in, end of turn, output, recording, uploaded audio | `AgentConfig.Voice` (`VoiceConfig`), set with `WithVoice`; JSON section `voice` |
+| Which speech-to-text, text-to-speech, realtime, voice-activity and end-of-turn providers it uses, and which voice it speaks in | `AgentConfig.Clients` |
+| Who answers callers, in which session | `AddVoice(options => ...)` on the runtime builder |
 
-Use `WithAudio()` for the default attachment. Use `WithAudioRuntimeAttachment(...)` when the app needs explicit speech-to-text, text-to-speech, artifact, thread projection, or playback behavior.
+`VoiceConfig` is plain data in core `HPD-Agent`, so a definition with a `voice` section loads without the voice package. A run overrides it with `AgentRunConfig.Voice`.
 
 ## Provider Families
 
-Audio providers are resolved by client family, not by the chat provider alone.
+Audio providers are resolved by client family, not by the chat provider.
 
-| Family | Config slot | Use it for |
+| Family | Config slot | Used for |
 | --- | --- | --- |
-| Speech to text | `Clients.SpeechToText` | Audio input transcription, including finite and provider-streaming STT paths. |
-| Text to speech | `Clients.TextToSpeech` | Assistant text synthesis. |
-| Realtime | `Clients.Realtime` | Native realtime model turns. |
-
-Source-confirmed provider families include:
+| Speech to text | `Clients.SpeechToText` | Callers' speech on calls, and transcripts of uploaded audio files. |
+| Text to speech | `Clients.TextToSpeech` | Replies spoken on calls and read aloud. |
+| Realtime | `Clients.Realtime` | Realtime model turns. |
+| Voice activity | `Clients.VoiceActivity` | When a caller speaks (Silero). |
+| End of turn | `Clients.EndOfTurn` | When a caller's turn is over (Smart Turn). |
 
 | Provider key | Families |
 | --- | --- |
 | `openai` | speech to text, text to speech, realtime |
 | `elevenlabs` | speech to text, text to speech |
-
-A chat provider package alone does not imply audio support. Audio provider packages register their own family slots.
+| `silero` | voice activity |
+| `smart-turn` | end of turn |
 
 ## What Gets Stored
 
-The audio runtime treats text as the durable default:
+- Messages keep text. A call's caller turns are stored as their transcripts, and the agent's replies as their text (what the caller heard when a reply was cut).
+- A transcribed uploaded file is stored as its transcript, not as audio.
+- Spoken replies are kept as artifacts in the session's content store only when asked: read-aloud replies always, call replies and call audio with `Recording`.
 
-- Finite input audio can be transcribed and the transcript can be injected into the model input.
-- Thread history stores derived transcript text by default, not raw input audio.
-- Assistant TTS keeps assistant text as the primary output, then adds synthesized audio artifacts when configured.
-- Assistant audio artifacts are stored through `IContentStore` when content-store capture is enabled.
+## Events
 
-This matters for privacy and replay. Store raw audio only when your app has an explicit retention policy for it.
-
-Audio uses the same generic content pipeline as other binary inputs: user bytes can be uploaded into thread-scoped content references, then resolved into provider-facing content before the model call. Audio detection happens before upload so transcripts and input metadata can still refer back to the original media. See [Content Upload And Resolution](../content/content-upload-and-resolution.md).
-
-## Boundaries
-
-HPD Agent audio does not include microphone capture, browser device handling, or
-WebRTC UI plumbing. Those belong in the host application. The hosted `/inputs`
-route accepts public `AUDIO_SESSION_INPUT` commands for retained audio sessions,
-but the repository's browser and telephony Web Audio leaves are qualification
-artifacts rather than published transport packages.
+The caller's realtime transcripts are the core `UserAudioTranscriptDelta`, `UserAudioTranscriptCompleted` and `UserAudioTranscriptFailed` events. Call and speech-output events are listed in [Voice Calls](voice-calls.md#events).
 
 ## Where To Go Next
 
-- [Audio Runtime Attachment](runtime-attachment.md)
-- [Speech To Text Input](speech-to-text-input.md)
-- [Text To Speech Output](text-to-speech-output.md)
+- [Voice Calls](voice-calls.md)
+- [Read-Aloud](text-to-speech-output.md)
+- [Uploaded Audio](speech-to-text-input.md)
 - [Realtime Audio](realtime-audio.md)
-- [Audio Events And Traces](audio-events-and-traces.md)
 - [OpenAI Audio Provider](../providers/openai-audio.md)
 - [ElevenLabs Audio Provider](../providers/elevenlabs-audio.md)

@@ -397,13 +397,15 @@ harness definitions in `runConfig.tools.clientInput` when submitting a message.
 ## Recover a thread and control an execution
 
 Use `thread.observe({ after: appliedCursor })` to resume a saved projection.
-When the app has no projection, omit `after` to replay from `{ sequence: 0 }`. Keep `state.observedCursor` distinct from the
-projection's applied cursor. The SDK reconnects after the last applied event and
-suppresses duplicates.
+When the app has no projection, omit `after` to replay from `{ value: '0' }`. The cursor's `value` is the SSE id:
+a sequence number on one thread, an opaque token once descendant threads are observed. Store it as a string and do
+not parse it. Keep `state.observedCursor` distinct from the projection's applied cursor. The SDK reconnects after the
+last applied event and suppresses duplicates for each thread.
 
-`send()` is never refused because the thread is busy. Its `status` is `steered`
-when the message joined the running turn and `started` when it started a turn;
-either way `execution` is the turn that answers it. Call `execution.cancel()` to
+`send()` is never refused because the thread is busy. Its `admission.type` is `joined` when the message joined the
+running turn, `started` when it started a turn, and `queued` when it waits behind another agent's turn; `execution`
+is the turn that answers it, and is absent while the message is `queued`. Pass `clientInputId` to make a retry safe
+and to find the turn later: `THREAD_EXECUTION_STARTED` lists the client input IDs it answers in `inputs`. Call `execution.cancel()` to
 target that exact execution. Closing observation and aborting a wait leave the
 server execution running.
 

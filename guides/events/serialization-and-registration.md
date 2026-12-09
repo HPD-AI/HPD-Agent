@@ -117,6 +117,45 @@ inputs merely because the CLR type is reachable.
 Hosted ASP.NET endpoints normally perform input decoding, public-input
 validation, provider selection, and run admission for you.
 
+## Add An Input Type
+
+The input composition says how an input is serialized. Which inputs a runtime
+runs, and how, is the runtime's own: the built-in inputs, plus those its
+features add. A package adds one from its feature's `OnBuildingAsync`:
+
+```csharp
+public sealed class SummaryFeature : IAgentRuntimeFeature
+{
+    public ValueTask OnBuildingAsync(AgentRuntimeFeatureContext context, CancellationToken cancellationToken)
+    {
+        context.AddInput(AgentInputRoutingClass.Work, new SummarizeHandler());
+        return ValueTask.CompletedTask;
+    }
+
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+}
+
+sealed class SummarizeHandler : IAgentInputHandler<SummarizeInputEvent>
+{
+    public async ValueTask<AgentInputResult> HandleAsync(
+        SummarizeInputEvent input, AgentInputContext context, CancellationToken cancellationToken)
+    {
+        var turn = await context.RunMessagesAsync(
+            [new ChatMessage(ChatRole.User, $"Summarize {input.Topic}.")], cancellationToken);
+        return new AgentInputResult.Completed(turn, input.ThreadExecutionId);
+    }
+}
+```
+
+A `Work` input runs as an execution on its thread and waits for a busy thread or
+joins it like any work; its handler may run turns with `RunMessagesAsync`. An
+`ActiveControl` input acts on the thread's running execution, starts none, and
+runs no turn. A type the runtime already handles is refused.
+`runtime.GetInputRoutingClass(type)` says how a runtime routes a type, or null
+when it does not run it. To submit the input over the hosted API, its type also
+needs a public entry in the input composition; hosted `/inputs` answers
+`400 UnsupportedInput` for a composed type the runtime does not run.
+
 ## Custom Events
 
 Define a concrete `AgentEvent` record:

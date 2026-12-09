@@ -27,7 +27,7 @@ Submitting work remains a separate command:
 
 ```text
 POST /inputs
-  -> 202 { disposition, threadExecutionId?, startedAt?, result? }
+  -> 202 { admission, result? }
 ```
 
 The backend owns execution. Disconnecting an observer does not cancel the execution.
@@ -89,10 +89,10 @@ The server also accepts `Last-Event-ID` when the `after` query parameter is abse
 
 ```
 
-Clients must maintain separate notions of received and applied progress. Reconnect only from the greatest contiguous `ThreadJournalCursor` whose handlers completed successfully.
+Clients must maintain separate notions of received and applied progress. Reconnect only from the id of the last event whose handlers completed successfully.
 
 1. Decode events in order.
-2. Parse the SSE id as the journal sequence number and verify it equals `threadSequenceNumber`.
+2. Skip an event whose `threadSequenceNumber` is at or below the position already applied for its own thread, `route.origin`. On a single thread the SSE id equals `threadSequenceNumber`; with descendants it is an opaque token, kept as a string.
 3. Apply the event through the same handler used for live delivery.
 4. Advance the applied cursor only after successful application.
 5. On EOF or transport failure, reconnect from the applied cursor.
@@ -105,13 +105,15 @@ Accepted input returns:
 
 ```json
 {
-  "disposition": "started",
-  "threadExecutionId": "execution-123",
-  "startedAt": "2026-07-15T10:15:30Z"
+  "admission": {
+    "type": "started",
+    "threadExecutionId": "execution-123",
+    "startedAt": "2026-07-15T10:15:30Z"
+  }
 }
 ```
 
-Only one execution can own a thread at a time. Hosting reserves ownership, commits `THREAD_EXECUTION_STARTED`, exposes `activeExecution`, executes the input, commits `THREAD_EXECUTION_FINISHED`, and only then clears active ownership. A conflicting work submission, such as compaction, returns `409` with the `ThreadExecutionActive` error.
+Only one execution can own a thread at a time. Hosting reserves ownership, commits `THREAD_EXECUTION_STARTED`, exposes `activeExecution`, executes the input, commits `THREAD_EXECUTION_FINISHED`, and only then clears active ownership. Work submitted to a busy thread, such as compaction, is admitted as `queued` with the `activeThreadExecutionId` it waits behind; it starts after that execution, and its own execution appears on the thread's events.
 
 ## Send While A Turn Runs
 
@@ -135,7 +137,7 @@ A user message is never refused because the thread is busy. Send it to `/inputs`
 }
 ```
 
-When the running turn can take it, the response is `{"disposition": "steered", "threadExecutionId": "execution-123"}` and the turn reads the message before its next model request. Otherwise the message starts the next turn as soon as the running work finishes, and the response is `started`.
+When the running turn can take it, the response is `{"admission": {"type": "joined", "threadExecutionId": "execution-123"}}` and the turn reads the message before its next model request. Otherwise the message waits, the admission is `queued`, and it starts the next turn as soon as the running work finishes.
 
 ## Interrupt Safely
 
@@ -165,7 +167,7 @@ For a laptop sleep, proxy timeout, or UI closed for hours:
 
 1. Preserve the last successfully applied cursor when possible.
 2. Read `/state` to restore control state and capture the current journal boundary.
-3. Open `/events?after={sequence}`.
+3. Open `/events?after={cursor}`.
 4. Apply catch-up events through the same projector.
 5. Continue on the same stream as commits become live.
 

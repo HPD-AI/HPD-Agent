@@ -149,4 +149,4 @@ Use these events for UI state, diagnostics, and tests. Do not infer upload or re
 
 Audio input participates in the same content flow, but audio runtime detection happens before content upload. That lets the audio runtime preserve media identity, content index, name, media type, size, and transcript metadata even if later middleware turns the original `AudioContent` into a `UriContent` or hosted file reference.
 
-For the audio-specific model behavior, see [Speech To Text Input](../audio/speech-to-text-input.md) and [Audio Runtime Attachment](../audio/runtime-attachment.md).
+For audio files, `VoiceConfig.Uploads` runs before upload and decides whether the model gets the file, a transcript, or a note; see [Uploaded Audio](../audio/speech-to-text-input.md).

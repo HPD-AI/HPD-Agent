@@ -73,15 +73,17 @@ Accepted input returns `202 Accepted` with the backend-owned run identity:
 
 ```json
 {
-  "disposition": "started",
-  "threadExecutionId": "execution-123",
-  "startedAt": "2026-07-15T10:15:30Z"
+  "admission": {
+    "type": "started",
+    "threadExecutionId": "execution-123",
+    "startedAt": "2026-07-15T10:15:30Z"
+  }
 }
 ```
 
 Observe committed SSE events to render output, completion, errors, and interactive requests. Keep the returned `threadExecutionId` for lifecycle correlation and interruption.
 
-Only one execution runs per thread. A user message sent while a turn runs joins that turn: the response's `disposition` is `steered` and `threadExecutionId` is the running execution. When the running work cannot take the message, it starts the next turn as soon as that work finishes. A message never names a `threadExecutionId`; one that does returns `400 ThreadExecutionIdNotAllowed`. Other work, such as compaction, on a busy thread returns `409` with the `ThreadExecutionActive` error.
+Only one execution runs per thread. A user message sent while a turn runs joins that turn: the admission's `type` is `joined` and its `threadExecutionId` is the running execution. When the running work cannot take the message, such as another agent's turn, the admission is `queued` with the `activeThreadExecutionId` it waits behind, and the message starts the next turn as soon as that work finishes. A message never names a `threadExecutionId`; one that does returns `400 ThreadExecutionIdNotAllowed`. Other work, such as compaction, on a busy thread is `queued` the same way. An input whose `clientInputId` the session already received does not run: its admission is `duplicate`, with that `clientInputId`, so a client can retry a submission whose answer it lost.
 
 ## Estimate Context Usage
 
@@ -160,7 +162,7 @@ GET /sessions/{sessionId}/threads/{threadId}/events?after=0
 Accept: text/event-stream
 ```
 
-The same stream catches up every committed event after the cursor and then remains attached for future commits. Each event includes its journal sequence number as the SSE id:
+The same stream catches up every committed event after the cursor and then remains attached for future commits. Each event's SSE id is the cursor after it. On a single thread that is its journal sequence number:
 
 ```text
 id: 43
@@ -170,7 +172,9 @@ data: {"event":{"version":"1.0","type":"TEXT_DELTA","threadSequenceNumber":43,"t
 
 Historical catch-up uses `agent-event`; live deliveries use `live-agent-event`. In both cases the data is the delivery envelope: read `event` as the domain event and `route` as its immutable origin/path attribution.
 
-Process events serially and advance the applied cursor only after the consumer applies `event` successfully. `observedCursor` classifies the initial catch-up boundary; it must never overwrite the applied cursor. On EOF or a connection error, reconnect with the last applied sequence number. The server also accepts `Last-Event-ID` when `after` is absent. Comment heartbeats can be ignored. If observation fails after SSE headers are committed, the server closes the stream; it never fabricates an uncommitted error `AgentEvent`.
+`hierarchy=ThreadAndDescendants` also replays and follows the thread's descendants: subagent threads and a workflow run's threads. Once a descendant has events, the id is an opaque token holding a position per thread. Store it as a string and send it back unchanged; do not parse it. Compare an event's `threadSequenceNumber` with the position of its own thread, `route.origin`, not the anchor's.
+
+Process events serially and advance the applied cursor only after the consumer applies `event` successfully. `observedCursor` classifies the initial catch-up boundary; it must never overwrite the applied cursor. On EOF or a connection error, reconnect with the last applied id. The server also accepts `Last-Event-ID` when `after` is absent. Comment heartbeats can be ignored. If observation fails after SSE headers are committed, the server closes the stream; it never fabricates an uncommitted error `AgentEvent`. The server also closes the stream of a client that reads too slowly to keep up with live events, rather than slowing the agents; reconnecting with the last applied id replays what it missed.
 
 Semantic inputs use `/inputs`, interactive responses use `/responses`, and committed thread observation uses SSE. See [Hosted Lifecycle And Recovery](hosted-lifecycle-and-recovery.md) for the complete recovery contract.
 

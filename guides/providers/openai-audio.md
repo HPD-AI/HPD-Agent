@@ -36,13 +36,12 @@ Configuration keys such as `openai:ApiKey` can also be resolved by the provider 
 
 ## Text To Speech
 
-Configure text-to-speech through `Clients.TextToSpeech` or the audio runtime attachment options used by your application.
+Configure text-to-speech through `Clients.TextToSpeech`. It speaks replies on [calls](../audio/voice-calls.md) and when [read aloud](../audio/text-to-speech-output.md).
 
 In C# apps, the fluent helper configures the same `Clients.TextToSpeech` family slot:
 
 ```csharp
 using HPD.Agent;
-using HPD.Agent.Audio;
 using HPD.Agent.Providers.Audio.OpenAI;
 ```
 
@@ -53,10 +52,7 @@ var assistant = new AgentConfig()
         voice: "nova",
         outputFormat: "mp3",
         configure: options => options.Speed = 1.0f)
-    .WithAudioRuntimeAttachment(audio =>
-    {
-        audio.AssistantOutputSynthesisMode = AssistantOutputSynthesisMode.FinalText;
-    });
+    .WithVoice(voice => voice with { ReadAloud = ReadAloudMode.Always });
 ```
 
 Source defaults include:
@@ -100,11 +96,10 @@ Source-confirmed portable TTS defaults:
 
 Configure speech-to-text through `Clients.SpeechToText`.
 
-In C# apps, use the speech-to-text helper when finite audio input should use OpenAI transcription:
+In C# apps, use the speech-to-text helper to transcribe callers and uploaded audio files with OpenAI:
 
 ```csharp
 using HPD.Agent;
-using HPD.Agent.Audio;
 using HPD.Agent.Providers.Audio.OpenAI;
 ```
 
@@ -115,7 +110,7 @@ var assistant = new AgentConfig()
         configure: options => options.Prompt = "Technical support call");
 ```
 
-The helper only selects the speech-to-text client family. The audio runtime attachment still decides when finite audio input is transcribed and how committed transcripts are projected into the turn.
+The helper only selects the speech-to-text client family. `VoiceConfig.Uploads` decides when an uploaded file is transcribed; see [Uploaded Audio](../audio/speech-to-text-input.md).
 
 Source defaults include:
 
@@ -124,8 +119,6 @@ Source defaults include:
 | Model | `whisper-1` |
 
 The provider metadata also lists `gpt-4o-transcribe` and `gpt-4o-mini-transcribe`.
-
-Finite audio input uses HPD audio runtime wiring; see [Speech To Text Input](../audio/speech-to-text-input.md).
 
 Provider request options use `OpenAISttOptions` through `providerOptions`:
 
@@ -163,7 +156,7 @@ Source-confirmed STT request options:
 
 OpenAI realtime support is present in source under `Clients.Realtime`. Source defaults include:
 
-In C# apps, the realtime helper configures the realtime family; the run path still needs realtime transport:
+In C# apps, the realtime helper configures the realtime family. It does not select the realtime transport, so set that too:
 
 ```csharp
 using HPD.Agent;
@@ -172,14 +165,15 @@ using HPD.Agent.Providers.Audio.OpenAI;
 
 ```csharp
 var assistant = new AgentConfig()
-    .WithOpenAIRealtime(model: "gpt-realtime");
+    .WithOpenAIRealtime(model: "gpt-realtime")
+    .WithTransport(AgentModelTransportMode.Realtime);
 ```
 
 | Option | Default |
 | --- | --- |
 | Model | `gpt-realtime` |
 
-Use realtime with `AgentModelTransportMode.Realtime`. The ordinary chat path and finite speech-to-text path are separate from native realtime transport.
+Use realtime with `AgentModelTransportMode.Realtime`, set on the run, the agent (`WithTransport`), or the runtime (`WithDefaultTransport`). Without one, runs use chat. See [Realtime Audio](../audio/realtime-audio.md#enable-realtime-transport). The ordinary chat path and finite speech-to-text path are separate from native realtime transport.
 
 Provider-specific realtime options use `OpenAIRealtimeConfig` through `ProviderConfig`:
 
@@ -228,32 +222,11 @@ var tts = new TextToSpeechClientConfig
 };
 ```
 
-## Live Verification
-
-Credentialed text-to-speech can be verified with the live smoke test:
-
-```bash
-HPD_AUDIO_LIVE_SMOKE=1 OPENAI_API_KEY=... \
-dotnet test test/HPD.Agent.Audio.V2.Tests/HPD.Agent.Audio.V2.Tests.csproj \
-  --framework net10.0 \
-  --filter "FullyQualifiedName~OpenAIAudioProviderTests.LiveTextToSpeech_WithConfiguredApiKey_ReturnsAudio"
-```
-
-Credentialed realtime agent turns can be verified through the public realtime run path:
-
-```bash
-HPD_REALTIME_LIVE_SMOKE=1 OPENAI_API_KEY=... \
-dotnet test test/HPD.Agent.Audio.V2.Tests/HPD.Agent.Audio.V2.Tests.csproj \
-  --framework net10.0 \
-  --filter "FullyQualifiedName~OpenAIAudioProviderTests.LiveRealtimeAgentTurn_WithConfiguredApiKey_ReturnsText"
-```
-
 ## Related Reading
 
 - [Audio Overview](../audio/overview.md)
-- [Audio Runtime Attachment](../audio/runtime-attachment.md)
-- [Text To Speech Output](../audio/text-to-speech-output.md)
-- [Speech To Text Input](../audio/speech-to-text-input.md)
+- [Voice Calls](../audio/voice-calls.md)
+- [Read-Aloud](../audio/text-to-speech-output.md)
+- [Uploaded Audio](../audio/speech-to-text-input.md)
 - [Realtime Audio](../audio/realtime-audio.md)
-- [Audio Events And Traces](../audio/audio-events-and-traces.md)
 - [Provider Families](../../reference/provider-families.md)

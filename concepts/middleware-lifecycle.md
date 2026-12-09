@@ -76,6 +76,7 @@ for declaration and lifecycle examples.
 | Runtime | `AfterStartedAsync` | Once, right after `BeforeStartAsync`, after the input loop has started | Availability diagnostics, background work that depends on the running loop |
 | Runtime | `BeforeStopAsync` | Once, when the runtime (for definition middleware, the agent) is disposed, before the runtime input loop stops | Graceful drain decisions, buffer flushing, shutdown diagnostics |
 | Runtime | `AfterStoppedAsync` | Once, when the runtime (for definition middleware, the agent) is disposed, after the runtime input loop has stopped and registered resources were disposed | Final telemetry, cleanup confirmation |
+| Channel | `OnChannelOpenedAsync` | Once per channel key, when the key is first stored, before any input; shared middleware only | Onboarding, greetings, loading what the conversation needs |
 | Input | `BeforeInputAsync` | Before an accepted input event reaches its handler | Input normalization, rejection, auditing, input-level policy |
 | Input | `AfterInputAsync` | After input handling completes, fails, or is cancelled | Input metrics, diagnostics, cleanup |
 | Message turn | `BeforeMessageTurnAsync` | Before processing one user message turn | RAG injection, memory retrieval, context augmentation, run-config inspection |
@@ -90,6 +91,8 @@ for declaration and lifecycle examples.
 | Iteration | `AfterIterationAsync` | After tool results are collected for an iteration | Result aggregation, error recovery, state updates |
 | Thread lifecycle | `BeforeThreadForkCommitAsync` | After a target thread has been materialized for a fork, before it is persisted | Compact copied history, stamp thread metadata, rewrite thread-local middleware state |
 | Error | `OnErrorAsync` | Once for each terminal non-cancellation failure | Centralized logging, metrics, policy, graceful termination |
+
+`HPD-Agent.Voice` adds a call level: `IVoiceCallMiddleware.OnCallStartedAsync` and `OnCallEndedAsync`, once per call. [Hook Levels](../guides/middleware/hook-levels.md) shows where every hook fires.
 
 For the exact properties and mutable control fields on every hook context, see
 [Middleware Hook Fields](../guides/middleware/hook-fields.md).

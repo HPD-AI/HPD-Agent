@@ -33,7 +33,8 @@ const sidebar = [
       link('Tools, Functions, And Harnesses', '/concepts/tools-functions-and-harnesses'),
       link('Sessions, Threads, And Events', '/concepts/sessions-threads-and-events'),
       link('Event Streams And Hierarchies', '/concepts/event-streams-and-hierarchies'),
-      link('Middleware Lifecycle', '/concepts/middleware-lifecycle')
+      link('Middleware Lifecycle', '/concepts/middleware-lifecycle'),
+      link('Configuration By Task', '/guides/agents/configure-by-task')
     ]
   },
   {
@@ -91,6 +92,7 @@ const sidebar = [
     items: [
       link('Middleware Overview', '/guides/middleware/overview'),
       link('Custom Middleware', '/guides/middleware/custom-middleware'),
+      link('Hook Levels', '/guides/middleware/hook-levels'),
       link('Hook Fields', '/guides/middleware/hook-fields'),
       link('ToolHarness Middleware', '/guides/middleware/tool-harness-middleware'),
       link('Permissions Middleware', '/guides/middleware/permissions'),
@@ -196,15 +198,22 @@ const sidebar = [
     ]
   },
   {
+    text: 'Channels',
+    collapsed: true,
+    items: [
+      link('Runtime Channels', '/guides/channels/overview'),
+      link('Output And Requests', '/guides/channels/output-and-requests')
+    ]
+  },
+  {
     text: 'Audio',
     collapsed: true,
     items: [
       link('Audio Overview', '/guides/audio/overview'),
-      link('Runtime Attachment', '/guides/audio/runtime-attachment'),
-      link('Text To Speech Output', '/guides/audio/text-to-speech-output'),
-      link('Speech To Text Input', '/guides/audio/speech-to-text-input'),
+      link('Voice Calls', '/guides/audio/voice-calls'),
+      link('Read-Aloud', '/guides/audio/text-to-speech-output'),
+      link('Uploaded Audio', '/guides/audio/speech-to-text-input'),
       link('Realtime Audio', '/guides/audio/realtime-audio'),
-      link('Audio Events And Traces', '/guides/audio/audio-events-and-traces')
     ]
   },
   {

@@ -30,7 +30,7 @@ var support = new AgentConfig { Name = "support" }
 | `Approvals` | `SpeechOrDtmf` | How the caller answers a permission request: `Off`, `Speech`, or `SpeechOrDtmf` (also by keypad). See [Approvals](#approvals). |
 | `ApprovalTimeout` | 15 s | How long the caller has to answer a permission request before it is denied. |
 | `ReadAloud` | `Off` | Whether replies outside calls are also spoken: `Off`, `Always`, or `WhenInputWasAudio`. See [Read-Aloud](#read-aloud). |
-| `BargeIn` | on, 300 ms, 0 words, resume after 2 s | Whether the caller can talk over the agent, how long they must speak (`MinSpeech`) and how many words they must say (`MinWords`) to interrupt it. With `ResumeAfterFalseInterruption` (the default), barge-in pauses the agent where the caller stopped hearing it. If the caller's turn is a real interruption (at least `MinWords` words and not a backchannel), the agent's speech is cut, its reply in history becomes what the caller heard, and then the turn is sent. If no turn comes and the caller is quiet for `FalseInterruptionTimeout`, the agent resumes from where it paused. With `ResumeAfterFalseInterruption` off, barge-in cuts the agent at once. On a realtime agent the caller's words are not known, so any turn counts as an interruption. If the call ends while the agent is speaking or paused, history keeps what the caller heard. |
+| `BargeIn` | on, 300 ms, 0 words, resume after 2 s | Whether the caller can talk over the agent, how long they must speak (`MinSpeech`) and how many words they must say (`MinWords`) to interrupt it. With `ResumeAfterFalseInterruption` (the default), barge-in pauses the agent where the caller stopped hearing it. If the caller's turn is a real interruption (at least `MinWords` words and not a backchannel), the agent's speech is cut, its reply in history becomes what the caller heard, and then the turn is sent. If no turn comes and the caller is quiet for `FalseInterruptionTimeout`, the agent resumes from where it paused. With `ResumeAfterFalseInterruption` off, barge-in cuts the agent at once. On a realtime agent the caller's words are not known when the turn ends (their transcript comes with the reply), so any turn counts as an interruption. If the call ends while the agent is speaking or paused, history keeps what the caller heard. |
 | `Turn` | 300 ms / 1.5 s / 0.5 / 1 s | Silence after a complete turn, silence after an incomplete one, the end-of-turn score that counts as complete, and `TranscriptWait`: how long, from the end of speech, a finished turn waits for the final transcript before the latest interim text is sent. A final transcript that arrives after its turn was sent is dropped. A turn that ends in a hesitation ("Yeah, um") sounds unfinished whatever its score, so it waits twice `IncompleteSilence`. With `IgnoreBackchannels`, a turn of nothing but hesitation ("Um,") is not sent. |
 | `Turn.Commits` | `Local` | Who cuts the caller's speech into final transcripts: `Local` (the call's voice activity detection, at each end of speech) or `Provider` (the speech-to-text provider's own turn detection, tuned in that provider's options under `Clients.SpeechToText`). Calls on a realtime model ignore it. |
 | `Turn.CommitTimeout` | 5 s | How long a commit waits for its final transcript before it is let go. The turn itself waits at most `TranscriptWait`. |
@@ -78,7 +78,7 @@ When the agent asks for permission to use a tool during a call, the caller is as
 - An unclear answer is asked again once; a second unclear answer, or silence for `ApprovalTimeout`, denies the request.
 - The answer is given with `RespondAsync`, with the caller as the responder. An answer from anywhere else first (a dashboard, another channel) wins, and the spoken prompt stops.
 - Requests are asked one at a time, oldest first.
-- On a realtime model the caller's words are not known, so a request can be answered by keypad only; with `Speech`, the caller is told someone else must approve.
+- On a realtime model the caller's words are not known when their turn ends (their transcript comes with the model's reply), so a request can be answered by keypad only; with `Speech`, the caller is told someone else must approve.
 
 ### Read-Aloud
 
@@ -96,6 +96,12 @@ The reply is synthesized with the agent's text-to-speech client and kept in the 
 await runtime.RunAsync("Read me today's agenda", sessionId, "main",
     runConfig: new AgentRunConfig { Voice = new VoiceRunConfig { ReadAloud = ReadAloudMode.Always } });
 ```
+
+### On A Realtime Model
+
+When the agent's transport is `Realtime` ([Realtime Audio](realtime-audio.md)), the call streams the caller's audio into one realtime session and plays the model's audio as it arrives. The call, not the provider, decides when the caller's turn ends: the provider's own turn detection is off, the same voice activity and end-of-turn detection as a chat call ends the turn under `Turn` (`Turn.Commits` and `TranscriptWait` do not apply), and the model answers only the turns the call sends.
+
+The call always asks the provider to transcribe the caller. `Clients.Realtime.Transcription` chooses the transcription model, language and prompt; without it the provider's default is used (OpenAI: `gpt-live-transcribe`). The transcript becomes the text of the caller's message in history and streams as the same `UserAudioTranscript*` events as on a chat call. The agent's live transcript is the model's transcript of its own speech, as the same `SpeechOutputProgressEvent`s, under `Output.TranscriptTiming`.
 
 ## Answer Calls
 
@@ -362,4 +368,4 @@ Both are artifacts of the conversation's session (tag `kind` = `artifact`), and 
 | `SpeechOutputPausedEvent`, `SpeechOutputResumedEvent` | no | Playback paused when the caller spoke over the agent, and resumed after a false interruption (`BargeIn.ResumeAfterFalseInterruption`). |
 | `SpeechOutputArtifactCapturedEvent` | yes | The audio of a spoken message was kept, such as a read-aloud reply or, with `ReplyAudio`, a reply on a call. |
 
-Call events are in the `call` family and speech output events in the `speech-output` family. The caller's transcripts use the core `UserAudioTranscript*` events.
+Call events are in the `call` family and speech output events in the `speech-output` family. The caller's transcripts use the core `UserAudioTranscript*` events, under the id of the user message the turn becomes: each `UserAudioTranscriptDeltaEvent` carries the turn's text so far (show the latest), then `UserAudioTranscriptCompletedEvent` the whole text.

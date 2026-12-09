@@ -89,6 +89,41 @@ Which overrides are active is shown on the page and logged at each call start. O
 to a call: there is no public runtime-wide client override, and calls take no run config, so the run-config override
 shows only on the read-aloud run.
 
+## Scripted Calls
+
+`wwwroot/test-audio/` holds a kit for driving calls from a script (for example from Claude's browser) instead of
+speaking: a fake microphone and recorded caller lines. The page never loads it; a test injects it.
+
+| Clip | Caller says |
+| --- | --- |
+| `a` | asks to book an appointment for Tuesday at three |
+| `b` | "Yes, my name is Ada Lovelace" (approves a booking) |
+| `n` | "No, don't book it" (denies a booking) |
+| `c` | "Thanks, that's all" |
+| `d` | asks for the opening hours on Saturday |
+| `e` | asks whether walk-in patients are taken |
+
+Inject the script with a `<script>` tag, so it runs in the page and replaces `getUserMedia` before you click **Call**:
+
+```js
+const s = document.createElement('script');
+s.src = '/test-audio/harness.js';
+document.head.appendChild(s);
+```
+
+The microphone then plays a quiet noise bed (so Chrome keeps sending audio) and the clips on command. Send commands by
+setting `data-cmd` on the hidden `<pre id="t-out">`, which works from an isolated script world too:
+
+| Command | Does |
+| --- | --- |
+| `say:a` (any clip) | plays that clip into the call |
+| `reset` | clears the collected stats |
+| `dump` | writes per-second concealment (`data-rows`) and received-packet and jitter (`data-speech`) figures to `#t-out` |
+
+`#t-out` also holds a summary of the WebRTC receive stats, updated every second (received audio, concealment, packet
+loss, jitter buffer). Read the results from the page's transcript and events log. Typical checks: say `a`, then `b` or
+`n` when the approval is asked; hang up and call again to test a call that continues the conversation.
+
 ## Where The Results Are
 
 - The page: the transcript and the events log. The console prints the same lines.

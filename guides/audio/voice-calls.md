@@ -141,11 +141,13 @@ The agent that answers a call is fixed for the whole call: the binding or `Route
 | `AddWebRtcCalls(WebRtcAudioCallOptions)` | Browser calls. Pass the browser's offers, candidates and hang-ups to `runtime.WebRtcCalls` from your signalling endpoint. |
 | `AddSipCalls(SipEndpointOptions)` | Phone calls over SIP trunks. The endpoint starts with the runtime and places outbound calls. |
 | `AddTwilioCalls(TwilioCarrierOptions, configure)` | Phone calls through Twilio Media Streams. Pass Twilio's webhooks to `runtime.CarrierCalls.HandleWebhookAsync`, and its media WebSocket to `AuthorizeMediaSocket` and `RunMediaSocketAsync`. Outbound calls go through Twilio's REST API, which assigns each call's ID. Twilio's marks confirm what the caller heard, so an interrupted answer keeps exactly the text that was played. Added once; `configure` sets the carrier endpoint's other options. |
-| `AddLiveKitCalls(LiveKitOptions)` | Participants in LiveKit rooms. The rooms in `LiveKitOptions` are joined when the runtime starts, and others with `runtime.LiveKitCalls.JoinAsync`; each remote participant is a call that ends when they leave. With `LiveKitOptions.Sip` set, outbound calls are placed through LiveKit's SIP trunk. LiveKit's audio is Opus, so libopus must be installed. |
+| `AddLiveKitCalls(LiveKitOptions)` | Participants in LiveKit rooms. The rooms in `LiveKitOptions` are joined when the runtime starts, and others with `runtime.LiveKitCalls.JoinAsync`; each remote participant is a call that ends when they leave. With `LiveKitOptions.Sip` set, outbound calls are placed through LiveKit's SIP trunk. LiveKit's audio is Opus, so `LiveKitOptions.Calls` must offer Opus: `RealtimeMediaDefaults.LiveKit` (package `HPD-RealtimeMedia`) does, with the libopus that package bundles. |
 | `runtime.AnswerCallAsync(call)` | Any other host: run it as the handler of an `AudioCallHost` you own. |
 | `runtime.AnswerCallAsync(call, thread, agentId)` | A call that joins a thread you own: see [Calls On A Thread](#calls-on-a-thread). |
 
 Every route answers its calls with `runtime.AnswerCallAsync`, on the caller's channel, so a call behaves the same whichever route it came in on. Routes start with the runtime and stop with it. `DialAsync` and `BridgeAsync` use the first route added that dials (SIP, Twilio, or LiveKit with a SIP trunk) unless `VoiceOptions.Dialer` is set.
+
+The options each route takes (`WebRtcAudioCallOptions`, `SipEndpointOptions`, `TwilioCarrierOptions`, `LiveKitOptions`), and setting up a SIP trunk, Twilio's webhooks, LiveKit rooms, firewalls and relays, are documented in the RealtimeMedia docs. <!-- TODO: link RealtimeMedia docs: guides/call-options.md (WebRTC options), guides/firewalls-and-ports.md, guides/turn-and-relay.md; SIP, Twilio and LiveKit have no page there yet -->
 
 ### ASP.NET
 
@@ -168,6 +170,8 @@ app.MapVoiceCalls();   // WebRTC signalling and carrier webhooks
 
 `AddVoiceCalls` adds the application's one call host, whose calls the hosted runtime answers; add the routes to the builder it returns. Pass a runtime name to answer with a named runtime.
 
+How the routes are mapped and secured in ASP.NET Core is in the RealtimeMedia docs (ASP.NET Core). <!-- TODO: link RealtimeMedia docs: guides/aspnet-core.md -->
+
 ### Outbound Calls
 
 ```csharp
@@ -175,6 +179,8 @@ var call = await runtime.DialAsync("+15551234567", new ChannelBinding.Agent("sal
 ```
 
 The call is answered on this side like an incoming one, on the channel `("call", "+15551234567")`, by the binding you pass.
+
+How a call is placed, and the progress and outcomes it reports, are in the RealtimeMedia docs (Place A Call). <!-- TODO: link RealtimeMedia docs: guides/place-a-call.md -->
 
 ## Calls On A Thread
 

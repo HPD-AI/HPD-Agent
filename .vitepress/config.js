@@ -33,7 +33,8 @@ const sidebar = [
       link('Tools, Functions, And Harnesses', '/concepts/tools-functions-and-harnesses'),
       link('Sessions, Threads, And Events', '/concepts/sessions-threads-and-events'),
       link('Event Streams And Hierarchies', '/concepts/event-streams-and-hierarchies'),
-      link('Middleware Lifecycle', '/concepts/middleware-lifecycle')
+      link('Middleware Lifecycle', '/concepts/middleware-lifecycle'),
+      link('Configuration By Task', '/guides/agents/configure-by-task')
     ]
   },
   {
@@ -91,6 +92,7 @@ const sidebar = [
     items: [
       link('Middleware Overview', '/guides/middleware/overview'),
       link('Custom Middleware', '/guides/middleware/custom-middleware'),
+      link('Hook Levels', '/guides/middleware/hook-levels'),
       link('Hook Fields', '/guides/middleware/hook-fields'),
       link('ToolHarness Middleware', '/guides/middleware/tool-harness-middleware'),
       link('Permissions Middleware', '/guides/middleware/permissions'),
@@ -193,6 +195,14 @@ const sidebar = [
       link('FFI Overview', '/guides/ffi/overview'),
       link('Content Upload And Resolution', '/guides/content/content-upload-and-resolution'),
       link('Document Handling And Text Extraction', '/guides/content/document-handling-and-text-extraction')
+    ]
+  },
+  {
+    text: 'Channels',
+    collapsed: true,
+    items: [
+      link('Runtime Channels', '/guides/channels/overview'),
+      link('Output And Requests', '/guides/channels/output-and-requests')
     ]
   },
   {

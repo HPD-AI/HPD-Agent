@@ -111,7 +111,7 @@ Those helpers do not create a different system. They populate the same `Clients.
 | `Clients.*` JSON/config | Stored agent definitions, FFI, generated configs, control planes. | More verbose; provider configurations are stored in `ProviderConfig`. |
 | Manual `ChatClientConfig` + `SetProviderConfig(...)` | Advanced C# composition or dynamic family wiring. | More ceremony, but exact control over the family slot. |
 
-For audio, provider setup and runtime behavior are separate. `.WithOpenAITextToSpeech(...)` chooses a TTS provider; `WithAudioRuntimeAttachment(...)` or `WithAudio()` decides when assistant text is synthesized, where artifacts go, and whether playback/projection is enabled.
+For audio, provider setup and behavior are separate. `.WithOpenAITextToSpeech(...)` chooses a TTS provider; `WithVoice(...)` (`VoiceConfig`) decides how the agent behaves on calls, when replies are read aloud, and what happens to uploaded audio files. See [Audio Overview](../audio/overview.md).
 
 ## Provider Keys
 

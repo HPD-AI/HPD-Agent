@@ -1,87 +1,37 @@
-# Text To Speech Output
+# Read-Aloud
 
-Text-to-speech output turns assistant text into audio after the model turn.
-
-The important rule is that text stays primary. The assistant text is still available for thread history, accessibility, logs, and fallback. TTS adds synthesized audio when the runtime can resolve a provider and store or play the result.
-
-## Configure Text To Speech
-
-Configure the TTS provider family in app configuration:
-
-```json
-{
-  "clients": {
-    "textToSpeech": {
-      "provider": {
-        "key": "openai"
-      },
-      "modelName": "tts-1"
-    }
-  }
-}
-```
-
-Then attach output synthesis behavior:
+`VoiceConfig.ReadAloud` speaks the final reply of runs that are not calls, such as a chat app's read-aloud button or a reply to a voice note. It needs `HPD-Agent.Voice` (`AddVoice` on the runtime builder) and a text-to-speech client. On a call every reply is spoken whatever it says; see [Voice Calls](voice-calls.md).
 
 ```csharp
-using HPD.Agent;
-using HPD.Agent.Audio;
-```
-
-```csharp
-var assistant = new AgentConfig()
-    .WithChatClient(chatClient)
-    .WithAudioRuntimeAttachment(audio =>
-    {
-        audio.AssistantOutputSynthesisMode = AssistantOutputSynthesisMode.FinalText;
-        audio.AssistantOutputProviderKey = "openai";
-        audio.AssistantOutputModelId = "tts-1";
-        audio.AssistantOutputVoiceId = "nova";
-        audio.AssistantOutputFormat = "mp3";
-    });
+var assistant = new AgentConfig { Name = "assistant" }
+    .WithOpenAI("gpt-5-mini")
+    .WithOpenAITextToSpeech(model: "gpt-4o-mini-tts", voice: "alloy")
+    .WithVoice(voice => voice with { ReadAloud = ReadAloudMode.WhenInputWasAudio });
 
 await using var runtime = await new AgentRuntimeBuilder()
     .AddAgent("assistant", assistant)
+    .AddVoice()
     .BuildAsync();
 ```
 
-You can also provide an `ITextToSpeechClient` directly through the runtime attachment options when your app owns client construction.
+| `ReadAloud` | Spoken |
+| --- | --- |
+| `Off` (default) | Never. |
+| `Always` | Every final reply. |
+| `WhenInputWasAudio` | Only when the input the run answered contained audio, including an [uploaded file](speech-to-text-input.md) the agent transcribed. |
 
-OpenAI and ElevenLabs have source-confirmed TTS provider implementations. See [OpenAI Audio](../providers/openai-audio.md) and [ElevenLabs Audio](../providers/elevenlabs-audio.md).
+A run can turn it on for one reply:
 
-## Final Text Flow
+```csharp
+await runtime.RunAsync("Read me today's agenda", sessionId, "main",
+    runConfig: new AgentRunConfig { Voice = new VoiceRunConfig { ReadAloud = ReadAloudMode.Always } });
+```
 
-In the final-text TTS path, the runtime:
-
-1. waits for the model to produce assistant text,
-2. records the assistant text as the primary result,
-3. resolves a TTS client from explicit runtime options or the `Clients.TextToSpeech` family,
-4. synthesizes the final assistant text,
-5. writes an assistant-audio artifact when artifact capture is enabled,
-6. emits assistant-audio output events for synthesis, artifact, playback, completion, or failure.
-
-If no TTS client can be resolved, the turn completes text-only. If synthesis fails, the runtime keeps the assistant text and reports a text-only fallback instead of pretending audio was produced.
-
-## Artifacts
-
-Content-store artifact capture is the default assistant-output artifact policy. The runtime's default `InMemoryContentStore` can hold synthesized audio artifacts for the life of the process. Use `WithContentStore(...)` on `AgentRuntimeBuilder` to supply a different store; every agent of the runtime shares it.
-
-Captured assistant audio artifacts are stored with metadata such as output flow id, response id, provider, model, and voice. If content-store artifact capture is requested but no content store is configured, the runtime falls back to text-only with a missing-content-store reason.
-
-## Playback Truth
-
-Playback is separate from synthesis. A synthesized audio file is not the same thing as audio the user actually heard.
-
-The runtime tracks playback conservatively:
-
-- queued audio does not mean played audio,
-- playback progress records boundaries,
-- playback completion is the signal that audio was heard through the playback path,
-- playback failure keeps the assistant text and synthesized artifact truth separate from heard-audio truth.
+The reply keeps its text; the audio is an artifact in the session's content store (WAV for raw audio, or the provider's own format such as MP3). `SpeechOutputArtifactCapturedEvent` names the message, the content ID, the media type and the duration. When synthesis fails, `SpeechOutputFailedEvent` says why and the reply stays text. Text is split and Markdown stripped as `VoiceConfig.Output` says.
 
 ## Related Reading
 
-- [Audio Runtime Attachment](runtime-attachment.md)
-- [Audio Events And Traces](audio-events-and-traces.md)
-- [OpenAI Audio Provider](../providers/openai-audio.md)
+- [Voice Calls](voice-calls.md#read-aloud)
+- [Audio Overview](overview.md)
 - [ElevenLabs Audio Provider](../providers/elevenlabs-audio.md)
+- [OpenAI Audio Provider](../providers/openai-audio.md)

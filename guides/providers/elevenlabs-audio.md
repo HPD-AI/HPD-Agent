@@ -124,7 +124,6 @@ In C# apps, the fluent helper configures the same `Clients.TextToSpeech` family 
 
 ```csharp
 using HPD.Agent;
-using HPD.Agent.Audio;
 using HPD.Agent.Providers.Audio.ElevenLabs;
 ```
 
@@ -139,10 +138,7 @@ var assistant = new AgentConfig()
             options.Stability = 0.5;
             options.SimilarityBoost = 0.75;
         })
-    .WithAudioRuntimeAttachment(audio =>
-    {
-        audio.AssistantOutputSynthesisMode = AssistantOutputSynthesisMode.FinalText;
-    });
+    .WithVoice(voice => voice with { ReadAloud = ReadAloudMode.Always });
 ```
 
 ```json
@@ -215,12 +211,12 @@ var tts = new TextToSpeechClientConfig
 
 ElevenLabs supplies the TTS client. HPD audio runtime attachment decides when assistant text is synthesized, where audio artifacts are stored, and whether playback hooks are used.
 
-See [Text To Speech Output](../audio/text-to-speech-output.md) for the runtime side of the flow.
+See [Read-Aloud](../audio/text-to-speech-output.md) and [Voice Calls](../audio/voice-calls.md) for where the speech is used.
 
 ## Related Reading
 
 - [Audio Overview](../audio/overview.md)
-- [Audio Runtime Attachment](../audio/runtime-attachment.md)
-- [Text To Speech Output](../audio/text-to-speech-output.md)
-- [Audio Events And Traces](../audio/audio-events-and-traces.md)
+- [Voice Calls](../audio/voice-calls.md)
+- [Read-Aloud](../audio/text-to-speech-output.md)
+- [Uploaded Audio](../audio/speech-to-text-input.md)
 - [Provider Families](../../reference/provider-families.md)

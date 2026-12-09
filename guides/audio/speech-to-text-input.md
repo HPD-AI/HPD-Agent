@@ -1,138 +1,77 @@
-# Speech To Text Input
+# Uploaded Audio
 
-Speech-to-text input is for finite audio content: a WAV, MP3, FLAC, WebM, M4A, OGG, or PCM payload that should become text before the model reasons over it.
+A user can send an audio file in a message: a voice note, an MP3 or a WAV. `VoiceConfig.Uploads` decides what the model gets. It is part of core `HPD-Agent`; no audio package is needed, only a speech-to-text provider when files are transcribed.
 
-This is different from native realtime audio. Finite STT uses the HPD audio runtime to transcribe input and inject transcript text. Native realtime audio sends compatible audio to a realtime model transport. See [Realtime Audio](realtime-audio.md).
+This page is about files in messages. Calls are in [Voice Calls](voice-calls.md). A run on a [realtime model](realtime-audio.md) always gives the file to the model as audio (MP3 and WAV are converted to PCM first), whatever `Uploads` says.
 
-Some STT providers also support streaming transcription through `ISpeechToTextClient.GetStreamingTextAsync(...)`. That is still the speech-to-text side of the system: the provider streams transcript updates, then the agent or app decides what to do with the text. It is not the same as a realtime model transport where the model owns the whole conversation turn.
-
-## Send Audio Content
-
-Use `AudioContent` helpers for common formats:
+## Send Audio
 
 ```csharp
 using HPD.Agent;
-using HPD.Agent.Audio;
 using Microsoft.Extensions.AI;
-```
 
-```csharp
-var audio = AudioContent.Wav(await File.ReadAllBytesAsync("question.wav"));
-audio.Name = "question.wav";
+var audio = AudioContent.Mp3(await File.ReadAllBytesAsync("note.mp3"));
+audio.Name = "note.mp3";
 
 await runtime.RunAsync(new UserMessagesInputEvent
 {
-    Messages =
-    [
-        new ChatMessage(ChatRole.User, [audio])
-    ],
+    Messages = [new ChatMessage(ChatRole.User, [new TextContent("What does this say?"), audio])],
     SessionId = "session-1",
     ThreadId = "main"
 });
 ```
 
-You can also use `AudioContent.FromFileAsync(...)` or convert from existing `DataContent`.
+Any `DataContent` with an `audio/*` media type counts. Typed text in the same message is kept.
 
-## Send Text And Audio Together
+## Handling
 
-Mixed input is additive. If the user sends typed text and an audio attachment in the same message, the typed text is preserved and the committed transcript is added as extra model context.
+| `Uploads.Handling` | The model gets |
+| --- | --- |
+| `RouteByModel` (default) | The file when the chat model takes audio; otherwise a transcript made with the agent's speech-to-text client. |
+| `TranscribeOnly` | Always a transcript, never the file. |
+| `ReferenceOnly` | A note that an audio file was sent (name, type and size): no file and no transcript. |
+| `Reject` | Nothing: the run is refused before the model is called. |
 
-```csharp
-var audio = AudioContent.Wav(await File.ReadAllBytesAsync("question.wav"));
-audio.Name = "question.wav";
+Whether the chat model takes audio comes from `Uploads.ModelTakesAudio` when it is set. Otherwise it comes from the runtime's model catalog (`WithProviderModelCatalog`): a model listed with an `audio` input modality takes the file, and one listed without it gets the transcript. A model the catalog does not list gets the transcript when the agent has a speech-to-text client, and the file when it has none.
 
-await runtime.RunAsync(new UserMessagesInputEvent
-{
-    Messages =
-    [
-        new ChatMessage(ChatRole.User,
-        [
-            new TextContent("Answer briefly and focus on the question in the recording."),
-            audio
-        ])
-    ],
-    SessionId = "session-1",
-    ThreadId = "main"
-});
-```
-
-In finite STT mode, the runtime detects the audio content, resolves or uploads media as needed, and appends committed transcript text to the user message. It does not replace the user's typed text.
-
-## Configure Speech To Text
-
-Attach audio runtime behavior to the agent's definition:
+`Uploads.AllowTranscription` (default `true`) set to `false` forbids transcripts: `TranscribeOnly`, and `RouteByModel` with a model that does not take audio, then refuse the file.
 
 ```csharp
-var assistant = new AgentConfig()
-    .WithChatClient(chatClient)
-    .WithAudio(audio =>
+var assistant = new AgentConfig { Name = "assistant" }
+    .WithOpenAI("gpt-5-mini")
+    .WithOpenAISpeechToText("gpt-4o-mini-transcribe")
+    .WithVoice(voice => voice with
     {
-        audio.InputMode = AudioInputMode.BatchSpeechToText;
+        Uploads = new VoiceUploadsConfig { Handling = UploadedAudioHandling.TranscribeOnly }
     });
-
-await using var runtime = await new AgentRuntimeBuilder()
-    .AddAgent("assistant", assistant)
-    .BuildAsync();
 ```
-
-Configure the STT provider family in app configuration:
 
 ```json
 {
-  "clients": {
-    "speechToText": {
-      "provider": {
-        "key": "openai"
-      },
-      "modelName": "whisper-1"
-    }
-  }
+  "name": "assistant",
+  "voice": { "uploads": { "handling": "transcribeOnly" } }
 }
 ```
 
-Configure the STT provider with its provider package, then attach the audio runtime:
+A run overrides the section with `AgentRunConfig.Voice` (`VoiceRunConfig.Uploads`).
 
-```csharp
-var assistant = new AgentConfig()
-    .WithChatClient(chatClient)
-    .WithOpenAISpeechToText("whisper-1")
-    .WithAudio(audio =>
-    {
-        audio.InputMode = AudioInputMode.BatchSpeechToText;
-    });
-```
+## Transcripts
 
-## What The Runtime Does
+A transcript replaces the file in the message as text, `[Audio transcript of note.mp3] ...`, so history stores the transcript, not the audio. The speech-to-text client is the run's (`Clients.SpeechToText`), resolved only when a transcript is needed. `ReadAloud = WhenInputWasAudio` still counts a transcribed file as audio input.
 
-For finite audio input, the runtime can:
+## Errors
 
-- resolve the input audio stream,
-- call the configured STT provider,
-- mark the input as transcribed,
-- inject the transcript text into the user message sent to the model,
-- project committed transcript text into thread history when thread projection is enabled.
+The run is refused with an `AgentRunConfigurationException` (path `voice.uploads`) and the model is not called when:
 
-The original audio content is not the durable default. Treat transcript text as the normal thread-history representation unless your product explicitly stores raw media.
-
-## Input Modes
-
-Use [Audio Runtime Attachment](runtime-attachment.md) for the full mode table. The most common STT mode is `BatchSpeechToText`.
-
-`ReferenceOnly` is useful when audio should be available as a reference but not transcribed. `Reject` is useful when an agent or workflow should not accept audio input.
-
-## Realtime Conversion
-
-Some encoded formats can be converted for native realtime input:
-
-```csharp
-var realtimePcm = AudioContent.Wav(wavBytes).ToRealtimeInputAudio();
-```
-
-Realtime model transport accepts decoded realtime-compatible audio such as PCM, PCMU, or PCMA. Do not assume every uploaded audio format can be sent directly to realtime.
+| Code | Why |
+| --- | --- |
+| `uploaded_audio.rejected` | `Handling` is `Reject`. |
+| `uploaded_audio.no_speech_to_text` | A transcript is needed and the agent has no speech-to-text client. |
+| `uploaded_audio.transcription_not_allowed` | A transcript is needed and `AllowTranscription` is `false`. |
+| `uploaded_audio.not_transcribable` | A transcript is needed for a file sent by URI or hosted-file reference; only a file sent with its bytes can be transcribed. |
 
 ## Related Reading
 
-- [Audio Runtime Attachment](runtime-attachment.md)
-- [Realtime Audio](realtime-audio.md)
+- [Audio Overview](overview.md)
+- [Content Upload And Resolution](../content/content-upload-and-resolution.md)
 - [OpenAI Audio Provider](../providers/openai-audio.md)
-- [Audio Events And Traces](audio-events-and-traces.md)

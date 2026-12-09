@@ -1,10 +1,6 @@
-# Voice Calls (In Progress)
+# Voice Calls
 
-::: warning In progress
-`HPD-Agent.Voice` is being built. Calls are heard and answered, with the greeting, spoken approvals, read-aloud, transfer, bridging and recording below. The package name is transitional; it becomes `HPD-Agent.Audio` when the current audio package is removed. Until then, [Audio Overview](overview.md) describes the audio you can use today.
-:::
-
-`HPD-Agent.Voice` answers phone and browser calls with your runtime's agents. Each caller is one [runtime channel](../channels/overview.md), so each call continues the caller's conversation, and the agent is an ordinary agent.
+`HPD-Agent.Voice` is the audio package. It answers phone and browser calls with your runtime's agents. Each caller is one [runtime channel](../channels/overview.md), so each call continues the caller's conversation, and the agent is an ordinary agent.
 
 Settings live in three places:
 
@@ -41,6 +37,7 @@ var support = new AgentConfig { Name = "support" }
 | `Turn.Preemptive` | on, 3 attempts, 10 s, 5 s | Preemptive replies: the reply is started on a final transcript, before the end of the turn is confirmed. `Enabled`, `MaxAttempts` (per caller turn), `MaxSpeechDuration` (no preemptive reply once the caller has spoken longer) and `Timeout` (a reply not taken in time is withdrawn). See [Reply Latency](#reply-latency). |
 | `Output` | sentences, spoken | How replies are split for speech (`Chunking`, `MaxChunkCharacters`), whether Markdown is stripped, and `TranscriptTiming`: when the agent's live transcript gets its text. `Spoken` (default) releases it as the audio plays; `Generated` releases it as the model writes it. Each sentence goes to speech as soon as its end mark arrives. |
 | `Recording` | off | Whether the call's audio (`CallAudio`) and the spoken replies (`ReplyAudio`) are kept. See [Recording](#recording). |
+| `Uploads` | route by model | What a run does with an audio file sent in a message (not a call): `Handling`, `AllowTranscription` and `ModelTakesAudio`. See [Uploaded Audio](speech-to-text-input.md). |
 
 In agent JSON the section is `voice`. Enum values are names, such as `"speechOrDtmf"`, and unknown fields are refused:
 

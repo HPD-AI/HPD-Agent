@@ -200,12 +200,10 @@ const sidebar = [
     collapsed: true,
     items: [
       link('Audio Overview', '/guides/audio/overview'),
-      link('Runtime Attachment', '/guides/audio/runtime-attachment'),
-      link('Text To Speech Output', '/guides/audio/text-to-speech-output'),
-      link('Speech To Text Input', '/guides/audio/speech-to-text-input'),
+      link('Voice Calls', '/guides/audio/voice-calls'),
+      link('Read-Aloud', '/guides/audio/text-to-speech-output'),
+      link('Uploaded Audio', '/guides/audio/speech-to-text-input'),
       link('Realtime Audio', '/guides/audio/realtime-audio'),
-      link('Audio Events And Traces', '/guides/audio/audio-events-and-traces'),
-      link('Voice Calls (In Progress)', '/guides/audio/voice-calls')
     ]
   },
   {

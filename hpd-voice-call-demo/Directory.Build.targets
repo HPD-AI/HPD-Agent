@@ -1,0 +1,9 @@
+<Project>
+  <!-- Builds like a project inside the framework tree: the event precompiler and the generated provider
+       composition come from the framework's targets, as the NuGet package's buildTransitive targets give an app. -->
+  <PropertyGroup>
+    <IsHpdAgentFrameworkProject>true</IsHpdAgentFrameworkProject>
+    <HpdAgentEventPrecompileRequireAnalyzer>false</HpdAgentEventPrecompileRequireAnalyzer>
+  </PropertyGroup>
+  <Import Project="../vendor/HPD-AI-Framework/dotnet/Directory.Build.targets" />
+</Project>

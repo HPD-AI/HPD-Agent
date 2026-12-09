@@ -1,0 +1,5 @@
+bin/
+obj/
+recordings/
+App_Data/
+.env

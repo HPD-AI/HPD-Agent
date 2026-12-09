@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!--
+    Manual acceptance sample for browser voice calls (HPD-Agent.Voice). Not packed, not in CI.
+    References the framework projects in ../vendor/HPD-AI-Framework, like hpd-chat-demo does.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <RootNamespace>HPD.Agent.VoiceCallDemo</RootNamespace>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <NoWarn>$(NoWarn);MEAI001</NoWarn>
+    <HpdFramework>$(MSBuildThisFileDirectory)../vendor/HPD-AI-Framework/dotnet/HPD-Agent.Framework/</HpdFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="$(HpdFramework)src/HPD-Agent/HPD-Agent.csproj" />
+    <ProjectReference Include="$(HpdFramework)src/HPD-Agent.AspNetCore/HPD-Agent.AspNetCore.csproj" />
+    <ProjectReference Include="$(HpdFramework)src/HPD-Agent.Voice/HPD-Agent.Voice.csproj" />
+    <ProjectReference Include="$(HpdFramework)src/HPD-Agent.Voice.AspNetCore/HPD-Agent.Voice.AspNetCore.csproj" />
+    <ProjectReference Include="$(HpdFramework)src/HPD-Agent.Providers/HPD-Agent.Providers.OpenAI/HPD-Agent.Providers.OpenAI.csproj" />
+    <ProjectReference Include="$(HpdFramework)src/HPD-Agent.Providers.Audio/HPD-Agent.Providers.Audio.OpenAI/HPD-Agent.Providers.Audio.OpenAI.csproj" />
+    <ProjectReference Include="$(HpdFramework)src/HPD-Agent.Providers.Audio/HPD-Agent.Providers.Audio.ElevenLabs/HPD-Agent.Providers.Audio.ElevenLabs.csproj" />
+    <ProjectReference Include="$(HpdFramework)src/HPD-Agent.SourceGenerator/HPD-Agent.SourceGenerator.csproj"
+                      OutputItemType="Analyzer"
+                      ReferenceOutputAssembly="false" />
+    <ProjectReference Include="$(HpdFramework)src/HPD-Agent.EventPrecompiler/HPD-Agent.EventPrecompiler.csproj"
+                      ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Update="agents/*.json;wwwroot/**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

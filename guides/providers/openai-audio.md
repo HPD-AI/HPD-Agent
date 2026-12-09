@@ -163,7 +163,7 @@ Source-confirmed STT request options:
 
 OpenAI realtime support is present in source under `Clients.Realtime`. Source defaults include:
 
-In C# apps, the realtime helper configures the realtime family; the run path still needs realtime transport:
+In C# apps, the realtime helper configures the realtime family. It does not select the realtime transport, so set that too:
 
 ```csharp
 using HPD.Agent;
@@ -172,14 +172,15 @@ using HPD.Agent.Providers.Audio.OpenAI;
 
 ```csharp
 var assistant = new AgentConfig()
-    .WithOpenAIRealtime(model: "gpt-realtime");
+    .WithOpenAIRealtime(model: "gpt-realtime")
+    .WithTransport(AgentModelTransportMode.Realtime);
 ```
 
 | Option | Default |
 | --- | --- |
 | Model | `gpt-realtime` |
 
-Use realtime with `AgentModelTransportMode.Realtime`. The ordinary chat path and finite speech-to-text path are separate from native realtime transport.
+Use realtime with `AgentModelTransportMode.Realtime`, set on the run, the agent (`WithTransport`), or the runtime (`WithDefaultTransport`). Without one, runs use chat. See [Realtime Audio](../audio/realtime-audio.md#enable-realtime-transport). The ordinary chat path and finite speech-to-text path are separate from native realtime transport.
 
 Provider-specific realtime options use `OpenAIRealtimeConfig` through `ProviderConfig`:
 

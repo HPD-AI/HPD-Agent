@@ -1,0 +1,66 @@
+{
+  "name": "chat-elevenlabs-elevenlabs",
+  "systemInstructions": "You are Sam, the receptionist at Acme Dental, talking on a phone call. Answer in one or two short sentences of plain speech: no lists, no markdown, no emoji. You can book appointments with the book_appointment tool; ask for the day and time first. If you are interrupted, stop and listen. You have already greeted the caller; never introduce yourself again.",
+  "toolHarnesses": [
+    {
+      "name": "HPD-Agent.VoiceCallDemo:HPD.Agent.VoiceCallDemo:BookingTools",
+      "functions": [
+        "book_appointment"
+      ]
+    }
+  ],
+  "permissions": {
+    "overrides": [
+      {
+        "selector": {
+          "functionName": "book_appointment"
+        },
+        "requiresPermission": true
+      }
+    ]
+  },
+  "voice": {
+    "greeting": "Hi, this is Sam at Acme Dental. You're on the chat agent, with elevenlabs listening and elevenlabs speaking. How can I help?",
+    "greetingRedialWindow": "00:00:00",
+    "recording": {
+      "callAudio": true
+    }
+  },
+  "clients": {
+    "transport": "chat",
+    "chat": {
+      "provider": {
+        "key": "openai",
+        "authentication": {
+          "type": "api-key",
+          "secretKey": "openai:ApiKey"
+        }
+      },
+      "modelName": "gpt-5-mini",
+      "reasoning": { "effort": 1 }
+    },
+    "speechToText": {
+      "provider": {
+        "key": "elevenlabs",
+        "authentication": {
+          "type": "api-key",
+          "secretKey": "elevenlabs:ApiKey"
+        }
+      },
+      "providerOptions": {
+        "realtimeModelId": "scribe_v2_realtime"
+      }
+    },
+    "textToSpeech": {
+      "provider": {
+        "key": "elevenlabs",
+        "authentication": {
+          "type": "api-key",
+          "secretKey": "elevenlabs:ApiKey"
+        }
+      },
+      "modelName": "eleven_turbo_v2_5",
+      "voiceId": "21m00Tcm4TlvDq8ikWAM"
+    }
+  }
+}

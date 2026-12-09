@@ -6,12 +6,28 @@ Use realtime audio when the model/provider should own the live audio interaction
 
 ## Enable Realtime Transport
 
-Realtime is explicit. `Auto` resolves to the normal chat path today, so set the model transport for realtime runs:
+Realtime is explicit. Configuring a realtime client does not select it: a run uses the first transport that is set, in this order.
+
+| Where | How |
+| --- | --- |
+| The run | `AgentRunConfig.Clients.Transport` (`clients.transport` in a run document) |
+| The agent | `WithTransport(...)`, or `clients.transport` in the agent definition |
+| The runtime | `AgentRuntimeBuilder.WithDefaultTransport(...)`, for every agent that sets none |
+| Otherwise | `Chat` |
 
 ```csharp
 using HPD.Agent;
 using HPD.Agent.Audio;
+using HPD.Agent.Providers.Audio.OpenAI;
 ```
+
+```csharp
+var assistant = new AgentConfig()
+    .WithOpenAIRealtime("gpt-realtime")
+    .WithTransport(AgentModelTransportMode.Realtime);
+```
+
+Or for one run:
 
 ```csharp
 var result = await runtime.RunAsync(
@@ -32,6 +48,23 @@ var result = await runtime.RunAsync(
         }
     });
 ```
+
+In a definition or run document, the transport is a name:
+
+```json
+{ "clients": { "transport": "realtime" } }
+```
+
+`"chat"` and `"realtime"` are the only values. Numbers and any other name are refused.
+
+Subagents do not inherit the transport of the agent that calls them. Each one uses its own run setting, its own definition, the runtime default, then `Chat`.
+
+When the transport's client is missing, the run fails with a client setup diagnostic (`MessageTurnErrorEvent.ClientSetup`):
+
+| Code | When |
+| --- | --- |
+| `transport.chat_client_required` | The transport is `Chat`, no chat client is configured, and a realtime client is. The guidance says how to set the transport to `Realtime`. |
+| `transport.realtime_client_required` | The transport is `Realtime` and no realtime client is configured. |
 
 Applications can also provide a realtime client directly for tests or custom transports.
 

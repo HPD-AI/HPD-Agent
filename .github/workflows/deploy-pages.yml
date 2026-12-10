@@ -2,7 +2,7 @@ name: Deploy documentation
 
 on:
   push:
-    threads:
+    branches:
       - main
   workflow_dispatch:
 

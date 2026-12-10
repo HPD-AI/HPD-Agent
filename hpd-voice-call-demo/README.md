@@ -32,7 +32,7 @@ cd hpd-voice-call-demo
 dotnet run                          # ASP.NET hosting (default)
 ```
 
-Open <http://localhost:5230/>, pick an agent, click **Call**. Wear headphones.
+Open `http://localhost:5230/`, pick an agent, click **Call**. Wear headphones.
 
 The hosting style is fixed at startup:
 

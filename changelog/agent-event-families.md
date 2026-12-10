@@ -8,7 +8,7 @@ Discriminators, payloads, and durability are unchanged.
 
 | Before | After |
 |---|---|
-| `AssistantAudioEvent` | `AgentAudioOutputEvent` and `AgentPlaybackEvent` |
+| `AssistantAudioEvent` | Removed with `HPD-Agent.Audio`. `HPD-Agent.Voice` has `AgentSpeechOutputEvent` (spoken replies) and `AgentCallEvent` (calls); `AssistantAudioDeltaEvent` stays a plain `AgentEvent` |
 | `ExecuteCommandEvent` | `AgentCommandEvent` |
 | `FileMutationAppliedEvent` | `AgentFileEvent` |
 | `LanguageServerEvent` | `AgentLanguageServerEvent` |

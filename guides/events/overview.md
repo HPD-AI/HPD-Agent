@@ -74,7 +74,7 @@ members added later.
 | Conversation | `AgentTextEvent`, `AgentReasoningEvent`, `AgentTranscriptEvent`, `AgentTurnEvent`, `AgentThreadEvent` |
 | Tools and requests | `AgentToolEvent`, `AgentClientToolEvent`, `AgentPermissionEvent`, `AgentQuestionEvent`, `AgentCommandEvent`, `AgentFileEvent` |
 | Agent features | `AgentCapabilityEvent`, `AgentSkillEvent`, `AgentSubAgentEvent`, `AgentGoalEvent`, `AgentOperationEvent`, `AgentWorkflowEvent`, `AgentStructuredOutputEvent`, `AgentContentEvent` |
-| Audio | `AgentAudioOutputEvent`, `AgentPlaybackEvent` |
+| Voice (`HPD-Agent.Voice`) | `AgentSpeechOutputEvent`, `AgentCallEvent` |
 | Coding | `AgentDebugSessionEvent`, `AgentDebugStateEvent`, `AgentDebugProgressEvent`, `AgentLanguageServerEvent` |
 | Health and measurement | `AgentProviderEvent`, `AgentResilienceEvent`, `AgentDiagnosticEvent`, `AgentEvaluationEvent`, `AgentTuiPerformanceEvent` |
 

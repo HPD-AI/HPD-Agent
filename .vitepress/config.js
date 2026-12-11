@@ -134,6 +134,7 @@ const sidebar = [
       link('Mistral', '/guides/providers/mistral'),
       link('Hugging Face', '/guides/providers/huggingface'),
       link('Ollama', '/guides/providers/ollama'),
+      link('TypeSafe (Jev)', '/guides/providers/typesafe'),
       link('ONNX Runtime', '/guides/providers/onnx-runtime'),
       link('ONNX Structured Tool Calling', '/guides/providers/onnx-structured-tool-calling'),
       link('OpenAI Audio', '/guides/providers/openai-audio'),

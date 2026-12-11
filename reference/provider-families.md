@@ -19,6 +19,7 @@ HPD Agent uses family-specific provider contracts:
 | Hosted files | `IHostedFileClientProvider` | `Clients.HostedFiles` |
 | Voice activity detection | `IVoiceActivityDetectorProvider` | family-specific runtime options |
 | End-of-turn detection | `IEndOfTurnDetectorProvider` | family-specific runtime options |
+| Decision | `IProviderClientFactory<IDecisionClient>` | `Clients.Decision` |
 
 ## Compose Provider Families
 
@@ -74,7 +75,7 @@ The key is shared. The family is selected by the config slot.
 
 | Provider key | Source-confirmed families | Notes |
 | --- | --- | --- |
-| `openai` | Chat, image generation, embeddings, hosted files, text to speech, speech to text, realtime | Chat/image/embedding/hosted-file families require the OpenAI provider package. Audio families require the OpenAI audio provider package. See [OpenAI And Azure OpenAI](../guides/providers/openai-and-azure-openai.md) and [OpenAI Audio](../guides/providers/openai-audio.md). |
+| `openai` | Chat, image generation, embeddings, hosted files, decision, text to speech, speech to text, realtime | Chat/image/embedding/hosted-file/decision families require the OpenAI provider package; decisions use OpenAI's experimental Decisions API. Audio families require the OpenAI audio provider package. See [OpenAI And Azure OpenAI](../guides/providers/openai-and-azure-openai.md) and [OpenAI Audio](../guides/providers/openai-audio.md). |
 | `azure-openai` | Chat, image generation, embeddings, hosted files | Traditional Azure OpenAI resource path. Model names are deployment names. See [OpenAI And Azure OpenAI](../guides/providers/openai-and-azure-openai.md). |
 | `azure-ai` | Chat | Azure AI Projects / Foundry path with OAuth-sensitive endpoint behavior. |
 | `elevenlabs` | Speech to text, text to speech | Realtime Scribe uses the speech-to-text streaming path; it is not the `Realtime` provider family. See [ElevenLabs Audio](../guides/providers/elevenlabs-audio.md). |
@@ -104,10 +105,12 @@ The key is shared. The family is selected by the config slot.
 | `groq` | Chat | Net10-only provider package. Chat uses Groq's OpenAI-compatible chat completions API and supports token streaming, function tools, and JSON object responses. See [Groq](../guides/providers/groq.md). |
 | `moonshot` | Chat | Net10-only provider package. Chat uses Moonshot/Kimi's OpenAI-compatible chat completions API and supports token streaming, function tools, JSON object responses, seed, and optional Kimi thinking fields. See [Moonshot](../guides/providers/moonshot.md). |
 | `replicate` | Image generation | Net10-only provider package. Exposes bounded Replicate model predictions that return image URLs through `IImageGenerator`; it does not register a general prediction/model-run family. See [Replicate](../guides/providers/replicate.md). |
-| `google-ai` | Chat | Chat provider package. |
+| `google-ai` | Chat, decision | Chat provider package. Decisions use the Gemini Decisions API, which also takes images, audio, video and documents. See [Google AI](../guides/providers/google-ai.md#decisions). |
 | `huggingface` | Chat | Chat provider package. |
 | `mistral` | Chat | Chat provider package. |
 | `bedrock` | Chat | Uses AWS SDK credential behavior. |
-| `ollama` | Chat | Local/server-backed chat provider. |
+| `ollama` | Chat, decision | Local/server-backed chat provider. Decisions use the System One protocol at `{endpoint}/v1/systemone`, for decision models the server serves. See [Ollama](../guides/providers/ollama.md). |
+| `openrouter` | Chat, decision | Decisions use OpenRouter's System One endpoint, `https://openrouter.ai/api/v1/systemone`, with the OpenRouter API key. |
+| `typesafe` | Decision | TypeSafe's Jev decision models over the System One protocol. Decision only: it has no chat family. See [TypeSafe (Jev)](../guides/providers/typesafe.md). |
 
 Do not assume a provider key supports every family. Choose the config slot for the client you need, then use a provider key that is registered for that family.

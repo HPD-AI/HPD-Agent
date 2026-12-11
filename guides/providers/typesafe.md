@@ -72,24 +72,24 @@ Jev answers over the System One protocol: each call is one `POST https://api.typ
 | `ChoiceDecisionQuestion` candidates | a `choice` question's `criteria`, by candidate id |
 | `ScoreDecisionQuestion` levels | a `score` question's `criteria`, in level order |
 | `DecisionOptions.ModelId` | `model`, else the configured `ModelName` |
-| `DecisionOptions.AdditionalProperties["temperature"]` | `temperature` |
+| image `DataContent` (PNG or JPEG) in `DecisionRequest.Contents` | an `assets` entry, whose placeholder stands in `state` where the image was, sent with `TypeSafe-Danger-Zone-Images: true` |
 | a `JsonObject` from `DecisionOptions.RawRepresentationFactory` | merged into the request body |
 
-A choice or score answer's native confidence is in `AdditionalProperties["confidence"]`, and a score answer's level labels in `AdditionalProperties["legend"]`, keyed by level id. A question Jev refuses, or leaves out, comes back as an `UnansweredDecisionAnswer`; a refusal's `Reason` is `DecisionUnansweredReason.Refusal`. Each call made inside a message turn reports a `ProviderOperationUsageEvent` of kind `ProviderOperationKind.Decision`.
+Jev has no temperature, seed or other sampling setting, and the client sends none. A choice or score answer's native confidence is in `AdditionalProperties["confidence"]`, and a score answer's level labels in `AdditionalProperties["legend"]`, keyed by level id. A question Jev refuses, or leaves out, comes back as an `UnansweredDecisionAnswer`; a refusal's `Reason` is `DecisionUnansweredReason.Refusal`. Each call made inside a message turn reports a `ProviderOperationUsageEvent` of kind `ProviderOperationKind.Decision`.
 
 ## Limits
 
-- Text only. Image content, or images in instructions or descriptions, is refused before the request is sent.
+- Images are PNG or JPEG data. Other image types, images given by URL or as hosted files, and images in instructions or descriptions are refused before the request is sent. TypeSafe also limits each image to 16 MiB and 280 to 1568 pixels a side, and a request to 32 MiB.
 - Every question needs instructions. A question without them is refused before the request is sent.
 - At most 255 candidates per choice question and 10 levels per score question, checked before the request is sent.
-- `jev-1.13` takes 32k tokens for the input plus the longest question; past that the API returns an error.
-- `jev-latest` moves with each release. Once you tune a threshold against its probabilities, pin the version you tuned (for example `jev-1.13.0`).
+- A request takes 64k tokens, and 32k for the input plus any one question; past that the API returns an error. Set `LongContext = true` on `TypeSafeProviderConfig` to send `TypeSafe-Danger-Zone-Long-Context: true`, which raises the limit to 262,144 tokens with a slower model.
+- `jev-latest` moves with each release. Once you tune a threshold against its probabilities, pin the version you tuned (for example `jev-1.14.0`). The response's `model` is the version that answered, in `DecisionResponse.ModelId`.
 
 A response whose probabilities leave out an option, do not sum to one within their rounding, or fall outside zero to one is an error rather than an answer.
 
 ## Other System One backends
 
-The same protocol is served by OpenRouter's decisions endpoint and by Ollama, so `Clients.Decision` with provider key `openrouter` or `ollama` sends the same requests to those servers. For another server that speaks System One, create the client yourself and give it to the agent as a client object:
+The same protocol is served by OpenRouter and by Ollama, so `Clients.Decision` with provider key `openrouter` or `ollama` sends the same requests to those servers. OpenRouter's go to its Decisions API, `https://openrouter.ai/api/alpha/decisions`, which serves every decision model it lists, takes images as `assets` the way TypeSafe does, and adds the response's `id`, `provider`, and usage `cost` and `is_byok`, which are in `DecisionResponse.AdditionalProperties` under those names. Ollama takes images, and WAV audio for audio models, in its `images` field, and at most 64 questions. Fields only one backend has, such as Ollama's `keep_alive` or OpenRouter's `provider` routing, `session_id`, `user` and `trace`, go in a `JsonObject` from `RawRepresentationFactory`. For another server that speaks System One, create the client yourself and give it to the agent as a client object:
 
 ```csharp
 var http = new HttpClient();
@@ -100,5 +100,7 @@ assistant.Clients.Decision = new DecisionClientConfig
         new SystemOneDecisionClient(http, new Uri("https://decisions.example.com"), "my-server", "clm-latest"))
 };
 ```
+
+The client sends text only unless you pass `media`: `SystemOneMedia.Assets` for TypeSafe's `assets`, or `SystemOneMedia.Images` for Ollama's `images`. `mediaHeaders` are sent only with requests that carry media, and `requestUri` sends requests to an address other than `{baseUri}/v1/systemone`.
 
 A borrowed client stays yours: dispose the `HttpClient` when you are done with it.

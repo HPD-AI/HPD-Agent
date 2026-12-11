@@ -110,7 +110,7 @@ The key is shared. The family is selected by the config slot.
 | `mistral` | Chat | Chat provider package. |
 | `bedrock` | Chat | Uses AWS SDK credential behavior. |
 | `ollama` | Chat, decision | Local/server-backed chat provider. Decisions use the System One protocol at `{endpoint}/v1/systemone`, for decision models the server serves. See [Ollama](../guides/providers/ollama.md). |
-| `openrouter` | Chat, decision | Decisions use OpenRouter's System One endpoint, `https://openrouter.ai/api/v1/systemone`, with the OpenRouter API key. |
+| `openrouter` | Chat, decision | Decisions use OpenRouter's Decisions API, `https://openrouter.ai/api/alpha/decisions`, in the System One format, with the OpenRouter API key. |
 | `typesafe` | Decision | TypeSafe's Jev decision models over the System One protocol. Decision only: it has no chat family. See [TypeSafe (Jev)](../guides/providers/typesafe.md). |
 
 Do not assume a provider key supports every family. Choose the config slot for the client you need, then use a provider key that is registered for that family.

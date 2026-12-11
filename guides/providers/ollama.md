@@ -118,7 +118,7 @@ assistant.Clients.Decision = new DecisionClientConfig
 };
 ```
 
-`ModelName` is required. Requests and answers map to Microsoft.Extensions.AI as described for [TypeSafe (Jev)](typesafe.md#how-requests-are-sent): text only, and every question needs instructions. Ollama does not publish fixed limits, so a request over the model's limits is refused by the server.
+`ModelName` is required. Requests and answers map to Microsoft.Extensions.AI as described for [TypeSafe (Jev)](typesafe.md#how-requests-are-sent): every question needs instructions. Image `DataContent`, and WAV audio for audio models, is sent in the request's `images` field and shared by every question; a vision or audio model is needed. At most 64 questions are sent, 255 choice candidates and 10 score levels, checked before the request is sent; the model's context and Ollama's request size limits are checked by the server. To set `keep_alive` for a decision call, return `new JsonObject { ["keep_alive"] = "10m" }` from `DecisionOptions.RawRepresentationFactory`.
 
 ## Caveats
 

@@ -42,7 +42,7 @@ The family resolves like the others: the run's `Clients.Decision`, then the agen
 
 ## System One providers
 
-TypeSafe's Jev, OpenRouter's decisions endpoint, Ollama and self-hosted decision models answer one wire format, `POST /v1/systemone`. HPD's `SystemOneDecisionClient` speaks it as a plain Microsoft.Extensions.AI `IDecisionClient`, and the `typesafe`, `openrouter` and `ollama` providers create it:
+TypeSafe's Jev, OpenRouter, Ollama, DigitalOcean and self-hosted decision models answer one wire format, `POST /v1/systemone` (OpenRouter's Decisions API, `/api/alpha/decisions`, takes the same body). HPD's `SystemOneDecisionClient` speaks it as a plain Microsoft.Extensions.AI `IDecisionClient`, and the `typesafe`, `openrouter` and `ollama` providers create it:
 
 ```csharp
 var assistant = new AgentConfig()
@@ -50,7 +50,7 @@ var assistant = new AgentConfig()
     .WithTypeSafe(model: "jev-latest");   // TYPESAFE_API_KEY
 ```
 
-For `openrouter` or `ollama`, set `Clients.Decision` with that provider and a `ModelName`. The client sends text only and needs instructions on every question, refusing anything else before a request is sent. It checks Jev's limits (255 candidates, 10 score levels) the same way. A refused question comes back as an `UnansweredDecisionAnswer` whose `Reason` is `Refusal`. A response whose probabilities leave out an option, do not sum to one within their rounding, or fall outside zero to one is an `InvalidOperationException`. See [TypeSafe (Jev)](../guides/providers/typesafe.md) for the full mapping.
+For `openrouter` or `ollama`, set `Clients.Decision` with that provider and a `ModelName`. Images go as each backend takes them: TypeSafe and OpenRouter `assets` (PNG or JPEG), with TypeSafe's images header; Ollama `images`, which also take WAV audio. Every question needs instructions, and media by URL is refused, before a request is sent. Jev's limits (255 candidates, 10 score levels) and Ollama's (64 questions as well) are checked the same way. `TypeSafeProviderConfig.LongContext` turns on Jev's 262k-token mode. OpenRouter's response `id`, `provider` and `cost` are in `DecisionResponse.AdditionalProperties`. A refused question comes back as an `UnansweredDecisionAnswer` whose `Reason` is `Refusal`. A response whose probabilities leave out an option, do not sum to one within their rounding, or fall outside zero to one is an `InvalidOperationException`. See [TypeSafe (Jev)](../guides/providers/typesafe.md) for the full mapping.
 
 ## Google
 

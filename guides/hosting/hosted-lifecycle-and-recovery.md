@@ -49,7 +49,7 @@ Example:
     "threadExecutionId": "execution-123",
     "agentId": "assistant",
     "sessionId": "session-1",
-    "threadId": "main",
+    "threadId": "3b9d0c7e5a2f4e1b8c6d9a0f1e2b3c4d",
     "status": "active"
   },
   "pendingRequests": []
@@ -76,7 +76,7 @@ The stream sends committed catch-up events and then waits for new commits on the
 ```text
 id: 18
 event: agent-event
-data: {"event":{"version":"1.0","type":"TEXT_DELTA","threadSequenceNumber":18,"text":"hello","messageId":"message-1"},"route":{"origin":{"sessionId":"session-1","threadId":"main"},"path":[{"sessionId":"session-1","threadId":"main"}],"threadExecutionId":"execution-123"}}
+data: {"event":{"version":"1.0","type":"TEXT_DELTA","threadSequenceNumber":18,"text":"hello","messageId":"message-1"},"route":{"origin":{"sessionId":"session-1","threadId": "3b9d0c7e5a2f4e1b8c6d9a0f1e2b3c4d"},"path":[{"sessionId":"session-1","threadId": "3b9d0c7e5a2f4e1b8c6d9a0f1e2b3c4d"}],"threadExecutionId":"execution-123"}}
 
 ```
 

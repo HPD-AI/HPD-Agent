@@ -57,11 +57,16 @@ should map `MapAuthorizedHPDClientToolProviderConnection(...)` instead.
 | `DELETE` | `/sessions/{sessionId}` | none | `204` | `404`, `400` |
 
 `CreateSessionRequest` has optional `sessionId` and metadata. Missing session ids are generated.
-Creating a session through the hosted API creates a thread named `main`. Threads are not bound to
-an agent: each input route names the agent that runs it.
+Creating a session through the hosted API also creates its first thread, with a generated id.
+`SessionDto` carries it as `firstThreadId`, so the `201` response of `POST /sessions` names the
+thread to send input to. Routes still name the thread in the path. Threads are not bound to an
+agent: each input route names the agent that runs it.
 
-The initial thread is a convenience default. It is not protected and can be deleted. A session
-can remain valid with zero threads after its last thread is deleted.
+`firstThreadId` is set once and never changes. The first thread is not protected and can be
+deleted; `firstThreadId` then names a thread that no longer exists, and in-process callers that
+omit the thread get `AmbiguousThreadException`. It is `null` for a session stored without a first
+thread, such as one stored before the field existed. A session can remain valid with zero threads
+after its last thread is deleted.
 
 `SearchSessionsRequest` filters by exact stringified metadata value and supports offset and limit. `UpdateSessionRequest` merges metadata and removes keys whose values are null.
 
@@ -80,7 +85,7 @@ can remain valid with zero threads after its last thread is deleted.
 `ForkThreadRequest` has `newThreadId`, `fromMessageId`, optional display metadata, tags, metadata, and an optional polymorphic `compaction` override. The override may inherit configured fork compaction, disable it, or apply an explicit `CompactionSpecification`. Its `agentId` names the agent whose fork defaults apply; omitted, the default agent's apply, and a runtime without a default agent returns `400 AgentIdRequired`.
 
 `fromMessageId` is optional. A string forks through that committed message; `null` creates a root
-fork before any messages. `main` is deletable like any other thread. Deleting a thread with
+fork before any messages. The first thread is deletable like any other thread. Deleting a thread with
 children returns a validation error unless `recursive=true`, and recursive deletion also requires
 server configuration that allows it.
 

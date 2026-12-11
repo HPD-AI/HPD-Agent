@@ -126,13 +126,16 @@ using var text = runtime.Subscribe<TextDeltaEvent>(evt => Console.Write(evt.Text
 
 // pull: forward at your own pace (SSE, WebSocket, a bot)
 await using var events = runtime.Subscribe<AgentEvent>(
-    new ThreadKey(sessionId, "main"),
+    chat.Key,
     AgentEventHierarchy.ThreadAndDescendants);
 await foreach (var evt in events)
     await socket.SendAsync(evt);
 ```
 
 Both shapes take the same scope: all of the runtime's own events, one exact thread, or a thread hierarchy.
+A `ThreadHandle` such as `chat` has the push shape already scoped to its thread:
+`chat.Subscribe<TextDeltaEvent>(...)` sees only that thread's events, and
+`chat.Subscribe<TEvent>(AgentEventHierarchy.ThreadAndDescendants, handler)` adds the threads beneath it.
 The inbox is subscribed when `Subscribe` returns, so nothing emitted before your first read is
 lost. Its policy decides what happens when you fall behind: `EventInboxOptions.Deterministic()`
 (the default shape) makes the agent wait, `LatestOnly()` keeps only the newest event, and

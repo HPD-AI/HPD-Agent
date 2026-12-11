@@ -34,15 +34,14 @@ await using var runtime = await new AgentRuntimeBuilder()
     .BuildAsync();
 
 var sessionId = "getting-started-persistence";
-if (await runtime.SessionStore.LoadSessionAsync(sessionId) is null)
-    await runtime.CreateSessionAsync(sessionId);
+var chat = await runtime.SessionStore.LoadSessionAsync(sessionId) is null
+    ? await runtime.CreateSessionAsync(sessionId)
+    : await runtime.OpenSessionAsync(sessionId);
 
-var result = await runtime.RunAsync(
-    "Remember that my workspace name is Northstar.",
-    sessionId);
+var result = await chat.RunAsync("Remember that my workspace name is Northstar.");
 
 Console.WriteLine(result.Text);
-Console.WriteLine($"Saved session: {sessionId}");
+Console.WriteLine($"Saved session: {chat.SessionId}");
 ```
 
 Run it:
@@ -67,15 +66,15 @@ You should see files under `.hpd-data/sessions`. `.hpd-data/agents` stays empty 
 
 The session store saves session metadata and canonical thread journals. Messages, thread metadata, run lifecycle, and thread-scoped middleware state are projected from committed events. Explicitly configuring a session store enables canonical commit before hosted or replayable publication.
 
-`CreateSessionAsync(...)` returns the new session ID and creates the default `main` thread. It throws when the session already exists, so the sample creates the session only on the first run and continues it on later runs.
+`CreateSessionAsync(...)` creates the session and its first thread and returns a handle on that thread. It throws when the session already exists, so the sample creates the session only on the first run. On later runs, `OpenSessionAsync(sessionId)` returns a handle on the same first thread, and the conversation continues where it stopped. Store the session id, or `chat.Key`, not the handle: a handle is not serializable.
 
 `runtime.SessionStore` is the store the runtime runs against, the configured one or the in-memory store it owns. Read, search, and update session and thread data through its extensions:
 
 ```csharp
 var store = runtime.SessionStore;
 var recent = await store.SearchSessionsAsync(new SessionSearch { Metadata = { ["user"] = "u-123" }, Take = 20 });
-await store.UpdateSessionAsync(sessionId, new Dictionary<string, object?> { ["title"] = "Q3 analysis" });
-await store.UpdateThreadAsync(sessionId, "main", name: "Analysis", tags: ["keep"]);
+await store.UpdateSessionAsync(chat.SessionId, new Dictionary<string, object?> { ["title"] = "Q3 analysis" });
+await store.UpdateThreadAsync(chat.SessionId, chat.ThreadId, name: "Analysis", tags: ["keep"]);
 ```
 
 Search returns the most recently active sessions first. A `null` metadata value removes that key. Deleting and forking go through the runtime (`DeleteSessionAsync`, `DeleteThreadAsync`, `ForkThreadAsync`) because they check for active executions.
@@ -92,10 +91,7 @@ if (await runtime.Agents.GetAsync("reviewer") is null)
         .WithInstructions("Review the previous answer for accuracy and tone."));
 }
 
-var review = await runtime.RunAsync(
-    "Review your last answer.",
-    sessionId,
-    agentId: "reviewer");
+var review = await chat.RunAsync("Review your last answer.", agentId: "reviewer");
 ```
 
 `CreateAsync(...)` validates the definition and refuses one with process-local parts, such as a chat client instance or a native function, because those cannot be serialized. A stored id cannot reuse a code agent's id.

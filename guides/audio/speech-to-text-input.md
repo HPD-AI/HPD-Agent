@@ -13,11 +13,10 @@ using Microsoft.Extensions.AI;
 var audio = AudioContent.Mp3(await File.ReadAllBytesAsync("note.mp3"));
 audio.Name = "note.mp3";
 
-await runtime.RunAsync(new UserMessagesInputEvent
+var chat = await runtime.CreateSessionAsync();
+await chat.RunAsync(new UserMessagesInputEvent
 {
-    Messages = [new ChatMessage(ChatRole.User, [new TextContent("What does this say?"), audio])],
-    SessionId = "session-1",
-    ThreadId = "main"
+    Messages = [new ChatMessage(ChatRole.User, [new TextContent("What does this say?"), audio])]
 });
 ```
 

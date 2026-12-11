@@ -59,7 +59,7 @@ try {
 }
 ```
 
-Session creation returns the initial `main` thread. Reopen a saved thread with
+`sessions.create()` returns `{ session, thread }`: the session and its first thread, whose id is the session's `firstThreadId`. Reopen a saved thread with
 `(await client.sessions.get(sessionId)).threads.get(threadId)`. Threads are not bound to an
 agent. A call's `agentId` option picks the agent for that call; otherwise the handle's agent
 runs it. Set the handle's agent with the `agentId` option on `sessions.create` or with

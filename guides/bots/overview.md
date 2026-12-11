@@ -56,7 +56,7 @@ Every bot config derives from `BotChannelConfig`:
 | `WhenBusy` | What a message does while a turn runs. Null uses the agent's own setting, which is `Join` by default. |
 | `IdleTimeout` | A conversation with nothing running closes its channel after this long (15 minutes) and reopens on its next message. |
 
-With neither `Binding` nor `Route`, the runtime's default agent answers on thread `main`. These map onto `ChannelOptions`; see [Choose Who Answers](../channels/overview.md#choose-who-answers).
+With neither `Binding` nor `Route`, the runtime's default agent answers on the conversation session's first thread. These map onto `ChannelOptions`; see [Choose Who Answers](../channels/overview.md#choose-who-answers).
 
 ## Messages While A Turn Runs
 

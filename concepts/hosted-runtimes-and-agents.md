@@ -18,7 +18,7 @@ ASP.NET application
     ├── agent: researcher (stored)
     ├── agent: writer (stored)
     └── session: workspace-42
-        ├── thread: main
+        ├── thread: 3b9d0c7e… (first thread)
         └── thread: alternative-review
 ```
 

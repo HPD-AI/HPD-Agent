@@ -48,6 +48,16 @@ DraftAndReview workflow
 
 That projection is a client responsibility. HPD gives you the event families and correlation fields; your app decides whether to render a transcript, timeline, trace tree, approval queue, or debug log.
 
+## Ids You'll Meet
+
+Events and runtime APIs carry many ids. Most code needs only a few of them.
+
+| Group | Ids | Use them for |
+| --- | --- | --- |
+| Everyday | `SessionId`, `ThreadId`, `MessageId`, `CallId`, `RequestId` | Addressing a conversation and its threads, grouping a message's output, following a tool call, answering a request. A `ThreadHandle` carries the first two for you as its `Key`. |
+| UI and host | `ThreadExecutionId`, `ClientInputId`, the stream cursor (`ThreadSequenceNumber`, `after=` on hosted event routes), `MessageTurnId` | Cancelling or waiting for one execution, making a resend safe, resuming a stream without gaps, grouping a turn's events. |
+| Diagnostic | Everything else, such as `TraceId`, `SpanId`, `ParentSpanId`, and invocation and fork ids | Traces, logs, and debugging views. Read them when a tool asks for them; ordinary rendering and routing do not need them. |
+
 ## Correlation Fields
 
 Use these fields to build projections:

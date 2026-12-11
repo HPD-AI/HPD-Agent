@@ -102,13 +102,14 @@ curl -X POST http://localhost:5000/hpd/sessions \
   -d '{}'
 ```
 
-Copy the returned session `id`, then list its threads:
+The response is the session. Copy its `id` as the session id and its `firstThreadId` as the thread
+id: creating a session also creates its first thread. You can list the session's threads with:
 
 ```bash
 curl http://localhost:5000/hpd/sessions/{sessionId}/threads
 ```
 
-Copy the thread `id` from the returned `main` thread and submit a message. The input names no
+Submit a message to the first thread. The input names no
 agent, so the runtime's default agent, `assistant`, answers; add `"agentId"` to the body
 to run another agent of the runtime:
 

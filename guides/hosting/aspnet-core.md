@@ -376,6 +376,12 @@ Runtime routes name the thread:
 /sessions/{sessionId}/threads/{threadId}/...
 ```
 
+`POST /sessions` creates the session and its first thread, and returns a `SessionDto` whose
+`firstThreadId` names that thread, so a client can send its first input without listing threads.
+Every route still names the thread in its path. `firstThreadId` never changes; once that thread is
+deleted, clients pick another thread from `GET /sessions/{sessionId}/threads`. See
+[Hosted Endpoints](../../reference/hosted-endpoints.md#sessions).
+
 That scope is used by HTTP input, state, cancellation, resumable SSE, thread executions, and the bidirectional response route. Input names the agent that runs it in its body. TUI hosted runtimes and bot adapters should map their UI or platform identity into the same runtime scope before sending input or responses.
 
 Each thread has one active execution at a time, owned through the session store's execution

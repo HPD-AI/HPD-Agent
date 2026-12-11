@@ -41,8 +41,8 @@ await using var runtime = await new AgentRuntimeBuilder()
     .AddAgent("todo-agent", todoAgent)
     .BuildAsync();
 
-var sessionId = await runtime.CreateSessionAsync();
-var result = await runtime.RunAsync("List the open TODOs.", sessionId);
+var chat = await runtime.CreateSessionAsync();
+var result = await chat.RunAsync("List the open TODOs.");
 ```
 
 `WithOpenApi(...)` adds an OpenAPI capability source to the agent's definition.

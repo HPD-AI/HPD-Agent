@@ -43,8 +43,9 @@ await using var runtime = await new AgentRuntimeBuilder()
     .AddAgent("planner", planner)
     .BuildAsync();
 
-var review = await runtime.RunAsync("Review the change in PR 42.");
-await runtime.RunAsync("Plan the release.", sessionId: review.SessionId, agentId: "planner");
+var review = await runtime.CreateSessionAsync();
+await review.RunAsync("Review the change in PR 42.");
+await review.RunAsync("Plan the release.", agentId: "planner");
 ```
 
 The settings divide by owner:

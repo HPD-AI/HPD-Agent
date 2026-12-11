@@ -246,16 +246,18 @@ Arguments
 For an ordinary approve/deny prompt, answer the request directly:
 
 ```csharp
-using var permissionRequests = runtime.Subscribe<PermissionRequestEvent>(async ValueTask (request) =>
-{
-    await runtime.RunAsync(new RespondInputEvent
-    {
-        Response = request.Answer(approved: true)
-    });
-});
+var chat = await runtime.CreateSessionAsync();
 
-var result = await runtime.RunAsync("Run the command pwd.");
+using var approvals = chat.Subscribe<PermissionRequestEvent>(
+    async ValueTask (request) => await chat.RespondAsync(request.Answer(approved: true)));
+
+var result = await chat.RunAsync("Run the command pwd.");
 ```
+
+`chat.Subscribe(...)` sees only that thread's requests. To also answer requests that
+subagents raise on their own threads, subscribe with
+`AgentEventHierarchy.ThreadAndDescendants`; `chat.RespondAsync(...)` routes each answer
+by its `RequestId`, so a subagent's request can be answered through the parent's handle.
 
 `request.Answer(approved, reason)` copies the request's `RequestId` and `SourceName`
 and picks the request's `allow_once` or `deny_once` choice. It needs both choices

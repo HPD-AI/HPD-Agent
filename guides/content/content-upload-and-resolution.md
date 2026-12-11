@@ -27,7 +27,9 @@ var image = new DataContent(await File.ReadAllBytesAsync("diagram.png"), "image/
     Name = "diagram.png"
 };
 
-await runtime.RunAsync(new UserMessagesInputEvent
+var chat = await runtime.CreateSessionAsync("session-1");
+
+await chat.RunAsync(new UserMessagesInputEvent
 {
     Messages =
     [
@@ -36,9 +38,7 @@ await runtime.RunAsync(new UserMessagesInputEvent
             new TextContent("Describe this diagram."),
             image
         ])
-    ],
-    SessionId = "session-1",
-    ThreadId = "main"
+    ]
 });
 ```
 
@@ -97,7 +97,7 @@ Local content-store upload and reference resolution are scoped to the active thr
 sessionId + threadId
 ```
 
-Normal `RunAsync(..., sessionId: ...)` execution supplies that context through the active thread. When you construct `UserMessagesInputEvent` directly, include both `SessionId` and `ThreadId` so upload and resolution use the same durable scope.
+A run through a thread handle, such as `chat.RunAsync(...)` above, fills both into the input. When you pass a `UserMessagesInputEvent` to `runtime.RunAsync(...)` directly, include both `SessionId` and `ThreadId` so upload and resolution use the same durable scope.
 
 Sibling threads do not automatically resolve each other's local content references. Forking and replay should preserve the thread path that owns the content reference.
 
@@ -106,7 +106,7 @@ Sibling threads do not automatically resolve each other's local content referenc
 `runtime.Content` stores, lists, downloads, and deletes files in a thread's scope of the runtime's content store, outside a run. Files uploaded this way are user content, the same as bytes uploaded from a message.
 
 ```csharp
-var thread = new ThreadKey(sessionId, "main");
+var thread = chat.Key;
 
 await using var file = File.OpenRead("notes.txt");
 var info = await runtime.Content.UploadAsync(thread, file, "notes.txt", "text/plain");

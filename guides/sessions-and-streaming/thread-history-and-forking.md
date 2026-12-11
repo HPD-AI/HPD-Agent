@@ -15,23 +15,17 @@ There are two public ways to work with threads:
 Use direct APIs when your application owns the `AgentRuntime`:
 
 ```csharp
-var sessionId = await runtime.CreateSessionAsync("review-session");
+var chat = await runtime.CreateSessionAsync("review-session");
 
-await runtime.RunAsync(
-    "Draft the first answer.",
-    sessionId: sessionId,
-    threadId: "main");
+await chat.RunAsync("Draft the first answer.");
 
-var fork = await runtime.ForkThreadAsync(
-    sessionId,
-    sourceThreadId: "main",
-    newThreadId: "short-answer",
+var shortAnswer = await chat.ForkAsync(
+    "short-answer",
     fromMessageId: messageId,
     new ThreadForkOptions { Name = "Short answer", Tags = ["draft"] });
-var forkId = fork.Target.ThreadId;
 
-await runtime.CreateThreadAsync(
-    sessionId,
+var notes = await runtime.CreateThreadAsync(
+    chat.SessionId,
     threadId: "notes",
     name: "Notes",
     description: "Scratch thread",
@@ -39,20 +33,34 @@ await runtime.CreateThreadAsync(
     metadata: new Dictionary<string, object?> { ["owner"] = "u-1" });
 
 // A thread can sit beneath another; observers see it there, live and after a restart.
-await runtime.CreateThreadAsync(sessionId, threadId: "research", parent: new ThreadKey(sessionId, "main"));
+var research = await chat.CreateChildAsync("research");
 ```
 
-Direct APIs use the runtime's in-memory session store unless `AgentRuntimeBuilder` configures another. `CreateSessionAsync(...)` creates an initial
-thread named `main` for convenience. `CreateThreadAsync(...)` and `ForkThreadAsync(...)` write the name,
+Direct APIs use the runtime's in-memory session store unless `AgentRuntimeBuilder` configures another. `CreateSessionAsync(...)` creates the session and
+its first thread, with a generated id, and returns a `ThreadHandle` on it. `CreateThreadAsync(...)`,
+`ForkAsync(...)` and `CreateChildAsync(...)` return handles on the threads they create; `CreateChildAsync(...)`
+is `CreateThreadAsync(...)` with this thread as `parent`. `CreateThreadAsync(...)` and `ForkThreadAsync(...)` write the name,
 description, tags, and metadata with the new thread, so it is never visible without them.
 `CreateThreadAsync(...)` throws `ThreadExistsException` when the session already has that thread id, and
 `SessionNotFoundException` when the session or the `parent` thread does not exist. The parent is stored with the thread, as subagent threads store theirs; workflows put a run's thread beneath the thread that started it and node threads beneath the run's thread. Retrying a fork with the same
 `ThreadForkOptions.ForkId` returns the same fork; retrying it with a different name, description, tags,
-metadata, or compaction throws `thread_fork_operation_payload_conflict`. When `RunAsync(...)` omits `threadId`, the run goes to `main`, which is created
-if the session has no threads yet. A session whose `main` thread was deleted has no default, so
-omitting the id throws `AmbiguousThreadException`. `ForkThreadAsync(...)` returns a `ThreadForkResult`; use
-`fork.Target.ThreadId` for the new thread id. It can also accept
-`ThreadForkOptions` for programmatic fork behavior such as fork compaction.
+metadata, or compaction throws `thread_fork_operation_payload_conflict`. `ForkAsync(...)` forks the whole thread
+when `fromMessageId` is omitted and generates the new id when `newThreadId` is omitted. To read the fork's
+`ForkId`, status or boundary, call `runtime.ForkThreadAsync(...)`, which returns a `ThreadForkResult`; use
+`fork.Target.ThreadId` for the new thread id. Both accept `ThreadForkOptions` for programmatic fork behavior
+such as fork compaction.
+
+### The First Thread
+
+A session records the thread it was created with as `Session.FirstThreadId`. It is set once and never
+changes. A run, a channel input, or `OpenSessionAsync(sessionId)` that names the session but no thread uses
+the first thread, however many forks or subagent threads the session has since gained.
+
+The first thread is not protected. Once it is deleted, omitting the thread throws
+`AmbiguousThreadException`, which lists the session's remaining threads; nothing picks a replacement, so
+name the thread with `runtime.Thread(sessionId, threadId)`. A session created directly through
+`ISessionStore.CreateSessionAsync(...)`, without a thread, gets its first thread on its first run.
+Sessions stored before `FirstThreadId` existed have none and must name their thread.
 
 ## Branch Navigation
 
@@ -126,9 +134,10 @@ Use thread metadata for UI labels, filters, annotations, and runtime hints that 
 
 ## Delete Threads
 
-`main` is not protected. It can be deleted when it has no children and no conflicting thread
-operation. Deleting the last thread leaves the session intact with zero threads. The next
-in-process run that omits a thread ID creates a fresh `main` thread.
+The first thread is not protected. It can be deleted, like any thread, when it has no children
+and no conflicting thread operation; after that, a run must name its thread (see
+[The First Thread](#the-first-thread)). Deleting the last thread leaves the session intact with
+zero threads. `handle.DeleteAsync(recursive)` deletes the handle's thread.
 
 `DeleteThreadAsync` throws `ThreadHasChildrenException`, with the `ChildThreadIds`, when the
 thread has forks and `recursive` is false. It throws `ThreadExecutionActiveException`, with the

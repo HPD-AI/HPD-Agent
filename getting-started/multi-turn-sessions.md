@@ -2,7 +2,7 @@
 
 A session gives the agent conversation state scoped to one workspace or conversation. It survives process restarts when you configure a durable session store. Use a session when the next turn should remember earlier turns.
 
-Continue in the same `HpdAgentQuickstart` folder from [Hello Agent](hello-agent.md). This page adds `CreateSessionAsync(...)` and passes the returned session ID and the default `main` thread to each run.
+Continue in the same `HpdAgentQuickstart` folder from [Hello Agent](hello-agent.md). This page adds `CreateSessionAsync(...)` and runs each turn through the thread handle it returns.
 
 ## Add Program.cs
 
@@ -18,17 +18,13 @@ await using var runtime = await new AgentRuntimeBuilder()
     .AddAgent("assistant", assistant)
     .BuildAsync();
 
-var sessionId = await runtime.CreateSessionAsync("getting-started-chat");
+var chat = await runtime.CreateSessionAsync("getting-started-chat");
 
-var first = await runtime.RunAsync(
-    "My project is called Atlas. Remember that.",
-    sessionId);
+var first = await chat.RunAsync("My project is called Atlas. Remember that.");
 
 Console.WriteLine(first.Text);
 
-var second = await runtime.RunAsync(
-    "What is my project called?",
-    sessionId);
+var second = await chat.RunAsync("What is my project called?");
 
 Console.WriteLine(second.Text);
 ```
@@ -45,11 +41,11 @@ The second answer should identify the project name as `Atlas`.
 
 ## What Happens
 
-`CreateSessionAsync(...)` returns the created session ID and also creates the default thread named `main`.
+`CreateSessionAsync(...)` creates the session and its first thread, and returns a `ThreadHandle` for that thread. `chat.SessionId` is the session's id; the first thread gets a generated id, `chat.ThreadId`.
 
 The first `RunAsync(...)` writes a user turn and assistant turn into that thread.
 
-The second `RunAsync(...)` runs against the same `sessionId`. With no thread named, a run goes to `main`, so the model receives the previous thread history. Pass a `threadId` only when the session has more than one conversation path; [Threads](threads.md) shows that.
+The second `RunAsync(...)` runs on the same thread, so the model receives the previous thread history. A handle holds no state of its own: it is the thread's address and the runtime that runs it. Store `chat.SessionId` (or `chat.Key`) to come back later; [Save Sessions And State](persistence.md) shows that, and [Threads](threads.md) shows a second conversation path.
 
 Use this shape for chat apps, command loops, hosted assistants, and any flow where the user expects context to carry forward.
 
@@ -67,9 +63,7 @@ The default in-memory session store keeps sessions in the current process. Add p
 
 ## Common Mistakes
 
-If the agent forgets the first turn, make sure both `RunAsync(...)` calls pass the same `sessionId`.
-
-If you only pass a session id sometimes, the conversation can split across different history paths. Keep session and thread handling consistent.
+If the agent forgets the first turn, make sure both turns run through the same handle, not `runtime.RunAsync(...)` without a session, which starts a new session each time.
 
 ## Sessions And Threads
 
@@ -77,7 +71,7 @@ A session is the conversation container.
 
 A thread is one path through that conversation.
 
-Most apps start with one session and one main thread. Threads become useful when you want alternatives, drafts, retries, subagent work, or user-visible forks.
+Most apps start with one session and its first thread. Threads become useful when you want alternatives, drafts, retries, subagent work, or user-visible forks.
 
 ## Next
 

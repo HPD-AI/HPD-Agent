@@ -56,10 +56,8 @@ await using var runtime = await new AgentRuntimeBuilder()
     .AddAgent("assistant", assistant)
     .BuildAsync();
 
-var sessionId = await runtime.CreateSessionAsync();
-var result = await runtime.RunAsync(
-    "List the files available through MCP.",
-    sessionId);
+var chat = await runtime.CreateSessionAsync();
+var result = await chat.RunAsync("List the files available through MCP.");
 ```
 
 `WithMcp(...)` adds the manifest as an MCP capability source on the agent's

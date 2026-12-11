@@ -100,7 +100,8 @@ On a [realtime model](#on-a-realtime-model) the caller answers by voice too, on 
 The reply is synthesized with the agent's text-to-speech client and kept in the session's content store: WAV for raw audio, or the provider's own format (such as MP3). A stored `SpeechOutputArtifactCapturedEvent` names the message, the content ID, the media type and the duration; read the audio with the content store. The message keeps only its text, so the model never reads the audio back. If synthesis fails, a `SpeechOutputFailedEvent` is sent and the reply stays text.
 
 ```csharp
-await runtime.RunAsync("Read me today's agenda", sessionId, "main",
+var chat = await runtime.OpenSessionAsync(sessionId);
+await chat.RunAsync("Read me today's agenda",
     runConfig: new AgentRunConfig { Voice = new VoiceRunConfig { ReadAloud = ReadAloudMode.Always } });
 ```
 
@@ -130,7 +131,7 @@ await using var runtime = await new AgentRuntimeBuilder()
 
 | Option | Default | Meaning |
 | --- | --- | --- |
-| `Binding` | the default agent, thread `main` | Who answers. |
+| `Binding` | the default agent, on the session's first thread | Who answers. |
 | `Route` | none | Chooses who answers the call, by lookup. It runs once when the call opens, with no input. |
 | `Session` | a new session | The session of a caller's first call. |
 | `WhenBusy` | `Interrupt` | What the caller's speech does while the agent is still answering. |
@@ -203,7 +204,7 @@ A call can join a thread your application already owns, such as a chat the user 
 
 ```csharp
 // Your own call host, or any route: the handler names the thread.
-await runtime.AnswerCallAsync(call, new ThreadKey(sessionId, "main"), agentId: "support", cancellationToken);
+await runtime.AnswerCallAsync(call, new ThreadKey(sessionId, threadId), agentId: "support", cancellationToken);
 ```
 
 The call gets a channel of its own, keyed `("call", callId)` and attached to the thread, and the key is not kept after the call. The agent you name answers every turn of the call. With no agent, the call's agent is chosen once, when the call opens, as for any call: `VoiceOptions.Route` (its context has the call's key and the thread as scope), else `VoiceOptions.Binding`, else the default agent.

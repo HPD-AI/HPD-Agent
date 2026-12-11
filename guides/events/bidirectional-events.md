@@ -67,6 +67,19 @@ using var permissions = runtime.Subscribe<PermissionRequestEvent>(
 await runtime.RunAsync("Clean up temporary files.");
 ```
 
+A `ThreadHandle` does the same for one thread. Its `Subscribe` sees that thread's requests, and `RespondAsync` sends the response:
+
+```csharp
+var chat = await runtime.CreateSessionAsync();
+
+using var approvals = chat.Subscribe<PermissionRequestEvent>(
+    async ValueTask (request) => await chat.RespondAsync(request.Answer(approved: true)));
+
+await chat.RunAsync("Clean up temporary files.");
+```
+
+`RespondAsync` routes the response by its `RequestId`, not by the handle's thread, so a request a subagent raised on its own thread can be answered through its caller's handle.
+
 The run returns `AgentInputResult.Responded`. A response that arrives late, after the waiter is gone, is reported rather than thrown:
 
 ```csharp

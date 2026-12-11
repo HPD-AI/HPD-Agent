@@ -43,7 +43,9 @@ await using var runtime = await new AgentRuntimeBuilder()
     .AddAgent("assistant", assistant)
     .BuildAsync();
 
-await runtime.RunAsync(new UserMessagesInputEvent
+var chat = await runtime.CreateSessionAsync("document-session");
+
+await chat.RunAsync(new UserMessagesInputEvent
 {
     Messages =
     [
@@ -53,9 +55,7 @@ await runtime.RunAsync(new UserMessagesInputEvent
                 $"Summarize this report.\n\n{extraction.ExtractedText}"),
             document
         ])
-    ],
-    SessionId = "document-session",
-    ThreadId = "main"
+    ]
 });
 ```
 

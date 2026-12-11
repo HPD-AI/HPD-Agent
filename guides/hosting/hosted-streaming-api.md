@@ -113,7 +113,7 @@ The response is `ThreadContextUsage`:
 ```json
 {
   "sessionId": "session-1",
-  "threadId": "main",
+  "threadId": "3b9d0c7e5a2f4e1b8c6d9a0f1e2b3c4d",
   "providerKey": "openai",
   "modelId": "gpt-4.1",
   "contextWindow": 128000,
@@ -167,7 +167,7 @@ The same stream catches up every committed event after the cursor and then remai
 ```text
 id: 43
 event: agent-event
-data: {"event":{"version":"1.0","type":"TEXT_DELTA","threadSequenceNumber":43,"text":"hello","messageId":"message-1"},"route":{"origin":{"sessionId":"session-1","threadId":"main"},"path":[{"sessionId":"session-1","threadId":"main"}],"threadExecutionId":"execution-123"}}
+data: {"event":{"version":"1.0","type":"TEXT_DELTA","threadSequenceNumber":43,"text":"hello","messageId":"message-1"},"route":{"origin":{"sessionId":"session-1","threadId": "3b9d0c7e5a2f4e1b8c6d9a0f1e2b3c4d"},"path":[{"sessionId":"session-1","threadId": "3b9d0c7e5a2f4e1b8c6d9a0f1e2b3c4d"}],"threadExecutionId":"execution-123"}}
 ```
 
 Historical catch-up uses `agent-event`; live deliveries use `live-agent-event`. In both cases the data is the delivery envelope: read `event` as the domain event and `route` as its immutable origin/path attribution.

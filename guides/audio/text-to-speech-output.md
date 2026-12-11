@@ -23,7 +23,8 @@ await using var runtime = await new AgentRuntimeBuilder()
 A run can turn it on for one reply:
 
 ```csharp
-await runtime.RunAsync("Read me today's agenda", sessionId, "main",
+var chat = await runtime.OpenSessionAsync(sessionId);
+await chat.RunAsync("Read me today's agenda",
     runConfig: new AgentRunConfig { Voice = new VoiceRunConfig { ReadAloud = ReadAloudMode.Always } });
 ```
 

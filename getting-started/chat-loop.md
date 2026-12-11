@@ -18,10 +18,10 @@ await using var runtime = await new AgentRuntimeBuilder()
     .AddAgent("assistant", assistant)
     .BuildAsync();
 
-var sessionId = await runtime.CreateSessionAsync("getting-started-chat-loop");
+var chat = await runtime.CreateSessionAsync("getting-started-chat-loop");
 
-using var output = runtime.Subscribe<TextDeltaEvent>(evt => Console.Write(evt.Text));
-using var finished = runtime.Subscribe<MessageTurnFinishedEvent>(_ => Console.WriteLine());
+using var output = chat.Subscribe<TextDeltaEvent>(evt => Console.Write(evt.Text));
+using var finished = chat.Subscribe<MessageTurnFinishedEvent>(_ => Console.WriteLine());
 
 while (true)
 {
@@ -32,7 +32,7 @@ while (true)
         break;
 
     Console.Write("Agent: ");
-    _ = await runtime.RunAsync(input, sessionId);
+    _ = await chat.RunAsync(input);
 }
 ```
 
@@ -55,17 +55,17 @@ The second answer should refer to `Atlas`. That means the loop is reusing the sa
 
 ## What Happens
 
-`CreateSessionAsync(...)` returns the conversation container's session ID and creates its default thread named `main`.
+`CreateSessionAsync(...)` creates the conversation container and its first thread, and returns a `ThreadHandle` for that thread.
 
-`Subscribe<TextDeltaEvent>(...)` prints text as it arrives.
+`chat.Subscribe<TextDeltaEvent>(...)` prints the thread's text as it arrives. A handle's subscriptions see only that thread's events; `runtime.Subscribe(...)` sees every run of the runtime.
 
-The `while` loop reads user input and calls `RunAsync(...)` for each turn. Passing the same `sessionId` keeps the conversation coherent: with no thread named, every turn goes to `main`.
+The `while` loop reads user input and calls `chat.RunAsync(...)` for each turn. Every turn runs on the same thread, which keeps the conversation coherent.
 
 The subscriptions observe the run. They do not start the run by themselves; `RunAsync(...)` still performs each turn.
 
 ## Common Mistakes
 
-If the agent forgets earlier messages, make sure every `RunAsync(...)` call passes the same `sessionId`.
+If the agent forgets earlier messages, make sure every turn runs through the same handle.
 
 If nothing prints, make sure the text subscription is registered before the loop calls `RunAsync(...)`.
 

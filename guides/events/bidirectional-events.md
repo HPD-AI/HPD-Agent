@@ -24,7 +24,7 @@ middleware or tool
   -> continues with the response
 ```
 
-The request and response are matched by `RequestId`. Built-in permission events map `PermissionId` to `RequestId`; clarification and client-tool events use `RequestId` directly.
+The request and response are matched by `RequestId`. Permission, clarification and client-tool events all carry `RequestId` directly.
 
 The waiter is registered before the request event is emitted. Duplicate request ids, timeouts, and mismatched response types are treated as errors by the coordinator.
 
@@ -56,17 +56,11 @@ using HPD.Agent.Permissions;
 using var permissions = runtime.Subscribe<PermissionRequestEvent>(
     async ValueTask (request) =>
     {
-        var allow = request.Choices.Single(choice => choice.Id == "allow_once");
-        var deny = request.Choices.First(choice => choice.Kind == PermissionDecisionKind.Deny);
         var approved = await ui.ConfirmAsync($"Allow {request.FunctionName}?");
 
         await runtime.RunAsync(new RespondInputEvent
         {
-            Response = new PermissionResponseEvent(
-                PermissionId: request.PermissionId,
-                SourceName: request.SourceName,
-                ChoiceId: approved ? allow.Id : deny.Id,
-                Feedback: approved ? null : "User denied")
+            Response = request.Answer(approved)
         });
     });
 
@@ -107,7 +101,7 @@ var choices = new[]
 
 var response = await context.RequestAsync<PermissionRequestEvent, PermissionResponseEvent>(
     new PermissionRequestEvent(
-        PermissionId: Guid.NewGuid().ToString("N"),
+        RequestId: Guid.NewGuid().ToString("N"),
         CallId: callId,
         SourceName: "PermissionMiddleware",
         PermissionDomain: PermissionDomains.ToolExecution,
@@ -260,7 +254,7 @@ Content-Type: application/json
 {
   "version": "1.0",
   "type": "PERMISSION_RESPONSE",
-  "permissionId": "permission-id-from-request",
+  "requestId": "permission-id-from-request",
   "sourceName": "PermissionMiddleware",
   "choiceId": "allow_once",
   "feedback": null

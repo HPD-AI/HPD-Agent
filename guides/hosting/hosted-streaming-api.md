@@ -180,7 +180,7 @@ Semantic inputs use `/inputs`, interactive responses use `/responses`, and commi
 
 ## Render Nested Activity
 
-SSE delivers a linear committed stream. A hosted client can project that stream into a transcript, timeline, workflow tree, subagent view, or permission queue by grouping events with fields such as `messageId`, `callId`, `permissionId`, `traceId`, `spanId`, `parentSpanId`, `eventFlowId`, and agent `metadata`.
+SSE delivers a linear committed stream. A hosted client can project that stream into a transcript, timeline, workflow tree, subagent view, or permission queue by grouping events with fields such as `messageId`, `callId`, `requestId`, `traceId`, `spanId`, `parentSpanId`, `messageTurnId`, and agent `metadata`.
 
 Workflow and subagent events may appear in the same observation stream as parent agent events when child execution is routed through the parent event coordinator. Treat the transport as delivery only; use [Render An Event Stream](../sessions-and-streaming/render-an-event-stream.md) for UI projection guidance.
 
@@ -233,7 +233,7 @@ Content-Type: application/json
 {
   "version": "1.0",
   "type": "PERMISSION_RESPONSE",
-  "permissionId": "permission-id-from-request",
+  "requestId": "permission-id-from-request",
   "sourceName": "PermissionMiddleware",
   "choiceId": "allow_once",
   "feedback": null

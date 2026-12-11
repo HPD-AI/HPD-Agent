@@ -259,7 +259,7 @@ voice.on('request', r => ui.showApproval(r));               // answer by click, 
 voice.on('state', s => ui.status(s));                       // connecting, listening, thinking, speaking, ended
 voice.on('event', e => ui.timeline(e));                     // everything under the thread: tools, subagents, call events
 
-await voice.respond({ type: 'PERMISSION_RESPONSE', permissionId, sourceName, choiceId });  // on the request's own thread
+await voice.respond({ type: 'PERMISSION_RESPONSE', requestId, sourceName, choiceId });  // on the request's own thread
 await voice.interrupt();                                    // Stop: cancels the thread's active execution
 voice.thread;                                               // the thread: history, send, fork
 await voice.hangUp();

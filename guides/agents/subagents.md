@@ -474,9 +474,9 @@ The parent is not notified of direct input; it reads its children with its own t
 ## Child Threads
 
 A child thread records one thing about how it was made: the thread that created it.
-`Thread.ParentSessionId` and `Thread.ParentThreadId`, and `ThreadDescriptor.Parent`, name the
-parent thread; `ThreadDto` carries `parentSessionId` and `parentThreadId`. A thread with no parent
-has none.
+`Thread.ParentThread` and `ThreadDescriptor.Parent` name the parent thread as a `ThreadKey`;
+`ThreadDto` carries it as `parentThread`, an object with `sessionId` and `threadId`. A thread with
+no parent has none.
 
 Everything else about the delegation belongs to the parent, not the child thread: its local id,
 role, `ChildAgentId`, invocation, tool call, and context policy are in the parent's registry

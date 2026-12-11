@@ -140,7 +140,7 @@ lost. Its policy decides what happens when you fall behind: `EventInboxOptions.D
 shape stops observation only; it never cancels the run. Process-local struct events use
 `SubscribeStruct<TEvent>(...)`.
 
-For hierarchy, use the most specific correlation fields available: `MessageId` for message content, `CallId` for tools, request ids such as `PermissionId` for bidirectional flows, workflow node ids for workflows, agent metadata for child-agent labels, and trace/span fields for trace views.
+For hierarchy, use the most specific correlation fields available: `MessageId` for message content, `CallId` for tools, `RequestId` for bidirectional flows, workflow node ids for workflows, agent metadata for child-agent labels, and trace/span fields for trace views.
 
 Durable thread-scoped projectable events commit to the canonical journal before publication.
 Live-only diagnostics, progress, metrics, and high-volume samples use their dedicated runtime

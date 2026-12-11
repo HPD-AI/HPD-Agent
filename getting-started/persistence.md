@@ -36,12 +36,10 @@ await using var runtime = await new AgentRuntimeBuilder()
 var sessionId = "getting-started-persistence";
 if (await runtime.SessionStore.LoadSessionAsync(sessionId) is null)
     await runtime.CreateSessionAsync(sessionId);
-const string threadId = "main";
 
 var result = await runtime.RunAsync(
     "Remember that my workspace name is Northstar.",
-    sessionId,
-    threadId);
+    sessionId);
 
 Console.WriteLine(result.Text);
 Console.WriteLine($"Saved session: {sessionId}");
@@ -97,7 +95,6 @@ if (await runtime.Agents.GetAsync("reviewer") is null)
 var review = await runtime.RunAsync(
     "Review your last answer.",
     sessionId,
-    threadId,
     agentId: "reviewer");
 ```
 

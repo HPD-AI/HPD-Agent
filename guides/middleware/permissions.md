@@ -213,8 +213,8 @@ feedback choice can use the same behaviors. Only approval records are persisted.
 6. For Deny, return the configured interruption or model-facing denial.
 7. For Ask, reuse a matching stored approval or publish one durable
    `PermissionRequestEvent`.
-8. Validate the returned `PermissionResponseEvent` against the exact permission
-   ID, source, and declared choice set.
+8. Validate the returned `PermissionResponseEvent` against the exact
+   `RequestId`, source, and declared choice set.
 9. Publish `PermissionResolvedEvent`, checkpoint any new reusable approval, and
    execute the function only when the final disposition is Allow.
 
@@ -227,7 +227,7 @@ The final PermissionResolvedEvent records a decision source such as
 `PermissionRequestEvent` contains the domain-neutral decision contract:
 
 ```text
-PermissionId
+RequestId
 CallId
 SourceName
 PermissionDomain
@@ -243,11 +243,30 @@ FunctionName
 Arguments
 ```
 
-The host must return one exact declared choice:
+For an ordinary approve/deny prompt, answer the request directly:
+
+```csharp
+using var permissionRequests = runtime.Subscribe<PermissionRequestEvent>(async ValueTask (request) =>
+{
+    await runtime.RunAsync(new RespondInputEvent
+    {
+        Response = request.Answer(approved: true)
+    });
+});
+
+var result = await runtime.RunAsync("Run the command pwd.");
+```
+
+`request.Answer(approved, reason)` copies the request's `RequestId` and `SourceName`
+and picks the request's `allow_once` or `deny_once` choice. It needs both choices
+in the request.
+
+When the policy offers other choices, such as reusable approvals or feedback,
+return the exact declared choice yourself:
 
 ```csharp
 new PermissionResponseEvent(
-    PermissionId: request.PermissionId,
+    RequestId: request.RequestId,
     SourceName: request.SourceName,
     ChoiceId: selectedChoice.Id,
     Feedback: selectedChoice.Kind == PermissionDecisionKind.Feedback
@@ -255,36 +274,8 @@ new PermissionResponseEvent(
         : null);
 ```
 
-For ordinary approve/deny hosts, use the smaller projection:
-
-```csharp
-var prompt = request.GetPrompt();
-var response = request.Answer(new PermissionAnswer(
-    prompt.PermissionId,
-    Approved: true));
-```
-
-The simple projection requires `allow_once` and `deny_once` in the request.
-Custom choice sets must return the full `PermissionResponseEvent`.
-
-```csharp
-using var permissionRequests = runtime.Subscribe<PermissionRequestEvent>(async ValueTask (request) =>
-{
-    var allow = request.Choices.Single(choice => choice.Id == "allow_once");
-    await runtime.RunAsync(new RespondInputEvent
-    {
-        Response = new PermissionResponseEvent(
-            request.PermissionId,
-            request.SourceName,
-            allow.Id)
-    });
-});
-
-var result = await runtime.RunAsync("Run the command pwd.");
-```
-
-Preserve `PermissionId` and `SourceName`. A response with an unknown choice,
-different source, or different permission ID is rejected.
+Keep `RequestId` and `SourceName` as the request gave them. A response with an
+unknown choice, a different source, or a different `RequestId` is rejected.
 
 ## Reusable Approvals
 

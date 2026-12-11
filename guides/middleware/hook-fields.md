@@ -12,7 +12,6 @@ Turn, iteration, function, thread-fork, and error hooks derive from
 | Field | Purpose |
 | --- | --- |
 | `AgentName` | Current agent name |
-| `ConversationId` | Session/conversation identity |
 | `TraceId` | Trace identity shared by the turn |
 | `ThreadExecutionId` | Accepted execution identity, when available |
 | `MessageTurnId` | Durable message-turn identity |
@@ -95,9 +94,9 @@ Session and thread identities carried by the input are available through
 | Hook | Fields | Control |
 | --- | --- | --- |
 | `BeforeToolExecutionAsync` | `Response`, `ToolCalls`, `RunConfig`, shared context fields | Set `SkipToolExecution` and `OverrideResponse` to bypass every tool requested in the current model response. |
-| `BeforeParallelBatchAsync` | `ParallelFunctions`, `BatchId`, `RunConfig`, shared context fields | Batch inspection only. Per-function control remains in `BeforeFunctionAsync`. |
-| `BeforeFunctionAsync` | `Function`, `FunctionCallId`, `Invocation`, `ToolCallIndex`, `Arguments`, `InvocationMode`, `PermissionGrant`, `PermissionRequired`, `ToolHarnessName`, `SkillName`, `ClientToolOperations`, `RunConfig`, shared context fields | Set `BlockExecution` and `OverrideResult` for one function call. |
-| `AfterFunctionAsync` | `Function`, `FunctionCallId`, `Invocation`, `ToolCallIndex`, `InvocationMode`, `OriginalResult`, `Result`, `Exception`, `ResultMetadata`, `CommittedToolBodyOperation`, `ToolHarnessName`, `SkillName`, `RunConfig`, shared context fields | `Result` and `Exception` are mutable. Helpers include `IsSuccess`, `IsFailure`, `IsSkillFunction`, and `IsToolHarnessFunction`. |
+| `BeforeParallelBatchAsync` | `ParallelFunctions`, `RunConfig`, shared context fields | Batch inspection only. Per-function control remains in `BeforeFunctionAsync`. |
+| `BeforeFunctionAsync` | `Function`, `CallId`, `Invocation`, `ToolCallIndex`, `Arguments`, `InvocationMode`, `PermissionGrant`, `PermissionRequired`, `ToolHarnessName`, `SkillName`, `ClientToolOperations`, `RunConfig`, shared context fields | Set `BlockExecution` and `OverrideResult` for one function call. |
+| `AfterFunctionAsync` | `Function`, `CallId`, `Invocation`, `ToolCallIndex`, `InvocationMode`, `OriginalResult`, `Result`, `Exception`, `ResultMetadata`, `CommittedToolBodyOperation`, `ToolHarnessName`, `SkillName`, `RunConfig`, shared context fields | `Result` and `Exception` are mutable. Helpers include `IsSuccess`, `IsFailure`, `IsSkillFunction`, and `IsToolHarnessFunction`. |
 
 `BeforeFunctionContext.Function` may be null for an unknown or unavailable function.
 `ClientToolOperations` is present only when the runtime owns client-tool operations.
@@ -114,7 +113,7 @@ Each `ParallelFunctionInfo` contains:
 - `Invocation`
 - `ResolvedInvocation`
 
-`ToolInvocationInfo` contains `BatchId`, `CallId`, `FunctionName`, and
+`ToolInvocationInfo` contains `CallId`, `FunctionName`, and
 `ToolCallIndex`.
 
 ## Model Wrapper

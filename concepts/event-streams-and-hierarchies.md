@@ -55,17 +55,17 @@ Use these fields to build projections:
 | Field | Use it for |
 | --- | --- |
 | `SessionId` and `ThreadId` | Durable runtime scope and thread history lookup |
-| `EventFlowId` | Thread/replay grouping, often a message-turn flow in persisted events |
+| `MessageTurnId` | The message turn that produced a content or turn event |
 | `TraceId` | Live execution trace for a message turn |
 | `SpanId` and `ParentSpanId` | Span-style parent/child relationships when present |
 | `Metadata.AgentChain` | Agent/workflow ancestry labels |
 | `Metadata.Depth` | Nesting depth for agent-attributed events |
 | `MessageId` | Text, reasoning, and tool activity under one assistant message |
 | `CallId` | Tool-call lifecycle grouping |
-| `PermissionId` | Permission request/response grouping |
+| `RequestId` | Permission, question and client-tool request/response grouping |
 | `WorkflowName`, `AgentId`, `LayerIndex`, `FromNodeId`, `ToNodeId` | Workflow timeline and graph rendering |
 
-`TraceId`, `SpanId`, and `ParentSpanId` are strongest for turn, iteration, and tool-start hierarchy. Not every event has a span. Tool args, result, and end events should usually be grouped with their `CallId`. `EventFlowId` is useful for thread history and replay, but it is not the same thing as span hierarchy.
+`TraceId`, `SpanId`, and `ParentSpanId` are strongest for turn, iteration, and tool-start hierarchy. Not every event has a span. Tool args, result, and end events should usually be grouped with their `CallId`. `MessageTurnId` groups content by turn, but it is not the same thing as span hierarchy.
 
 ## Common Projections
 
@@ -73,11 +73,11 @@ Use these fields to build projections:
 | --- | --- |
 | Chat transcript | `MessageId`, text/reasoning start/delta/end events |
 | Tool activity | `CallId`, `ToolHarnessName`, `CallType`, `Name` |
-| Permission queue | `PermissionId`, `CallId`, `FunctionName`, interactive channel |
+| Permission queue | `RequestId`, `CallId`, `FunctionName`, interactive channel |
 | Workflow timeline | `WorkflowName`, workflow node ids, layer events, edge events |
 | Agent tree | `Metadata.AgentChain`, `Metadata.Depth`, `Metadata.ParentAgentId` |
 | Trace view | `TraceId`, `SpanId`, `ParentSpanId` |
-| Thread replay | `SessionId`, `ThreadId`, `EventFlowId`, thread event sequence |
+| Thread replay | `SessionId`, `ThreadId`, `MessageTurnId`, thread event sequence |
 
 For most product UIs, start with transcript and tool activity. Add workflow and agent projections only when the app actually exposes workflows, subagents, or workflow capabilities.
 

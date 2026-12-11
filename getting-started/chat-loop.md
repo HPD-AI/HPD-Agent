@@ -19,7 +19,6 @@ await using var runtime = await new AgentRuntimeBuilder()
     .BuildAsync();
 
 var sessionId = await runtime.CreateSessionAsync("getting-started-chat-loop");
-const string threadId = "main";
 
 using var output = runtime.Subscribe<TextDeltaEvent>(evt => Console.Write(evt.Text));
 using var finished = runtime.Subscribe<MessageTurnFinishedEvent>(_ => Console.WriteLine());
@@ -33,7 +32,7 @@ while (true)
         break;
 
     Console.Write("Agent: ");
-    _ = await runtime.RunAsync(input, sessionId, threadId);
+    _ = await runtime.RunAsync(input, sessionId);
 }
 ```
 
@@ -60,13 +59,13 @@ The second answer should refer to `Atlas`. That means the loop is reusing the sa
 
 `Subscribe<TextDeltaEvent>(...)` prints text as it arrives.
 
-The `while` loop reads user input and calls `RunAsync(...)` for each turn. Passing the same `sessionId` and `threadId` keeps the conversation coherent.
+The `while` loop reads user input and calls `RunAsync(...)` for each turn. Passing the same `sessionId` keeps the conversation coherent: with no thread named, every turn goes to `main`.
 
 The subscriptions observe the run. They do not start the run by themselves; `RunAsync(...)` still performs each turn.
 
 ## Common Mistakes
 
-If the agent forgets earlier messages, make sure every `RunAsync(...)` call uses the same `sessionId` and `threadId`.
+If the agent forgets earlier messages, make sure every `RunAsync(...)` call passes the same `sessionId`.
 
 If nothing prints, make sure the text subscription is registered before the loop calls `RunAsync(...)`.
 

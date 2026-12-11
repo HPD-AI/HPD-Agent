@@ -111,7 +111,7 @@ progress events, remain process-local with `ThreadSequenceNumber == 0`.
 
 `FunctionExecutionContext` exposes a narrow runtime surface:
 
-- `FunctionCallId`, `FunctionName`, and invocation metadata
+- `CallId`, `FunctionName`, and invocation metadata
 - `TraceId`, `SessionId`, and `ThreadId` when present
 - `RunConfig` and per-call `ResultMetadata`
 - `Services`, `ContentStore`, and runtime capabilities
@@ -160,7 +160,7 @@ The runtime emits canonical lifecycle events for registered operations:
 - `AgentOperationNotificationDeliveredEvent`
 - `AgentOperationNotificationSuppressedEvent`
 
-Group lifecycle events by `OperationId`, and use `Invocation.FunctionCallId` when attaching the operation to the original tool call. `StartOperationAsync(...)` transfers an owned tool harness execution scope and held client resources to the operation, and completion results can wake a started runtime according to `AgentOperationNotificationPolicy`.
+Group lifecycle events by `OperationId`, and use `Invocation.CallId` when attaching the operation to the original tool call. `StartOperationAsync(...)` transfers an owned tool harness execution scope and held client resources to the operation, and completion results can wake a started runtime according to `AgentOperationNotificationPolicy`.
 
 Call `context.CancelOperationAsync(operationId, cancellationToken)` when the operation advertises the `Cancel` capability. A source-specific harness may expose additional status, read, stop, artifact, or process operations through its own tools. There is no generic public `BackgroundHandle` API.
 

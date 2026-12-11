@@ -19,19 +19,16 @@ await using var runtime = await new AgentRuntimeBuilder()
     .BuildAsync();
 
 var sessionId = await runtime.CreateSessionAsync("getting-started-chat");
-const string threadId = "main";
 
 var first = await runtime.RunAsync(
     "My project is called Atlas. Remember that.",
-    sessionId,
-    threadId);
+    sessionId);
 
 Console.WriteLine(first.Text);
 
 var second = await runtime.RunAsync(
     "What is my project called?",
-    sessionId,
-    threadId);
+    sessionId);
 
 Console.WriteLine(second.Text);
 ```
@@ -52,7 +49,7 @@ The second answer should identify the project name as `Atlas`.
 
 The first `RunAsync(...)` writes a user turn and assistant turn into that thread.
 
-The second `RunAsync(...)` runs against the same `sessionId` and `threadId`, so the model receives the previous thread history.
+The second `RunAsync(...)` runs against the same `sessionId`. With no thread named, a run goes to `main`, so the model receives the previous thread history. Pass a `threadId` only when the session has more than one conversation path; [Threads](threads.md) shows that.
 
 Use this shape for chat apps, command loops, hosted assistants, and any flow where the user expects context to carry forward.
 
@@ -60,7 +57,7 @@ Use this shape for chat apps, command loops, hosted assistants, and any flow whe
 
 With a durable session store, HPD persists the conversation container, not just the final assistant text.
 
-The thread stores the projected transcript for one conversation path. That is the history the model sees on the next turn for the same `sessionId` and `threadId`.
+The thread stores the projected transcript for one conversation path. That is the history the model sees on the next turn on the same thread.
 
 The session stores metadata shared across threads, plus session-scoped middleware state such as remembered permission choices or user/session preferences.
 
@@ -70,7 +67,7 @@ The default in-memory session store keeps sessions in the current process. Add p
 
 ## Common Mistakes
 
-If the agent forgets the first turn, make sure both `RunAsync(...)` calls use the same `sessionId` and `threadId`.
+If the agent forgets the first turn, make sure both `RunAsync(...)` calls pass the same `sessionId`.
 
 If you only pass a session id sometimes, the conversation can split across different history paths. Keep session and thread handling consistent.
 

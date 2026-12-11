@@ -47,10 +47,10 @@ thread named `main` for convenience. `CreateThreadAsync(...)` and `ForkThreadAsy
 description, tags, and metadata with the new thread, so it is never visible without them.
 `CreateThreadAsync(...)` throws `ThreadExistsException` when the session already has that thread id, and
 `SessionNotFoundException` when the session or the `parent` thread does not exist. The parent is stored with the thread, as subagent threads store theirs; workflows put a run's thread beneath the thread that started it and node threads beneath the run's thread. Retrying a fork with the same
-`ThreadForkOptions.OperationId` returns the same fork; retrying it with a different name, description, tags,
-metadata, or compaction throws `thread_fork_operation_payload_conflict`. When `RunAsync(...)` omits `threadId`, a one-thread session uses
-its sole thread, while an empty session creates `main`. Multiple threads make the omitted ID
-ambiguous. `ForkThreadAsync(...)` returns a `ThreadForkResult`; use
+`ThreadForkOptions.ForkId` returns the same fork; retrying it with a different name, description, tags,
+metadata, or compaction throws `thread_fork_operation_payload_conflict`. When `RunAsync(...)` omits `threadId`, the run goes to `main`, which is created
+if the session has no threads yet. A session whose `main` thread was deleted has no default, so
+omitting the id throws `AmbiguousThreadException`. `ForkThreadAsync(...)` returns a `ThreadForkResult`; use
 `fork.Target.ThreadId` for the new thread id. It can also accept
 `ThreadForkOptions` for programmatic fork behavior such as fork compaction.
 

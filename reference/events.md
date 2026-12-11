@@ -95,7 +95,7 @@ Common fields:
 | --- | --- |
 | `sessionId`, `threadId` | Durable runtime scope when present |
 | `threadSequenceNumber` | Authoritative positive journal position; zero means uncommitted/stateless |
-| `eventFlowId` | Flow grouping used by thread history and replay; often a message-turn flow for persisted events |
+| `messageTurnId` | The message turn that produced a content or turn event, when one did |
 | `traceId` | Execution trace id for a message turn |
 | `spanId`, `parentSpanId` | Span-style hierarchy when present |
 | `metadata` | Agent attribution, including agent name, id, parent id, chain, and depth |
@@ -105,7 +105,7 @@ Common fields:
 | `persistence` | HPD message persistence policy when present on durable message-start events |
 | `callId` | Tool-call lifecycle grouping |
 | `invocationId` | One durable parent-to-subagent delegation; not the child agent or thread identity |
-| `permissionId`, `requestId` | Request/response grouping through `IRequestCorrelatedEvent.RequestId` |
+| `requestId` | Request/response grouping through `IRequestCorrelatedEvent.RequestId` |
 
 Do not require every event to have every field. For example, some tool events carry `traceId` and `callId` without explicit span fields. Use the most specific available id for the projection you are building. See [Event Streams And Hierarchies](../concepts/event-streams-and-hierarchies.md) and [Render An Event Stream](../guides/sessions-and-streaming/render-an-event-stream.md).
 

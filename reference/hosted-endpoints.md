@@ -85,7 +85,7 @@ children returns a validation error unless `recursive=true`, and recursive delet
 server configuration that allows it.
 
 `ThreadGraphDto` returns full thread descriptors and fork groups. A thread another thread created
-carries that thread's `parentSessionId` and `parentThreadId`.
+carries that thread as `parentThread`, an object with `sessionId` and `threadId`.
 
 ## Thread Executions
 

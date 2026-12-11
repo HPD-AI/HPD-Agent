@@ -187,7 +187,7 @@ cancellation to the request's deny choice, and handles the transient
 To replace the prompt presentation, use
 `ReplaceInteractionHandler("hpd.permission", ...)` rather than registering a
 second matching handler under another key. A replacement must preserve exact
-`PermissionId`, `SourceName`, and `ChoiceId` values. Policy and reusable approval
+`RequestId`, `SourceName`, and `ChoiceId` values. Policy and reusable approval
 state belong to the permission middleware, not the TUI.
 
 ## Composition Boundary

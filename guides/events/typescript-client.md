@@ -108,7 +108,7 @@ Thread-owned execution methods are available through `thread.executions`:
 const executions = await thread.executions.list();
 
 const graph = await thread.graph();
-const children = graph.threads.filter(child => child.parentThreadId === thread.id);
+const children = graph.threads.filter(child => child.parentThread?.threadId === thread.id);
 const usage = await thread.contextUsage();
 ```
 
@@ -380,7 +380,7 @@ thread that owns the request.
 ```typescript
 await thread.respond({
   type: 'PERMISSION_RESPONSE',
-  permissionId: request.permissionId,
+  requestId: request.requestId,
   sourceName: request.sourceName,
   choiceId: choice.id,
 });

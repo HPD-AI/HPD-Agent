@@ -51,6 +51,7 @@ const sidebar = [
       link('Selective Registration And Config', '/guides/tools/selective-registration-and-config'),
       link('Source Generation, AOT, And Trimming', '/guides/tools/source-generation-aot-and-trimming'),
       link('Collapsing And Containers', '/guides/tools/collapsing-and-containers'),
+      link('Show Result Shapes', '/guides/tools/show-result-shapes'),
       link('Externally Executed Client Tools', '/guides/tools/externally-executed-client-tools'),
       link('MCP Tools', '/guides/tools/mcp-servers'),
       link('OpenAPI Tools', '/guides/tools/openapi-tools'),

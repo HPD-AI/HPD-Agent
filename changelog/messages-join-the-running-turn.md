@@ -28,5 +28,5 @@ Over HTTP the `/inputs` response is `started` or `steered`; both carry the execu
 | C# client `SendMessageAsync`, `SteerTextAsync`, `delivery` parameters, `IsQueued` | `SendTextAsync` and `SendMessagesAsync` with no delivery; `IsStarted` and `IsSteered` |
 | TypeScript `execution.steer()`, `thread.executions.startQueuedWork()`, `SendResult` `busy` | Removed. `send()` returns `started` or `steered` |
 | Headless UI `steer()` and the `busy` submission reason | Removed. `sendMessage` works while the agent runs |
-| TUI follow-up queue, its preview, `Alt+Up` editing, and Escape to steer | Enter sends into the running turn |
+| TUI follow-up queue, its preview, `Alt+Up` editing, and Escape to steer | In the sample app, Enter sends into the running turn and Esc cancels it. There is no queue, preview or editing of queued messages; the keys are the sample's, and an app chooses its own. |
 | Studio `agent.input.steer` command | Removed. `agent.input.submit` is available while a turn runs |

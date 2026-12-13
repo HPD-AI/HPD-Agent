@@ -253,7 +253,8 @@ const sidebar = [
       link('TUI Overview', '/guides/tui/overview'),
       link('Local Runtime', '/guides/tui/local-runtime'),
       link('Hosted Runtime', '/guides/tui/hosted-runtime'),
-      link('Composition', '/guides/tui/composition')
+      link('Composition', '/guides/tui/composition'),
+      link('Extensions', '/guides/tui/extensions')
     ]
   }
 ]

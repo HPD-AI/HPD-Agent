@@ -2,7 +2,7 @@
 
 Threads let one session split into alternate conversation paths.
 
-Use a thread when you want to explore a different answer, draft, tool path, or subagent task without overwriting the main conversation.
+Use a thread when you want to explore a different answer, draft, tool path, or subagent task without overwriting the original conversation.
 
 ## Add Program.cs
 
@@ -18,31 +18,17 @@ await using var runtime = await new AgentRuntimeBuilder()
     .AddAgent("assistant", assistant)
     .BuildAsync();
 
-var sessionId = await runtime.CreateSessionAsync("getting-started-threads");
-const string mainThreadId = "main";
+var chat = await runtime.CreateSessionAsync("getting-started-threads");
 
-await runtime.RunAsync(
-    "We are launching a developer SDK for agent apps.",
-    sessionId,
-    mainThreadId);
+await chat.RunAsync("We are launching a developer SDK for agent apps.");
 
-var fork = await runtime.ForkThreadAsync(
-    sessionId,
-    sourceThreadId: mainThreadId,
-    newThreadId: "playful-draft");
-var forkThreadId = fork.Target.ThreadId;
+var draft = await chat.ForkAsync("playful-draft");
 
-var direct = await runtime.RunAsync(
-    "Write the launch note in a direct professional tone.",
-    sessionId,
-    mainThreadId);
+var direct = await chat.RunAsync("Write the launch note in a direct professional tone.");
 
-var playful = await runtime.RunAsync(
-    "Write the launch note in a warmer, more playful tone.",
-    sessionId,
-    forkThreadId);
+var playful = await draft.RunAsync("Write the launch note in a warmer, more playful tone.");
 
-Console.WriteLine("Main thread:");
+Console.WriteLine("First thread:");
 Console.WriteLine(direct.Text);
 
 Console.WriteLine();
@@ -60,13 +46,13 @@ dotnet run
 
 Both threads start from the same earlier session history.
 
-The main thread receives the direct professional request.
+The first thread receives the direct professional request.
 
 The fork receives the warmer draft request.
 
 Each thread can continue independently after the fork.
 
-`CreateSessionAsync(...)` returns the session ID and creates the default `main` thread. `ForkThreadAsync(...)` requires an explicit new thread ID and returns a `ThreadForkResult`; use `fork.Target.ThreadId` for the authoritative forked thread ID.
+`CreateSessionAsync(...)` creates the session and its first thread and returns a handle on that thread. `chat.ForkAsync("playful-draft")` copies the thread's history into a new thread with that id and returns a handle on the fork; omit the id to have one generated. To read the fork's status or boundary, call `runtime.ForkThreadAsync(...)`, which returns a `ThreadForkResult`.
 
 ## When Threads Help
 

@@ -10,7 +10,18 @@ thread: a replayable transcript path with thread state, its relations to other t
 event: the canonical vocabulary for rendering, replay, tools, middleware, and nested work
 ```
 
-In direct in-process code, the `AgentRuntime` owns the session store, and methods such as `CreateSessionAsync(...)`, `RunAsync(...)`, and `ForkThreadAsync(...)` operate against it. An input names the agent that runs it, or runs the runtime's default agent.
+In direct in-process code, the `AgentRuntime` owns the session store, and methods such as `CreateSessionAsync(...)`, `RunAsync(...)`, and `ForkThreadAsync(...)` operate against it. `CreateSessionAsync(...)`, `CreateThreadAsync(...)`, `OpenSessionAsync(...)`, and `runtime.Thread(key)` return a `ThreadHandle`: one thread's address and the runtime that runs it, with `RunAsync`, `RespondAsync`, `Subscribe`, `ForkAsync`, and `DeleteAsync` already scoped to that thread. An input names the agent that runs it, or runs the runtime's default agent.
+
+```csharp
+var chat = await runtime.CreateSessionAsync("support");
+await chat.RunAsync("Hi, I'm Atlas.");
+var answer = await chat.RunAsync("What's my name?");
+
+// Later, in another process:
+var again = await runtime.OpenSessionAsync(savedSessionId);
+```
+
+A handle holds no thread state and reads nothing when it is made. Two handles on the same thread of the same runtime are equal. It is not serializable: store `chat.Key` or the session id, and come back with `runtime.Thread(key)` or `OpenSessionAsync(sessionId)`.
 
 In ASP.NET Core hosted applications, routes select the thread and each input selects its agent:
 
@@ -30,8 +41,10 @@ application configures a durable session store. It has:
 - metadata
 - session-scoped middleware state
 
-Hosted session creation and `AgentRuntime.CreateSessionAsync(...)` create an initial thread named `main`.
-The lower-level session store can also create a session without any threads. Session metadata
+Hosted session creation and `AgentRuntime.CreateSessionAsync(...)` create the session together with its
+first thread, which gets a generated id. The session records it as `FirstThreadId`, set once and never
+changed. The lower-level session store can also create a session without any threads; such a session gets
+its first thread on its first run. Session metadata
 updates are merge patches: new keys are added, existing keys are overwritten, and null values
 remove keys.
 
@@ -50,15 +63,14 @@ A thread is the replayable path inside a session. A thread has:
 - a durable thread event log
 
 Threads are the unit for forking, replay, thread-specific state, and hosted runtime ownership.
-`main` is the conventional ID for an automatically created first thread, not a protected
-identity. It can be deleted like any other leaf thread. Deleting the last thread leaves the
-session and its session-scoped state intact.
+The first thread is not a protected identity. It can be deleted like any other leaf thread.
+Deleting the last thread leaves the session and its session-scoped state intact.
 
-When an in-process `RunAsync(...)` omits `threadId`:
+When a run, a channel input, or `OpenSessionAsync(...)` names the session but no thread:
 
-- a session with a `main` thread uses it, however many other threads it has;
-- a session with no threads creates and uses `main`;
-- a session with threads but no `main`, for example after `main` was deleted, raises `AmbiguousThreadException`, which lists the threads to choose from.
+- a session whose first thread exists uses it, however many forks or subagent threads it has;
+- a session with no first thread and no threads, such as one created directly through `ISessionStore.CreateSessionAsync(...)`, creates its first thread and uses it;
+- a session whose first thread was deleted raises `AmbiguousThreadException`, which lists the remaining threads to choose from. Nothing picks a replacement. Sessions stored before `FirstThreadId` existed behave the same way once they have threads: name the thread.
 
 An explicitly supplied missing thread ID still fails rather than creating a replacement.
 

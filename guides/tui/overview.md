@@ -24,7 +24,8 @@ alongside the selected runtime when creating the app.
 ## Minimal Shape
 
 ```csharp
-var scope = new AgentTuiRuntimeScope(agentId, sessionId, "main");
+var chat = await agentRuntime.CreateSessionAsync();
+var scope = new AgentTuiRuntimeScope(agentId, chat.SessionId, chat.ThreadId);
 await using var runtime = new InMemoryAgentTuiRuntime(agentRuntime, scope);
 await using var app = HpdAgentTuiApp.Create(
     runtime,

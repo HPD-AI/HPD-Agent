@@ -54,6 +54,8 @@ switch (await run.Started)
 var result = await run;
 ```
 
+A `ThreadHandle`, such as `chat` from `runtime.CreateSessionAsync()` or `runtime.OpenSessionAsync(sessionId)`, has the same `RunAsync(input, options)`. It fills in the input's session and thread, and refuses an input that already names a different thread with `ArgumentException` (`ThreadHandleMismatch`). The samples below use `chat`.
+
 | `Started` | Meaning | Awaited result |
 | --- | --- | --- |
 | `AgentAdmission.Started` | The run owns the thread as this execution. | The run's result. |
@@ -86,10 +88,8 @@ A retry after the window, or after the cap pushed the receipt out, runs again. I
 A `UserMessagesInputEvent` names no execution. When the thread's running turn is the same agent's message turn and still accepts input, the message joins it: `Started` reports `AgentAdmission.Joined` with the running execution id, and the turn reads the message before its next model request. Otherwise the message waits and starts the next turn.
 
 ```csharp
-var run = runtime.RunAsync(new UserMessagesInputEvent
+var run = chat.RunAsync(new UserMessagesInputEvent
 {
-    SessionId = sessionId,
-    ThreadId = "main",
     Messages = [new ChatMessage(ChatRole.User, "Also check the tests")]
 });
 
@@ -117,7 +117,7 @@ Both are stored with the message. Over HTTP the author ID is the message's `addi
 `SayAsync` writes text to a thread as an assistant message, with no model call: a greeting, an announcement, "one moment while I check". Observers get ordinary text events, and the model sees the message in history on the next turn.
 
 ```csharp
-await runtime.SayAsync(new ThreadKey(sessionId, "main"), "Welcome back!");
+await runtime.SayAsync(chat.Key, "Welcome back!");
 ```
 
 On the runtime it runs as its own execution and always waits behind any running turn. Input hooks see it; no turn hooks run. It returns once the message is committed. If an input hook cancels it, nothing is written. It runs on the default agent unless you name one, and `options` gives its events their labels and event root:
@@ -182,7 +182,7 @@ This separation matters for clients:
 `runtime.Executions` reads execution state in process, for every agent of the runtime. It never starts or controls work; that goes through `RunAsync`.
 
 ```csharp
-var thread = new ThreadKey(sessionId, "main");
+var thread = chat.Key;
 
 var active = await runtime.Executions.GetActiveAsync(thread);
 if (active.IsActive)
@@ -226,8 +226,8 @@ Exact-execution cancellation is a `CancelInputEvent` with the session, thread, a
 ```csharp
 var result = await runtime.RunAsync(new CancelInputEvent
 {
-    SessionId = sessionId,
-    ThreadId = "main",
+    SessionId = chat.SessionId,
+    ThreadId = chat.ThreadId,
     ThreadExecutionId = activeExecutionId,
     Reason = "stop pressed"
 });

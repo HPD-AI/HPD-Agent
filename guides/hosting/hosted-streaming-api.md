@@ -113,7 +113,7 @@ The response is `ThreadContextUsage`:
 ```json
 {
   "sessionId": "session-1",
-  "threadId": "main",
+  "threadId": "3b9d0c7e5a2f4e1b8c6d9a0f1e2b3c4d",
   "providerKey": "openai",
   "modelId": "gpt-4.1",
   "contextWindow": 128000,
@@ -167,7 +167,7 @@ The same stream catches up every committed event after the cursor and then remai
 ```text
 id: 43
 event: agent-event
-data: {"event":{"version":"1.0","type":"TEXT_DELTA","threadSequenceNumber":43,"text":"hello","messageId":"message-1"},"route":{"origin":{"sessionId":"session-1","threadId":"main"},"path":[{"sessionId":"session-1","threadId":"main"}],"threadExecutionId":"execution-123"}}
+data: {"event":{"version":"1.0","type":"TEXT_DELTA","threadSequenceNumber":43,"text":"hello","messageId":"message-1"},"route":{"origin":{"sessionId":"session-1","threadId": "3b9d0c7e5a2f4e1b8c6d9a0f1e2b3c4d"},"path":[{"sessionId":"session-1","threadId": "3b9d0c7e5a2f4e1b8c6d9a0f1e2b3c4d"}],"threadExecutionId":"execution-123"}}
 ```
 
 Historical catch-up uses `agent-event`; live deliveries use `live-agent-event`. In both cases the data is the delivery envelope: read `event` as the domain event and `route` as its immutable origin/path attribution.
@@ -180,7 +180,7 @@ Semantic inputs use `/inputs`, interactive responses use `/responses`, and commi
 
 ## Render Nested Activity
 
-SSE delivers a linear committed stream. A hosted client can project that stream into a transcript, timeline, workflow tree, subagent view, or permission queue by grouping events with fields such as `messageId`, `callId`, `permissionId`, `traceId`, `spanId`, `parentSpanId`, `eventFlowId`, and agent `metadata`.
+SSE delivers a linear committed stream. A hosted client can project that stream into a transcript, timeline, workflow tree, subagent view, or permission queue by grouping events with fields such as `messageId`, `callId`, `requestId`, `traceId`, `spanId`, `parentSpanId`, `messageTurnId`, and agent `metadata`.
 
 Workflow and subagent events may appear in the same observation stream as parent agent events when child execution is routed through the parent event coordinator. Treat the transport as delivery only; use [Render An Event Stream](../sessions-and-streaming/render-an-event-stream.md) for UI projection guidance.
 
@@ -233,7 +233,7 @@ Content-Type: application/json
 {
   "version": "1.0",
   "type": "PERMISSION_RESPONSE",
-  "permissionId": "permission-id-from-request",
+  "requestId": "permission-id-from-request",
   "sourceName": "PermissionMiddleware",
   "choiceId": "allow_once",
   "feedback": null

@@ -65,10 +65,11 @@ A definition whose `clients.{family}.provider.key` names no provider of the comp
 - `HostedFiles`
 - `VoiceActivityDetection`
 - `EndOfTurnDetection`
+- `Decision`
 
 Provider setup pages focus first on `Clients.Chat`. Some provider packages expose additional families. See [Provider Families](../reference/provider-families.md) for the broader client-family model.
 
-The family slot matters as much as the provider key. `openai` can mean chat, text-to-speech, speech-to-text, realtime, image generation, embeddings, or hosted files depending on the slot and referenced provider packages. `elevenlabs` can mean speech-to-text or text-to-speech, but not chat. A provider key is not a promise that every family exists.
+The family slot matters as much as the provider key. `openai` can mean chat, text-to-speech, speech-to-text, realtime, image generation, embeddings, hosted files, or decisions depending on the slot and referenced provider packages. `elevenlabs` can mean speech-to-text or text-to-speech, but not chat, and `typesafe` means only decisions. A provider key is not a promise that every family exists.
 
 Provider selection does not replace the HPD runtime. The same `AgentRuntime` still owns `RunAsync(...)`, tools, middleware, sessions, threads, events, permissions, compaction, hosting, and stored definitions.
 

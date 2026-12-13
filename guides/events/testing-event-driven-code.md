@@ -66,13 +66,9 @@ For request/response flows, subscribe to the request event and respond inside th
 ```csharp
 using var permission = runtime.Subscribe<PermissionRequestEvent>(async ValueTask (request) =>
 {
-    var allow = request.Choices.Single(choice => choice.Id == "allow_once");
     await runtime.RunAsync(new RespondInputEvent
     {
-        Response = new PermissionResponseEvent(
-            PermissionId: request.PermissionId,
-            SourceName: request.SourceName,
-            ChoiceId: allow.Id)
+        Response = request.Answer(approved: true)
     });
 });
 
@@ -87,7 +83,7 @@ Prefer assertions on:
 
 - event type
 - `CallId`
-- request id such as `PermissionId`
+- `RequestId` for permission, question and client-tool requests
 - `MessageId`
 - custom event payload fields
 

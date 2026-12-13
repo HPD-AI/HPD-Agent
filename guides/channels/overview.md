@@ -14,7 +14,7 @@ The runtime maps each key to a scope, where the conversation lives:
 
 | Scope | Opened with | Input goes to | Output and requests come from |
 | --- | --- | --- | --- |
-| `ChannelScope.Session` | `GetOrOpenAsync` | The binding's thread of the session, `main` by default | Every thread of the session |
+| `ChannelScope.Session` | `GetOrOpenAsync` | The binding's thread of the session, the session's first thread by default | Every thread of the session |
 | `ChannelScope.Thread` | `AttachAsync` | The attached thread, always | The attached thread and the threads beneath it |
 
 A session or thread belongs to at most one channel. A session holds either one session-scope channel or thread-scope channels, one per thread, never both: a session channel reads every thread, so it would repeat a thread channel's output. The channel store refuses a key that breaks either rule with `ChannelScopeInUseException` (code `channel_session_in_use`). The exception's `Holder` and `HolderScope` name the key in the way and what it holds.
@@ -46,7 +46,7 @@ The first open of a key creates a session and stores the key. Later opens, in th
 | Option | Read | Default |
 | --- | --- | --- |
 | `Session` | On the key's first open only: returns the session to use, or null for a new one | A new session |
-| `Binding` | On every send of the open channel: who answers | The runtime's default agent on thread `main` |
+| `Binding` | On every send of the open channel: who answers | The runtime's default agent on the session's first thread |
 | `Route` | On every send of the open channel, instead of `Binding`: chooses who answers | None |
 | `WhenBusy` | On every send: what an input does when its thread is busy | The answering agent's `AgentConfig.WhenBusy` |
 | `Persist` | On close: true keeps the key, false removes it so the next open starts a new session | `true` |
@@ -80,11 +80,11 @@ A session that does not exist is refused with `InvalidOperationException`, and a
 
 ```csharp
 var session = await runtime.CreateSessionAsync();
-var thread = new ThreadKey(session, await runtime.CreateThreadAsync(session, "support-ticket-42"));
+var ticket = await runtime.CreateThreadAsync(session.SessionId, "support-ticket-42");
 
 var channel = await runtime.Channels.AttachAsync(
     new ChannelKey("slack", conversationKey),
-    thread,
+    ticket.Key,
     new ChannelOptions { Binding = new ChannelBinding.Agent("support") });
 ```
 
@@ -94,10 +94,10 @@ The thread must exist. Input always goes to that thread; `Binding` or `Route` ch
 
 | Binding | What happens to an input |
 | --- | --- |
-| `ChannelBinding.Agent(agentId, threadId = "main")` | A turn of that agent on the thread of the channel's session, created when it is missing. |
-| `ChannelBinding.None()` | Nothing runs and nothing is written. `SendAsync` returns `AgentAdmission.NoExecution`. Use it while a call waits or plays a menu. |
-| `WorkflowBinding(workflowId, threadId = "main")` | A workflow answers. See [Answer With A Workflow](#answer-with-a-workflow). |
-| No binding and no route | The runtime's default agent, registered with `AddAgent(id, config, isDefault: true)`, on `main`. Without a default agent the send throws `InvalidOperationException`. |
+| `ChannelBinding.Agent(agentId, threadId = null)` | A turn of that agent on the thread of the channel's session, created when it is missing. A null `threadId` answers on the session's first thread. |
+| `ChannelBinding.None()` | Nothing runs and nothing is written; output sent without an input goes to the session's first thread. `SendAsync` returns `AgentAdmission.NoExecution`. Use it while a call waits or plays a menu. |
+| `WorkflowBinding(workflowId, threadId = null)` | A workflow answers, on the session's first thread when `threadId` is null. See [Answer With A Workflow](#answer-with-a-workflow). |
+| No binding and no route | The runtime's default agent, registered with `AddAgent(id, config, isDefault: true)`, on the session's first thread. Without a default agent the send throws `InvalidOperationException`. |
 
 ### Route By Lookup
 
@@ -148,13 +148,13 @@ The turn runs as the runtime's default agent. The runtime needs the workflow fea
 A package defines a binding as a record that derives from `ChannelBinding`, and runs it with an `IChannelBindingHandler` that its runtime feature registers:
 
 ```csharp
-public sealed record TicketBinding(string Queue, string ThreadId = "main") : ChannelBinding;
+public sealed record TicketBinding(string Queue, string? ThreadId = null) : ChannelBinding;
 
 internal sealed class TicketBindingHandler : IChannelBindingHandler
 {
     public bool CanHandle(ChannelBinding binding) => binding is TicketBinding;
 
-    public string GetThreadId(ChannelBinding binding) => ((TicketBinding)binding).ThreadId;
+    public string? GetThreadId(ChannelBinding binding) => ((TicketBinding)binding).ThreadId;
 
     public ValueTask<AgentAdmission> SendAsync(
         ChannelBinding binding,
@@ -164,7 +164,7 @@ internal sealed class TicketBindingHandler : IChannelBindingHandler
             new UserMessagesInputEvent
             {
                 SessionId = context.SessionId,
-                ThreadId = GetThreadId(binding),
+                ThreadId = context.ThreadId,
                 AgentId = ((TicketBinding)binding).Queue,
                 Messages = [context.Input.ToUserMessage()],
                 ClientInputId = context.Input.ClientInputId
@@ -186,7 +186,7 @@ internal sealed class TicketFeature : IAgentRuntimeFeature
 
 The package's builder extension adds the feature with `builder.GetOrAddFeature(() => new TicketFeature())`.
 
-`GetThreadId` names the thread the binding answers on, which `ResolveAsync`, `SayAsync` and `ReplaceMessageAsync` use. `ChannelSendContext.RunAsync(input)` runs the input as the channel's run: with the channel's labels and busy behavior (`context.RunOptions`), on a thread of the channel's session created when missing, and tracked, so closing the channel can cancel it. The input must name the channel's session (`context.SessionId`) and a thread. `ChannelInput.ToUserMessage()` builds the user message with the sender as its author.
+`GetThreadId` names the thread the binding answers on, which `ResolveAsync`, `SayAsync` and `ReplaceMessageAsync` use; null answers on the session's first thread. `ChannelSendContext.ThreadId` carries the thread the runtime resolved: the binding's thread, the first thread when the binding names none, or the attached thread in thread scope. `ChannelSendContext.RunAsync(input)` runs the input as the channel's run: with the channel's labels and busy behavior (`context.RunOptions`), on a thread of the channel's session created when missing, and tracked, so closing the channel can cancel it. The input must name the channel's session (`context.SessionId`) and a thread. `ChannelInput.ToUserMessage()` builds the user message with the sender as its author.
 
 An input the runtime refuses, such as a repeated `MessageId`, throws to the caller and leaves the channel open. Any other exception from the handler ends the channel. Handlers are asked in the order they were added; a binding no handler runs throws `InvalidOperationException`.
 

@@ -105,6 +105,21 @@ Use `OllamaChatRequestOptions` for Ollama-only request properties:
 
 Sampling values that already exist on `ChatClientConfig`, such as `Temperature`, `TopP`, `TopK`, `MaxOutputTokens`, `Seed`, `FrequencyPenalty`, `PresencePenalty`, and `StopSequences`, stay on `Clients.Chat` or `AgentRunConfig.Clients.Chat`.
 
+## Decisions
+
+The `ollama` provider also gives an agent a decision client (`Clients.Decision`) for the decision models an Ollama server serves. It sends each call over the System One protocol to `{endpoint}/v1/systemone`, with no API key:
+
+```csharp
+var assistant = new AgentConfig().WithOllama("llama3");
+assistant.Clients.Decision = new DecisionClientConfig
+{
+    Provider = assistant.Clients.Chat!.Provider,
+    ModelName = "clm-latest"
+};
+```
+
+`ModelName` is required. Requests and answers map to Microsoft.Extensions.AI as described for [TypeSafe (Jev)](typesafe.md#how-requests-are-sent): every question needs instructions. Image `DataContent`, and WAV audio for audio models, is sent in the request's `images` field and shared by every question; a vision or audio model is needed. At most 64 questions are sent, 255 choice candidates and 10 score levels, checked before the request is sent; the model's context and Ollama's request size limits are checked by the server. To set `keep_alive` for a decision call, return `new JsonObject { ["keep_alive"] = "10m" }` from `DecisionOptions.RawRepresentationFactory`.
+
 ## Caveats
 
 Validation checks endpoint URI shape. A successful build still requires a reachable Ollama server and a pulled model.

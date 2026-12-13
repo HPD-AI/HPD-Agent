@@ -141,7 +141,6 @@ export function createDemoAgentClient(): DemoAgentClient {
   const finishRun = async (executionId: string, currentTurnId: string): Promise<void> => {
     emit('MESSAGE_TURN_FINISHED', {
       messageTurnId: currentTurnId,
-      conversationId: `conversation-${executionId}`,
       usage: {
         operations: [{
           usage: {
@@ -176,9 +175,8 @@ export function createDemoAgentClient(): DemoAgentClient {
     });
     emit('MESSAGE_TURN_STARTED', {
       messageTurnId: currentTurnId,
-      conversationId: `conversation-${executionId}`,
       agentName: 'HPD Agent',
-      eventFlowId: currentTurnId,
+      messageTurnId: currentTurnId,
     });
 
     const response = answerFor(prompt);
@@ -196,9 +194,8 @@ export function createDemoAgentClient(): DemoAgentClient {
     const currentTurnId = `turn-${++turnId}`;
     emit('MESSAGE_TURN_STARTED', {
       messageTurnId: currentTurnId,
-      conversationId: 'conversation-intro',
       agentName: 'HPD Agent',
-      eventFlowId: currentTurnId,
+      messageTurnId: currentTurnId,
     });
     await streamText('intro-user', 'What are we testing in this interface?', 'user');
     await streamReasoning(
@@ -217,7 +214,6 @@ export function createDemoAgentClient(): DemoAgentClient {
     );
     emit('MESSAGE_TURN_FINISHED', {
       messageTurnId: currentTurnId,
-      conversationId: 'conversation-intro',
     });
   };
 
@@ -237,9 +233,8 @@ export function createDemoAgentClient(): DemoAgentClient {
     });
     emit('MESSAGE_TURN_STARTED', {
       messageTurnId: currentTurnId,
-      conversationId: `conversation-${executionId}`,
       agentName: 'Coding Agent',
-      eventFlowId: currentTurnId,
+      messageTurnId: currentTurnId,
     });
 
     await streamReasoning(
@@ -253,14 +248,14 @@ export function createDemoAgentClient(): DemoAgentClient {
       messageId: `tool-message-${commandCallId}`,
       toolHarnessName: 'CodingToolHarness',
       callType: 'Command',
-      eventFlowId: currentTurnId,
+      messageTurnId: currentTurnId,
     });
     emit('TOOL_CALL_ARGS', {
       callId: commandCallId,
       argsJson: JSON.stringify({
         request: { action: 'run', command: 'npm test -- --run' },
       }),
-      eventFlowId: currentTurnId,
+      messageTurnId: currentTurnId,
     });
     emit('EXECUTE_COMMAND_PROCESS_STARTED', {
       toolCallId: commandCallId,
@@ -275,7 +270,7 @@ export function createDemoAgentClient(): DemoAgentClient {
       background: false,
       autoBackgroundEligible: false,
       timeoutMilliseconds: 120000,
-      eventFlowId: currentTurnId,
+      messageTurnId: currentTurnId,
     });
 
     const output = [
@@ -307,7 +302,7 @@ export function createDemoAgentClient(): DemoAgentClient {
         truncated: false,
         suppressed: false,
         binary: false,
-        eventFlowId: currentTurnId,
+        messageTurnId: currentTurnId,
       });
       emit('EXECUTE_COMMAND_PROGRESS', {
         toolCallId: commandCallId,
@@ -324,7 +319,7 @@ export function createDemoAgentClient(): DemoAgentClient {
         combinedBytesDiscarded: 0,
         outputObserved: true,
         outputEventsSuppressed: false,
-        eventFlowId: currentTurnId,
+        messageTurnId: currentTurnId,
       });
     }
     emit('EXECUTE_COMMAND_PROCESS_EXITED', {
@@ -349,20 +344,20 @@ export function createDemoAgentClient(): DemoAgentClient {
       outputEventsSuppressed: false,
       maxPersistedOutputBytes: 65536,
       combinedOutputFormat: 'hpd.execute-command.interleaved.v1',
-      eventFlowId: currentTurnId,
+      messageTurnId: currentTurnId,
     });
     emit('TOOL_CALL_RESULT', {
       callId: commandCallId,
       name: 'ExecuteCommand',
       result: { text: '<execute_command status="completed" exit_code="0" command="npm test -- --run" />' },
-      eventFlowId: currentTurnId,
+      messageTurnId: currentTurnId,
     });
     emit('TOOL_CALL_END', {
       callId: commandCallId,
       messageId: `tool-message-${commandCallId}`,
       name: 'ExecuteCommand',
       argsJson: '{}',
-      eventFlowId: currentTurnId,
+      messageTurnId: currentTurnId,
     });
 
     emit('TOOL_CALL_START', {
@@ -371,12 +366,12 @@ export function createDemoAgentClient(): DemoAgentClient {
       messageId: `tool-message-${editCallId}`,
       toolHarnessName: 'CodingToolHarness',
       callType: 'FileMutation',
-      eventFlowId: currentTurnId,
+      messageTurnId: currentTurnId,
     });
     emit('TOOL_CALL_ARGS', {
       callId: editCallId,
       argsJson: JSON.stringify({ path: filePath, oldString: 'thread.observe(', newString: 'thread.observe({ extensions })' }),
-      eventFlowId: currentTurnId,
+      messageTurnId: currentTurnId,
     });
     await sleep(180);
     emit('FILE_EDIT_APPLIED', {
@@ -410,20 +405,20 @@ export function createDemoAgentClient(): DemoAgentClient {
           ' );',
         ],
       }],
-      eventFlowId: currentTurnId,
+      messageTurnId: currentTurnId,
     });
     emit('TOOL_CALL_RESULT', {
       callId: editCallId,
       name: 'EditFile',
       result: { text: 'Updated src/session/project-thread.ts (+3 -1)' },
-      eventFlowId: currentTurnId,
+      messageTurnId: currentTurnId,
     });
     emit('TOOL_CALL_END', {
       callId: editCallId,
       messageId: `tool-message-${editCallId}`,
       name: 'EditFile',
       argsJson: '{}',
-      eventFlowId: currentTurnId,
+      messageTurnId: currentTurnId,
     });
 
     await sleep(120);
@@ -446,7 +441,7 @@ export function createDemoAgentClient(): DemoAgentClient {
         code: 'TS7006',
         message: 'Extension state is application-owned and should be validated before rendering.',
       }],
-      eventFlowId: currentTurnId,
+      messageTurnId: currentTurnId,
     });
 
     await streamText(
@@ -468,9 +463,8 @@ export function createDemoAgentClient(): DemoAgentClient {
     });
     emit('MESSAGE_TURN_STARTED', {
       messageTurnId: currentTurnId,
-      conversationId: `conversation-${activeExecutionId}`,
       agentName: 'HPD Agent',
-      eventFlowId: currentTurnId,
+      messageTurnId: currentTurnId,
     });
     await streamReasoning(
       `approval-reasoning-${currentTurnId}`,
@@ -478,11 +472,11 @@ export function createDemoAgentClient(): DemoAgentClient {
     );
     emit('PERMISSION_REQUEST', {
       permissionDomain: 'ToolExecution',
-      permissionId: `permission-${currentTurnId}`,
+      requestId: `permission-${currentTurnId}`,
       sourceName: 'HPD.Agent.Permissions',
       functionName: 'deploy_preview',
       callId: `approval-tool-${currentTurnId}`,
-      eventFlowId: currentTurnId,
+      messageTurnId: currentTurnId,
       choices: [
         { id: 'allow_once', label: 'Allow once', kind: 'Allow' },
         { id: 'allow_session', label: 'Allow for session', kind: 'Allow' },
@@ -622,19 +616,19 @@ export function createDemoAgentClient(): DemoAgentClient {
           if (input.type === 'PERMISSION_RESPONSE') {
             const choice = String(input.choiceId ?? '');
             emit('PERMISSION_RESPONSE', {
-              permissionId: input.permissionId,
+              requestId: input.requestId,
               agentId: AGENT_ID,
               domain: 'ToolExecution',
               decisionKind: choice.startsWith('allow') ? 'Allow' : 'Deny',
               decisionSource: 'UserDecision',
-              eventFlowId: pendingApprovalTurn,
+              messageTurnId: pendingApprovalTurn,
             });
             globalThis.setTimeout(() => void completeApproval(choice.startsWith('allow')), 180);
           }
           return {
             accepted: true,
             status: 'accepted',
-            requestId: String(input.permissionId ?? input.requestId ?? ''),
+            requestId: String(input.requestId ?? ''),
             message: null,
           };
         },

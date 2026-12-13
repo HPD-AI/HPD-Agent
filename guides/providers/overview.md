@@ -149,6 +149,7 @@ Use these current chat provider keys:
 | Replicate | `replicate` | [Replicate](replicate.md) |
 | Google AI | `google-ai` | [Google AI](google-ai.md) |
 | Ollama | `ollama` | [Ollama](ollama.md) |
+| TypeSafe (Jev) | `typesafe` | [TypeSafe (Jev)](typesafe.md) |
 | Hugging Face | `huggingface` | [Hugging Face](huggingface.md) |
 | Mistral | `mistral` | [Mistral](mistral.md) |
 | Amazon Bedrock | `bedrock` | [Amazon Bedrock](bedrock.md) |
@@ -156,7 +157,7 @@ Use these current chat provider keys:
 | OpenAI audio | `openai` | [OpenAI Audio](openai-audio.md) |
 | ElevenLabs audio | `elevenlabs` | [ElevenLabs Audio](elevenlabs-audio.md) |
 
-OpenRouter and Azure AI Inference legacy are outside the primary setup path. OpenRouter has a provider package with an `AgentConfig.WithOpenRouter(...)` method but no setup page. Azure AI Inference is obsolete and should be treated as legacy-only.
+OpenRouter and Azure AI Inference legacy are outside the primary setup path. OpenRouter has a provider package with an `AgentConfig.WithOpenRouter(...)` method, which also provides a decision client (`Clients.Decision`), but no setup page. Azure AI Inference is obsolete and should be treated as legacy-only.
 
 ## Agent Definition Style
 

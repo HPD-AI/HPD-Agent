@@ -126,13 +126,16 @@ using var text = runtime.Subscribe<TextDeltaEvent>(evt => Console.Write(evt.Text
 
 // pull: forward at your own pace (SSE, WebSocket, a bot)
 await using var events = runtime.Subscribe<AgentEvent>(
-    new ThreadKey(sessionId, "main"),
+    chat.Key,
     AgentEventHierarchy.ThreadAndDescendants);
 await foreach (var evt in events)
     await socket.SendAsync(evt);
 ```
 
 Both shapes take the same scope: all of the runtime's own events, one exact thread, or a thread hierarchy.
+A `ThreadHandle` such as `chat` has the push shape already scoped to its thread:
+`chat.Subscribe<TextDeltaEvent>(...)` sees only that thread's events, and
+`chat.Subscribe<TEvent>(AgentEventHierarchy.ThreadAndDescendants, handler)` adds the threads beneath it.
 The inbox is subscribed when `Subscribe` returns, so nothing emitted before your first read is
 lost. Its policy decides what happens when you fall behind: `EventInboxOptions.Deterministic()`
 (the default shape) makes the agent wait, `LatestOnly()` keeps only the newest event, and
@@ -140,7 +143,7 @@ lost. Its policy decides what happens when you fall behind: `EventInboxOptions.D
 shape stops observation only; it never cancels the run. Process-local struct events use
 `SubscribeStruct<TEvent>(...)`.
 
-For hierarchy, use the most specific correlation fields available: `MessageId` for message content, `CallId` for tools, request ids such as `PermissionId` for bidirectional flows, workflow node ids for workflows, agent metadata for child-agent labels, and trace/span fields for trace views.
+For hierarchy, use the most specific correlation fields available: `MessageId` for message content, `CallId` for tools, `RequestId` for bidirectional flows, workflow node ids for workflows, agent metadata for child-agent labels, and trace/span fields for trace views.
 
 Durable thread-scoped projectable events commit to the canonical journal before publication.
 Live-only diagnostics, progress, metrics, and high-volume samples use their dedicated runtime

@@ -95,12 +95,13 @@ app.MapPost("/read-aloud", async (HttpContext http) =>
     var agent = setup.AgentOf(http.Request.Query["agent"].ToString() + "~read-aloud");
     var text = await new StreamReader(http.Request.Body).ReadToEndAsync();
     var runtime = Runtime();
-    var session = await runtime.CreateSessionAsync();
+    var chat = await runtime.CreateSessionAsync();
+    var session = chat.SessionId;
     using var watch = observer.Watch(session);
     feed.Send("log", $"read-aloud run: agent {agent}, run config Voice.ReadAloud = Always, session {session}");
     try
     {
-        var result = await runtime.RunAsync(string.IsNullOrWhiteSpace(text) ? "Say hello." : text, session, "main", agent,
+        var result = await chat.RunAsync(string.IsNullOrWhiteSpace(text) ? "Say hello." : text, agent,
             new AgentRunConfig { Voice = new VoiceRunConfig { ReadAloud = ReadAloudMode.Always } });
         feed.Send("agent", result.Text, "read-aloud-" + session);
         await Task.Delay(TimeSpan.FromSeconds(1));

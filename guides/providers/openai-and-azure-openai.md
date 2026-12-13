@@ -49,7 +49,7 @@ The equivalent `Clients.Chat` shape is:
 
 `Endpoint` can be used for a custom OpenAI-compatible endpoint. The API key alias is `OPENAI_API_KEY`; custom endpoint lookup follows the environment naming convention `OPENAI_ENDPOINT`. Credentials are resolved lazily when a run first acquires this provider client; a missing credential fails that run, not `BuildAsync()`.
 
-The OpenAI provider package also contributes image generation, embeddings, and hosted-file clients under the `openai` key. Configure those through the matching `Clients.ImageGeneration`, `Clients.Embeddings`, or `Clients.HostedFiles` family slot when your app needs them. Audio lives in the separate OpenAI audio provider package.
+The OpenAI provider package also contributes image generation, embeddings, hosted-file, and decision clients under the `openai` key. Configure those through the matching `Clients.ImageGeneration`, `Clients.Embeddings`, `Clients.HostedFiles`, or `Clients.Decision` family slot when your app needs them. Audio lives in the separate OpenAI audio provider package.
 
 ## Runtime Chat Options
 
@@ -214,6 +214,8 @@ HPD provider docs are organized by client family, not by provider-specific agent
 `Clients.Chat` is the normal text model path. Tools, permissions, middleware, sessions, threads, events, and hosting stay in HPD's runtime.
 
 `Clients.HostedFiles` is used for provider-native file upload when the content upload strategy chooses hosted files. The framework content store remains the app-owned fallback or local path.
+
+`Clients.Decision` gives code an `IDecisionClient` on OpenAI's Decisions API: it answers yes/no, choice and score questions with a probability for each allowed answer. The Azure OpenAI provider does not register this family. See [Decision clients](../../changelog/decision-clients.md).
 
 OpenAI realtime audio is configured by the OpenAI audio provider under `Clients.Realtime`; it is separate from the chat provider and from finite speech-to-text.
 

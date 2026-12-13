@@ -74,12 +74,14 @@ The start/stop middleware hooks run once per owner:
 - Middleware an agent's definition declares: start hooks run when that agent is built, stop hooks when it is disposed.
 - Message-turn, iteration, function, and thread hooks run inside each turn.
 
-A run without a session starts an ordinary session with its main thread. `AgentTurnResult.SessionId` and `ThreadId` identify it, so the conversation can be continued:
+A run without a session starts an ordinary session with its first thread. `AgentTurnResult.Thread`, a `ThreadKey`, identifies it, so the conversation can be continued through a handle on that thread:
 
 ```csharp
 var first = await runtime.RunAsync("Draft a release note.");
-await runtime.RunAsync("Make it shorter.", sessionId: first.SessionId);
+await runtime.Thread(first.Thread!.Value).RunAsync("Make it shorter.");
 ```
+
+`Thread` is set on every result of `runtime.RunAsync(string ...)` and of a handle's `RunAsync`. Only `AgentTurnResult.Empty`, returned when the agent is shutting down, has none, and `runtime.RunAsync(string ...)` throws `OperationCanceledException` in that case.
 
 ## One Runtime, Many Agents
 
@@ -98,7 +100,7 @@ Any of them can answer a turn. Agents are independent of sessions and threads, s
 
 ```csharp
 var first = await runtime.RunAsync("Fix the failing test.");
-await runtime.RunAsync("Review that change.", sessionId: first.SessionId, agentId: "reviewer");
+await runtime.Thread(first.Thread!.Value).RunAsync("Review that change.", agentId: "reviewer");
 ```
 
 Each execution records the agent that ran it (`ThreadExecutionStartedEvent.AgentId`), and `ThreadExecution.Models` lists the provider and model pairs it called, in first-use order. The runtime builds every agent from its own definition plus the runtime's shared parts:

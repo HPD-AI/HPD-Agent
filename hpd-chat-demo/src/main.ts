@@ -621,12 +621,12 @@ async function connectDemo(): Promise<void> {
 
 async function connectLive(baseUrl: string, agentId: string): Promise<void> {
   const client = new AgentClient({ baseUrl });
-  const { session } = await client.sessions.create({ agentId });
+  const { session, thread } = await client.sessions.create({ agentId });
   controller = createThreadController({
     client,
     agentId,
     sessionId: session.id,
-    threadId: 'main',
+    threadId: thread.id,
   });
   controller.projection.subscribe(scheduleRender);
   await controller.start({ includeExecutions: true });

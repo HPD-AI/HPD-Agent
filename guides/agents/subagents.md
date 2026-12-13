@@ -447,7 +447,7 @@ Completing a delegation does not destroy the child conversation. A child is addr
 To find a thread's subagents, list them from the session store:
 
 ```csharp
-var parent = new ThreadKey(sessionId, "main");
+var parent = chat.Key;
 var children = await runtime.SessionStore.GetSubAgentsAsync(parent) ?? [];
 
 foreach (var child in children)
@@ -462,11 +462,7 @@ foreach (var child in children)
 A subagent's thread is an ordinary thread. Send it a message with any agent, or run the subagent's agent on any other thread:
 
 ```csharp
-await runtime.RunAsync(new UserMessagesInputEvent
-{
-    AgentId = child.ChildAgentId, SessionId = child.ChildThread.SessionId, ThreadId = child.ChildThread.ThreadId,
-    Messages = [new ChatMessage(ChatRole.User, "Check the tests too.")]
-});
+await runtime.Thread(child.ChildThread).RunAsync("Check the tests too.", agentId: child.ChildAgentId);
 ```
 
 The parent is not notified of direct input; it reads its children with its own tools. The child's `Parent` tool works on every run of its thread: it reports results to, and asks questions of, the parent thread recorded when the thread was created.
@@ -474,9 +470,9 @@ The parent is not notified of direct input; it reads its children with its own t
 ## Child Threads
 
 A child thread records one thing about how it was made: the thread that created it.
-`Thread.ParentSessionId` and `Thread.ParentThreadId`, and `ThreadDescriptor.Parent`, name the
-parent thread; `ThreadDto` carries `parentSessionId` and `parentThreadId`. A thread with no parent
-has none.
+`Thread.ParentThread` and `ThreadDescriptor.Parent` name the parent thread as a `ThreadKey`;
+`ThreadDto` carries it as `parentThread`, an object with `sessionId` and `threadId`. A thread with
+no parent has none.
 
 Everything else about the delegation belongs to the parent, not the child thread: its local id,
 role, `ChildAgentId`, invocation, tool call, and context policy are in the parent's registry

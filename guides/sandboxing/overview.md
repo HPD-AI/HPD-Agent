@@ -120,12 +120,12 @@ A host renders `PermissionRequestEvent` and returns:
 using HPD.Agent.Permissions;
 
 new PermissionResponseEvent(
-    request.PermissionId,
+    request.RequestId,
     request.SourceName,
     ChoiceId: selectedChoice.Id);
 ```
 
-The response is validated against the request's permission ID, source, and
+The response is validated against the request's `RequestId`, source, and
 declared choice set. A canceled dialog resolves to the request's deny choice.
 Request cancellation and timeout produce deny resolutions with
 `PermissionGrantSource.Cancelled` or `PermissionGrantSource.TimedOut`.
@@ -133,7 +133,7 @@ Request cancellation and timeout produce deny resolutions with
 The terminal event contains:
 
 ```text
-PermissionId
+RequestId
 CallId
 AgentId
 Domain

@@ -53,7 +53,9 @@ if (!HPDApplicationCompositionHost.TryGetApplication(out var application))
         "A generated HPD application composition is required.");
 }
 
-var scope = new AgentTuiRuntimeScope("tui-agent", "local-session", "main");
+// An existing conversation, such as the id and firstThreadId POST /sessions returned.
+// A session or thread the server does not have is created on first use.
+var scope = new AgentTuiRuntimeScope("tui-agent", sessionId, threadId);
 await using var runtime = new HostedAgentTuiRuntime(new HostedAgentTuiRuntimeOptions
 {
     BaseAddress = new Uri("http://127.0.0.1:5057/hpd/"),
@@ -139,8 +141,10 @@ Compaction arrives on the same observation stream as an appended `THREAD_HISTORY
 ## Scope Defaults
 
 If `DefaultScope` is not supplied, `HostedAgentTuiRuntime` reads `GET /agents` and starts on the
-runtime's default agent, or on its only agent when it has one, in session `local-session` and thread
-`main`. A runtime with several agents and no default has no starting agent: resolving the initial
+runtime's default agent, or on its only agent when it has one, in session `local-session` and that
+session's first thread, read from the session's `firstThreadId`. When the session does not exist yet,
+the TUI creates it and runs on its new first thread; when its first thread was deleted, the TUI
+creates a thread with a generated id. A runtime with several agents and no default has no starting agent: resolving the initial
 target fails and names the agents, so pass a scope that names one. The runtime's registration name
 is not an agent id.
 

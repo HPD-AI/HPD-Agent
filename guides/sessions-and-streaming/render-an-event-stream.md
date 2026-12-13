@@ -67,9 +67,9 @@ using HPD.Agent.Workflows;
 static string ProjectionKey(AgentEvent evt) =>
     evt switch
     {
-        PermissionRequestEvent e => $"permission:{e.PermissionId}",
-        PermissionResponseEvent e => $"permission:{e.PermissionId}",
-        PermissionResolvedEvent e => $"permission:{e.PermissionId}",
+        PermissionRequestEvent e => $"permission:{e.RequestId}",
+        PermissionResponseEvent e => $"permission:{e.RequestId}",
+        PermissionResolvedEvent e => $"permission:{e.RequestId}",
         ToolCallStartEvent e => $"tool:{e.CallId}",
         ToolCallArgsEvent e => $"tool:{e.CallId}",
         ToolCallResultEvent e => $"tool:{e.CallId}",
@@ -78,7 +78,7 @@ static string ProjectionKey(AgentEvent evt) =>
         WorkflowAgentStartedEvent e => $"workflow:{e.WorkflowName}:agent:{e.AgentId}",
         AgentEvent e when e.Metadata is not null =>
             $"agent:{string.Join("/", e.Metadata.AgentChain)}",
-        _ => evt.TraceId ?? evt.EventFlowId ?? "run"
+        _ => evt.TraceId ?? "run"
     };
 ```
 
@@ -101,7 +101,7 @@ Examples:
 
 - Attach text deltas to `message:{MessageId}`.
 - Attach tool args, result, and end to `tool:{CallId}`.
-- Attach permission request/response to `permission:{PermissionId}`, and show it near the matching `CallId`.
+- Attach permission request/response to `permission:{RequestId}`, and show it near the matching `CallId`.
 - Attach workflow node events to `workflow:{WorkflowName}:agent:{AgentId}`.
 - Use `Metadata.AgentChain` to label child agent output when it is present.
 - Use `TraceId`, `SpanId`, and `ParentSpanId` for trace views, but do not require every event to have span data.

@@ -29,7 +29,8 @@ The TUI runtime receives a built `AgentRuntime`. Provider setup, tools, and inst
 ## Run The TUI
 
 ```csharp
-var scope = new AgentTuiRuntimeScope(agentId, sessionId, "main");
+var chat = await agentRuntime.CreateSessionAsync();
+var scope = new AgentTuiRuntimeScope(agentId, chat.SessionId, chat.ThreadId);
 await using var runtime = new InMemoryAgentTuiRuntime(agentRuntime, scope);
 await using var app = HpdAgentTuiApp.Create(
     runtime,
@@ -51,8 +52,10 @@ If you do not pass a default scope to `InMemoryAgentTuiRuntime`, it uses:
 ```text
 agentId: the runtime's default agent
 sessionId: local-session
-threadId: main
+threadId: the first thread of local-session
 ```
+
+When `local-session` does not exist yet, the scope holds a generated placeholder thread id until the session is created, and the session's first thread replaces it. When the session's first thread was deleted, the TUI opens the first of its remaining threads.
 
 Passing the scope explicitly is clearer in docs and production code because it makes the session and thread visible at the call site.
 

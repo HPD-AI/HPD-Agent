@@ -56,4 +56,4 @@ By default each node uses a new thread in each run.
 ## Code steps
 
 A code step implements HPD-Graph's `IGraphNodeHandler<GraphContext>`. Register it with `AddWorkflowHandler`, and name
-it in the graph with `AddHandlerNode`. Conditions that need code are registered with `AddWorkflowCondition`.
+it in the graph with `AddHandlerNode`. Conditions are HPD-Graph expressions; logic that needs code is an `IGraphFunction`, registered with `AddWorkflowFunction` and called by name in an expression.

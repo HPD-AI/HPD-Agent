@@ -75,7 +75,13 @@ await runtime.RunAsync("Triage the open login issues.", runConfig: new AgentRunC
 });
 ```
 
-A member left `null` keeps the agent's value. `ToolGraphRunPolicy` has only `MaxSteps`, `MaxConcurrency` and `Timeout`; the other settings belong to the agent. Setting `ToolGraph` on a run of an agent that does not use ToolGraph is refused before any model call with the code `toolgraph_not_configured`. A run's limits also reach the subagents of that run that use ToolGraph. A subagent that does not use ToolGraph ignores them.
+In JSON the same override is the `toolGraph` member of the run configuration:
+
+```json
+{ "toolGraph": { "maxSteps": 8, "maxConcurrency": 2, "timeout": "00:02:00" } }
+```
+
+A member left `null` keeps the agent's value. `ToolGraphRunPolicy` has only `MaxSteps`, `MaxConcurrency` and `Timeout`; the other settings belong to the agent. Setting `ToolGraph` on a run of an agent that does not use ToolGraph is refused before any model call with the code `toolgraph_not_configured`. The tool description shows the agent's `MaxSteps`, fixed when the agent is built, so a lower `MaxSteps` for one run is enforced but not shown to the model. A run's limits also reach the subagents of that run that use ToolGraph. A subagent that does not use ToolGraph ignores them.
 
 ## Register Host Functions
 
@@ -234,7 +240,7 @@ Asked for that task, the model might send this plan:
 }
 ```
 
-With the default `AllowBackground = true` the model sends the plan inside an envelope, `{ "arguments": <plan> }`. See [Background Plans](#background-plans).
+With the default `AllowBackground = true` the model sends the plan inside an envelope, `{ "arguments": <plan> }`. A bare plan without the `arguments` envelope is refused with the error `invalid_invocation_envelope`, and nothing runs. See [Background Plans](#background-plans).
 
 HPD checks the plan, runs `SearchIssues`, reshapes its result, calls `AddComment` once per urgent issue, and takes the branch whose condition holds. The model receives one result:
 
@@ -313,7 +319,7 @@ When the plan finishes, its result reaches the model as a notification: a hidden
 
 While a step of a background plan waits for an approval, the operation shows the provider status `InputRequired`. Cancelling the operation cancels the plan: running steps get a cancellation, and steps that have not started do not run.
 
-With `AllowBackground = false` the tool takes the plan itself, with no envelope and no `invocation` field, and the tool description says nothing about the background.
+With `AllowBackground = false` the tool takes the plan itself, with no envelope and no `invocation` field, and the tool description says nothing about the background. The tool is then synchronous only, and every plan runs inline.
 
 ## Resume After A Crash
 
@@ -376,11 +382,18 @@ public sealed class PlanStepLog : IAgentMiddleware
 
 The steps of one layer of a plan arrive as one group of kind `PlanLayer`. The items of an `each` step arrive as groups of kind `EachItems`.
 
+## Cost
+
+The tool description is the plan language. With the default settings it is about 9.8 KB, roughly 3,500 Gemini tokens, and it is sent with every request of an agent that has ToolGraph, whether or not the model writes a plan. It grows with `IncludeMathOperators` and with each host function, and it follows `MaxSteps`.
+
+In HPD's Gemini evaluation, a plan paid for itself at roughly 8 or more dependent model calls, or at roughly 7,000 or more tokens of intermediate data that would otherwise go back to the model. For one or two simple calls the description costs more than the plan saves.
+
+HPD does not tell the model when to use a plan. The model chooses between a direct call, several direct calls in one turn, and a plan of one or more steps.
+
 ## Limits And Gotchas
 
 - A plan may call only the tools the model could call at that moment. A tool behind a collapsed container is not one of them yet. The plan is rejected with `replan_required`, HPD expands the container, and the model has to write the plan again. See [Collapsing And Containers](collapsing-and-containers.md).
 - Tools that are not declared `ReadOnly` run one at a time. This includes MCP tools and other external tools, which are always treated as changing state.
-- The tool description says "at most 64 steps" whatever `MaxSteps` is. The limits you set are what HPD enforces, and a plan above them is rejected with `limit_exceeded`.
 - A repeat with a `delay` of 30 seconds or more ends a foreground plan as `suspended`, because it cannot wait inside the turn. A background plan waits it out.
 - The `notices` field of a result exists but this version never fills it.
 - A plan cannot call `execute_tool_graph` or `Parent`, or a tool in `ExcludedTools`. The error is `excluded_tool`.

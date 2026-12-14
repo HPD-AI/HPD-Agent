@@ -14,7 +14,7 @@ A plan is a JSON object:
 
 A duration is a positive number and a unit: `500ms`, `90s`, `2m` or `1h`.
 
-With `AllowBackground` on, the model wraps the plan: `{ "arguments": <plan>, "invocation": { "mode": "background" } }`. The envelope is not part of the plan. See [Background Plans](../guides/tools/tool-graph.md#background-plans).
+With `AllowBackground` on, the model wraps the plan: `{ "arguments": <plan>, "invocation": { "mode": "background" } }`. A bare plan without `arguments` is refused with `invalid_invocation_envelope`. The envelope is not part of the plan. See [Background Plans](../guides/tools/tool-graph.md#background-plans).
 
 ## Steps
 
@@ -517,7 +517,7 @@ A step's `error.code` is one of these:
 | `timeout` | The step's own time, the tool's per-call timeout, or the plan's time ran out. |
 | `cancelled` | The step was cancelled while it ran. |
 | `interrupted` | The call ended the whole turn. |
-| `short_circuited`, `output_tool`, `background_accepted` | The call ended in one of these other ways instead of returning a result. |
+| `short_circuited`, `output_tool` | The call ended in one of these other ways instead of returning a result. |
 | `effect_unknown` | See the table above. |
 | `item_failed` | An `each` step had failed items and no single error to report. |
 | `type_mismatch` | A value had the wrong type, for example an `each` over something that is not a list. |

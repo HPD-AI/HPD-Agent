@@ -84,8 +84,7 @@ for declaration and lifecycle examples.
 | Iteration | `BeforeIterationAsync` | Before each model iteration | Prompt/message modification, chat option tuning, per-iteration policy |
 | Model wrapper | `WrapModelTurnStreamingAsync` | Around the streaming model turn when the middleware opts in | Retry, caching, request modification, streaming transformation, progressive metrics |
 | Tool iteration | `BeforeToolExecutionAsync` | After the model returns tool calls but before tools execute | Whole-iteration tool validation, permission checks, tool filtering |
-| Function batch | `BeforeParallelBatchAsync` | Before a parallel batch of functions executes | Batch-level permissions, rate limiting, batch approval |
-| Function | `BeforeFunctionAsync` | Before each individual function executes | Argument validation, per-function permission checks, logging, overrides |
+| Function | `BeforeFunctionAsync` | Before each individual function executes. The calls released together are a group, admitted one after another in group order. | Argument validation, per-function permission checks, set-level decisions on the group's first call, logging, overrides |
 | Function wrapper | `WrapFunctionCallAsync` | Around the actual function body | Retry, caching, timeout, result transformation |
 | Function | `AfterFunctionAsync` | After a function completes or throws | Result formatting, function telemetry, exception observation |
 | Iteration | `AfterIterationAsync` | After tool results are collected for an iteration | Result aggregation, error recovery, state updates |

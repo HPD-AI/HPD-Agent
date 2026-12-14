@@ -10,7 +10,7 @@ Middleware hooks fire at different levels: the runtime, a channel, an input, a m
 | Input | `BeforeInputAsync`, `AfterInputAsync` | Once per input, including control inputs that start no turn | The answering agent's pipeline |
 | Message turn | `BeforeMessageTurnAsync`, `AfterMessageTurnAsync` | Once per user message turn | The answering agent's pipeline |
 | Iteration | `BeforeIterationAsync`, `WrapModelTurnStreamingAsync`, `BeforeToolExecutionAsync`, `AfterIterationAsync` | Once per model call in the turn | The answering agent's pipeline |
-| Function | `BeforeParallelBatchAsync`, `BeforeFunctionAsync`, `WrapFunctionCallAsync`, `AfterFunctionAsync` | Per batch and per tool call | The answering agent's pipeline |
+| Function | `BeforeFunctionAsync`, `WrapFunctionCallAsync`, `AfterFunctionAsync` | Per tool call | The answering agent's pipeline |
 | Thread | `BeforeThreadForkCommitAsync` | When a fork is committed | The agent's pipeline |
 | Error | `OnErrorAsync` | Once per terminal failure | All middleware |
 
@@ -40,7 +40,6 @@ AgentRuntime
 │   │   │         ┌ BeforeIterationAsync
 │   │   │         │   WrapModelTurnStreamingAsync
 │   │   │         │   BeforeToolExecutionAsync
-│   │   │         │     BeforeParallelBatchAsync
 │   │   │         │     BeforeFunctionAsync → WrapFunctionCallAsync → AfterFunctionAsync
 │   │   │         └ AfterIterationAsync
 │   │   │       AfterMessageTurnAsync

@@ -120,6 +120,12 @@ context. Progress notifications are opt-in because they can be frequent and nois
 operation may still expose richer controls through its own tools or handle ID; HPD does not have a
 generic public `BackgroundHandle` API.
 
+## Background ToolGraph Plans
+
+The `execute_tool_graph` tool of [ToolGraph](../guides/tools/tool-graph.md) is a runtime background invocation with the `ModelChoice` policy when `AllowBackground` is on (the default), and the model may then run a plan as an operation. With `AllowBackground` off, the tool's policy is `SynchronousOnly` and every plan runs inline. Its steps are ordinary calls under the plan's own handle, and they run inside the plan, never as operations of their own, and the operation shows `InputRequired` while a step waits for an approval.
+
+When the plan ends, its complete result reaches the model as a hidden assistant call to `agent_operation_result` and the matching tool result, in the same form a foreground plan returns it. A background plan is journaled and carries on after a restart; see [Resume After A Crash](../guides/tools/tool-graph.md#resume-after-a-crash).
+
 ## Events
 
 | Event | Meaning |
@@ -158,5 +164,6 @@ Use:
 - [Events Reference](../reference/events.md)
 - [Tool And Function Events](../guides/events/tool-and-function-events.md)
 - [Tools, Functions, And Harnesses](tools-functions-and-harnesses.md)
+- [ToolGraph](../guides/tools/tool-graph.md)
 - [Subagents](../guides/agents/subagents.md)
 - [Hosted Lifecycle And Recovery](../guides/hosting/hosted-lifecycle-and-recovery.md)

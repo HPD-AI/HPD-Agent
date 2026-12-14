@@ -91,7 +91,7 @@ To give one agent its own instance instead, declare the middleware on that agent
 | Wrap streaming model output for retries, sanitization, token accounting, or stream transforms | `WrapModelTurnStreamingAsync` |
 | Inspect all tool calls the model requested before any tool runs | `BeforeToolExecutionAsync` |
 | Skip all pending tools for an iteration | `BeforeToolExecutionAsync` with `SkipToolExecution = true` |
-| Check a parallel batch as a batch before individual functions are prepared | `BeforeParallelBatchAsync` |
+| Decide once for all calls released together, such as one approval or a quota | `BeforeFunctionAsync`, reading `context.Group` and acting when `Group.IsFirst` |
 | Block or override one function call | `BeforeFunctionAsync` with `BlockExecution = true` and `OverrideResult` |
 | Time, retry, time out, or transform actual function execution | `WrapFunctionCallAsync` |
 | Format a function result or observe a function exception after execution | `AfterFunctionAsync` |
@@ -99,7 +99,7 @@ To give one agent its own instance instead, declare the middleware on that agent
 | Adjust middleware state before a thread fork is committed | `BeforeThreadForkCommitAsync` |
 | Observe each terminal non-cancellation failure | `OnErrorAsync` |
 
-`BeforeToolExecutionAsync` and `BeforeParallelBatchAsync` are easy to confuse. Use `BeforeToolExecutionAsync` when the model response has been parsed and you want a whole-iteration decision across all pending tool calls. Use `BeforeParallelBatchAsync` when HPD Agent has identified a batch of functions that will execute in parallel and your policy depends on the batch shape, batch id, or model order before per-function hooks run.
+Use `BeforeToolExecutionAsync` when the model response has been parsed and you want a whole-iteration decision across all pending tool calls. Use `BeforeFunctionAsync` for decisions about one call, and read `context.Group` when the policy depends on the calls released with it, such as the group's size, kind or model order.
 
 See [Middleware Hook Fields](hook-fields.md) for every context property,
 control field, and writable result on each hook.
@@ -222,7 +222,7 @@ public Task BeforeFunctionAsync(
 }
 ```
 
-Use `BeforeParallelBatchAsync` when the policy is about the whole batch, such as "no more than three network tools at once" or "ask once for approval before this batch runs." The built-in permission flow uses this hook to evaluate a parallel batch before individual function hooks.
+When the policy is about the whole group, such as "ask once for approval before these calls run," read `context.Group`. Decide on the first call (`Group.IsFirst`), record the decision in middleware state, and let later calls of the group read it. The built-in permission flow authorizes each call in `BeforeFunctionAsync`.
 
 ## Read Caller-Supplied Run Context
 
@@ -446,4 +446,4 @@ Do not overuse `BeforeToolExecutionAsync` for per-function decisions. If only on
 
 **Putting streaming side effects before the returned iterator:** `WrapModelTurnStreamingAsync` may be called once as a probe and once for real execution.
 
-**Expecting `BeforeParallelBatchAsync` for single tool calls:** it is a parallel-batch hook. Use `BeforeFunctionAsync` for behavior that must run for every individual function.
+**Looking for a batch hook:** there is none. `BeforeFunctionAsync` runs for every call, one after another in group order, and a single call is a group of one.

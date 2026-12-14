@@ -94,24 +94,29 @@ Session and thread identities carried by the input are available through
 | Hook | Fields | Control |
 | --- | --- | --- |
 | `BeforeToolExecutionAsync` | `Response`, `ToolCalls`, `RunConfig`, shared context fields | Set `SkipToolExecution` and `OverrideResponse` to bypass every tool requested in the current model response. |
-| `BeforeParallelBatchAsync` | `ParallelFunctions`, `RunConfig`, shared context fields | Batch inspection only. Per-function control remains in `BeforeFunctionAsync`. |
-| `BeforeFunctionAsync` | `Function`, `CallId`, `Invocation`, `ToolCallIndex`, `Arguments`, `InvocationMode`, `PermissionGrant`, `PermissionRequired`, `ToolHarnessName`, `SkillName`, `ClientToolOperations`, `RunConfig`, shared context fields | Set `BlockExecution` and `OverrideResult` for one function call. |
-| `AfterFunctionAsync` | `Function`, `CallId`, `Invocation`, `ToolCallIndex`, `InvocationMode`, `OriginalResult`, `Result`, `Exception`, `ResultMetadata`, `CommittedToolBodyOperation`, `ToolHarnessName`, `SkillName`, `RunConfig`, shared context fields | `Result` and `Exception` are mutable. Helpers include `IsSuccess`, `IsFailure`, `IsSkillFunction`, and `IsToolHarnessFunction`. |
+| `BeforeFunctionAsync` | `Function`, `CallId`, `Invocation`, `ToolCallIndex`, `Group`, `Arguments`, `InvocationMode`, `PermissionGrant`, `PermissionRequired`, `ToolHarnessName`, `SkillName`, `ClientToolOperations`, `RunConfig`, shared context fields | Set `BlockExecution` and `OverrideResult` for one function call. |
+| `AfterFunctionAsync` | `Function`, `CallId`, `Invocation`, `ToolCallIndex`, `InvocationIdentity`, `Group`, `InvocationMode`, `OriginalResult`, `Result`, `Exception`, `ResultMetadata`, `CommittedToolBodyOperation`, `ToolHarnessName`, `SkillName`, `RunConfig`, shared context fields | `Result` and `Exception` are mutable. Helpers include `IsSuccess`, `IsFailure`, `IsSkillFunction`, and `IsToolHarnessFunction`. |
 
 `BeforeFunctionContext.Function` may be null for an unknown or unavailable function.
 `ClientToolOperations` is present only when the runtime owns client-tool operations.
 `SkillName` is an informational attribution field and may be null for a
 referenced function; use `ForSkill(...)` for reliable skill scoping.
 
-### Parallel batch entries
+### Invocation groups
 
-Each `ParallelFunctionInfo` contains:
+`BeforeFunctionContext.Group` and `AfterFunctionContext.Group` are an `InvocationGroupView`: a read-only view of the calls released together, positioned at the current call. A single call is a group of one.
 
-- `Function` and `FunctionName`
-- `CallId`
-- `Arguments`
-- `Invocation`
-- `ResolvedInvocation`
+| Member | Meaning |
+| --- | --- |
+| `GroupId` | Stable id of the group. |
+| `Kind` | `Single`, `ModelBatch` (the calls of one model response, or a group a function body submits), `PlanLayer` (the steps of one [ToolGraph](../tools/tool-graph.md) layer) or `EachItems` (the items of one `each` step). |
+| `Calls` | Every call of the group in group order, each an `InvocationGroupCall` with its `Identity`, `CallId`, `FunctionName`, `Function`, `Arguments` and `ResolvedInvocation`. |
+| `Position`, `IsFirst`, `Current` | The current call's place in `Calls`. |
+| `ParentInvocation` | The invocation that released the group, when a function body did. |
+
+`InvocationIdentity` carries `InvocationId`, `ExecutionId`, `ParentInvocationId`, `ProviderCallId`, `GroupId`, `GroupOrder` and `Plan`. `Plan` is a `PlanLink` (`PlanId`, `StepId`, `ItemId`, `Attempt`) for a call a ToolGraph plan made, and null for any other call.
+
+A middleware that acts on the whole set, such as one combined approval or a quota, decides on the group's first call (`IsFirst`) and records the decision in middleware state. Later calls of the group read it.
 
 `ToolInvocationInfo` contains `CallId`, `FunctionName`, and
 `ToolCallIndex`.
@@ -146,7 +151,7 @@ usage updates.
 | `Function`, `FunctionName`, `CallId` | Invocation identity |
 | `Arguments` | Immutable argument dictionary |
 | `State`, `RunConfig`, `SubAgentRunConfigs` | Agent and run context |
-| `Invocation`, `InvocationMode` | Batch and action/invocation-mode facts |
+| `Invocation`, `InvocationMode`, `Group` | Tool-call order, group, and action/invocation-mode facts |
 | `PermissionGrant`, `PermissionRequired` | Permission admission facts |
 | `ResultMetadata` | Mutable per-call metadata side channel |
 | `ToolHarnessName`, `SkillName` | Capability attribution |

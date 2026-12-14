@@ -113,6 +113,10 @@ Unknown properties, incorrect property casing, invalid enum names, and fields fr
 
 See [Configure A Tool Harness](../guides/tools/configure-a-tool-harness.md), [Inject Harness Dependencies](../guides/tools/inject-harness-dependencies.md), and [Configure A Harness Per Run](../guides/tools/configure-a-harness-per-run.md).
 
+## Plans Of Tool Calls
+
+An agent can also give the model one tool, `execute_tool_graph`, that runs a whole plan of tool calls. Every step is an ordinary call with the usual permissions and middleware. See [ToolGraph](../guides/tools/tool-graph.md).
+
 ## Related Guides
 
 - [Author A Tool Harness](../guides/tools/author-a-tool-harness.md)
@@ -123,5 +127,6 @@ See [Configure A Tool Harness](../guides/tools/configure-a-tool-harness.md), [In
 - [Externally Executed Client Tools](../guides/tools/externally-executed-client-tools.md)
 - [Subagents](../guides/agents/subagents.md)
 - [Workflows As Tools](../guides/tools/workflow-tools.md)
+- [ToolGraph](../guides/tools/tool-graph.md)
 - [Built-In Harnesses](../guides/harnesses/overview.md)
 - [Web Search Harness](../guides/harnesses/web-search.md)

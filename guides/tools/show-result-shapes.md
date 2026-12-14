@@ -28,7 +28,7 @@ A run can change it for one execution with `AgentRunConfig.ToolOutputs = new Too
 | `true` | on | on |
 | `false` | off | validation error |
 
-ToolGraph needs result shapes, because a plan refers to fields of results before those tools run.
+ToolGraph needs result shapes, because a plan refers to fields of results before those tools run. See [ToolGraph](tool-graph.md).
 
 ## Read A Shape
 
@@ -58,4 +58,5 @@ The line costs tokens on every request, so leave the setting off unless the mode
 
 - [AI Function Parameter Contracts](ai-function-parameter-contracts.md)
 - [Collapsing And Containers](collapsing-and-containers.md): a collapsed tool's line appears only once its container is expanded.
+- [ToolGraph](tool-graph.md): a plan reads result shapes to refer to fields of results before the tools run.
 - [MCP Tools](mcp-servers.md)

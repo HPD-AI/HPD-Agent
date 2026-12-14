@@ -382,14 +382,6 @@ public sealed class PlanStepLog : IAgentMiddleware
 
 The steps of one layer of a plan arrive as one group of kind `PlanLayer`. The items of an `each` step arrive as groups of kind `EachItems`.
 
-## Cost
-
-The tool description is the plan language. With the default settings it is about 9.8 KB, roughly 3,500 Gemini tokens, and it is sent with every request of an agent that has ToolGraph, whether or not the model writes a plan. It grows with `IncludeMathOperators` and with each host function, and it follows `MaxSteps`.
-
-In HPD's Gemini evaluation, a plan paid for itself at roughly 8 or more dependent model calls, or at roughly 7,000 or more tokens of intermediate data that would otherwise go back to the model. For one or two simple calls the description costs more than the plan saves.
-
-HPD does not tell the model when to use a plan. The model chooses between a direct call, several direct calls in one turn, and a plan of one or more steps.
-
 ## Limits And Gotchas
 
 - A plan may call only the tools the model could call at that moment. A tool behind a collapsed container is not one of them yet. The plan is rejected with `replan_required`, HPD expands the container, and the model has to write the plan again. See [Collapsing And Containers](collapsing-and-containers.md).

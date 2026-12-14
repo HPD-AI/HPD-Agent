@@ -1,94 +1,172 @@
-# Local TUI Runtime
+# Local runtime
 
-`InMemoryAgentTuiRuntime` adapts a local `AgentRuntime` to the TUI runtime interface. The terminal app and the runtime run in the same process.
+In this setup the agent runs in the same process as the terminal app. You build an `AgentRuntime`, wrap it in a host, and hand the services to `AgentThread`.
 
-Use this mode when you want the shortest path from an agent definition to an interactive terminal.
-
-## Build The Runtime
+## Build the runtime and the services
 
 ```csharp
-using HPD.Agent;
-using HPD.Agent.Providers.OpenAI;
-using HPD.Agent.TUI;
-using HPD.Agent.TUI.Runtime;
+var config = new AgentConfig { Name = "assistant", AllowUserQuestions = true }
+    .WithInstructions("You are a helpful assistant.")
+    .WithProvider("openrouter", "qwen/qwen3.7-plus")
+    .WithCompaction(compaction => compaction.Automatic = new AutomaticCompactionPolicy
+    {
+        Trigger = new ContextPercentageCompactionTrigger(TotalInputTokens: 128_000, Percentage: 0.8),
+        Compaction = new CompactionSpecification
+        {
+            Point = new CompactAtCurrentHead(),
+            Strategy = new SummarizingCompaction()
+        }
+    });
 
-var agentId = "local-tui-agent";
-var sessionId = "local-session";
-
-var assistant = new AgentConfig()
-    .WithOpenAI(model: "gpt-5-mini")
-    .WithInstructions("You are concise and helpful.");
-
-await using var agentRuntime = await new AgentRuntimeBuilder()
-    .AddAgent(agentId, assistant)
+var runtime = await new AgentRuntimeBuilder()
+    .WithFileSessionStore(".data/sessions")
+    .WithAgentStore(".data/agents")
+    .WithPermissions()
+    .AddAgent("assistant", config, isDefault: true)
     .BuildAsync();
+
+var host = new HPDAgentHost(runtime);
+var services = HPDAgentHostingServices.Create(host);
 ```
 
-The TUI runtime receives a built `AgentRuntime`. Provider setup, tools, and instructions belong on the `AgentConfig`; stores and shared middleware belong on the `AgentRuntimeBuilder`.
+`new AgentRuntimeBuilder()` uses the provider composition generated for your app, so reference the provider packages you use (for example `HPD-Agent.Providers.OpenRouter`). Dispose the host (`await host.DisposeAsync()`) when the app exits.
 
-## Run The TUI
+The session store is the runtime's. Without a call to `WithFileSessionStore` the runtime keeps sessions in memory. Which agent definitions, tools and permission handling exist is also decided here; the TUI only shows and answers what the runtime does.
+
+## Open a thread
+
+`AgentThread.OpenAsync` takes the services, a dispatcher and a `ThreadTarget`. `app.AsThreadDispatcher()` adapts the HPD-TUI application so thread events are applied on the UI thread.
 
 ```csharp
-var chat = await agentRuntime.CreateSessionAsync();
-var scope = new AgentTuiRuntimeScope(agentId, chat.SessionId, chat.ThreadId);
-await using var runtime = new InMemoryAgentTuiRuntime(agentRuntime, scope);
-await using var app = HpdAgentTuiApp.Create(
-    runtime,
-    new DirectAgentTuiExecutionTarget(scope),
-    tui => tui
-        .AddAgentTuiDefaults()
-        .AddSubAgentTui()
-        .AddEventHandler("myapp.text", new TextMessageStreamHandler()));
+// A thread that does not exist yet. The first message creates its session and thread.
+var draft = ThreadTarget.Draft("assistant");
 
-await app.RunAsync();
+// A thread that exists. Opening throws InvalidOperationException if it is not found.
+var session = await services.Sessions.GetSessionAsync(sessionId)
+    ?? throw new InvalidOperationException($"No session {sessionId}.");
+var existing = ThreadTarget.Existing(sessionId, session.FirstThreadId ?? "main", "assistant");
+
+var thread = await AgentThread.OpenAsync(
+    services,
+    app.AsThreadDispatcher(),
+    existing,
+    new AgentThreadOptions { Hierarchy = AgentEventHierarchy.ThreadAndDescendants });
 ```
 
-`HpdAgentTuiApp.RunAsync()` ensures the scope, loads existing thread events if the runtime can provide them, starts observing new events, and then runs the terminal prompt loop.
+A draft is observed once its first submit has created it, then `thread.Target` becomes the existing thread. The agent id on the target is the agent that runs submitted input; `null` runs the default agent.
 
-## Scope Defaults
+`AgentThreadOptions`:
 
-If you do not pass a default scope to `InMemoryAgentTuiRuntime`, it uses:
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `Hierarchy` | `ExactThread` | `ThreadAndDescendants` also follows the threads your subagents run in, so their work and requests appear in this thread. |
+| `LoadHistory` | `true` | Read the thread's history before its live events. |
+| `Extensions` | none | Thread extensions that keep state and rows. See [Extensions](./extensions.md). |
 
-```text
-agentId: the runtime's default agent
-sessionId: local-session
-threadId: the first thread of local-session
-```
+Opening reads the history, then the thread's state (the running execution and the requests waiting, subagents' included), then the live events. Requests that were already waiting are shown.
 
-When `local-session` does not exist yet, the scope holds a generated placeholder thread id until the session is created, and the session's first thread replaces it. When the session's first thread was deleted, the TUI opens the first of its remaining threads.
-
-Passing the scope explicitly is clearer in docs and production code because it makes the session and thread visible at the call site.
-
-`AgentTuiRuntimeScope` requires non-empty `agentId`, `sessionId`, and `threadId` values. Invalid scope identifiers fail at construction rather than being converted into empty route or store keys.
-
-## Session Store Behavior
-
-If the requested session or thread does not exist, `InMemoryAgentTuiRuntime` creates it through the `AgentRuntime` before the TUI starts.
-
-The TUI runtime also exposes session, thread, and agent operations. Agent operations go through `runtime.Agents`: listing shows code and stored agents with their source, and creating, updating, or deleting applies to stored agents only, with the same validation and read-only rules as the hosted API.
-
-`AddSubAgentTui()` adds `/subagents` when the runtime supports session and thread operations. It lists the threads the current thread created; selecting one opens it with the agent that last ran on it.
-
-## Thread Projection And Compaction
-
-The local runtime uses the same append-only thread journal and projection model as other HPD runtime surfaces. Compaction appends a `THREAD_HISTORY_COMPACTION_CHECKPOINT`, and the transcript projection applies it like any other committed event.
-
-Current local TUI thread-fork APIs mirror metadata-only fork requests. Do not document a TUI-level fork-compaction toggle unless the runtime API adds one; configure compaction on the agent's definition.
-
-## Agent Switching
-
-The local runtime reports `CanSwitchAgents == false`. The TUI runs the agent its scope names. A local TUI can list and manage the runtime's agents, but it does not switch the scope's agent the way the hosted runtime can.
-
-## Event Rendering
-
-The TUI shell receives events; it does not automatically know how your app wants every event family displayed. Add handlers for the transcript behavior you need:
+## Show the thread
 
 ```csharp
-tui => tui
-    .AddAgentTuiDefaults()
-    .AddEventHandler("myapp.text", new TextMessageStreamHandler())
+var mapping = thread.MapTranscript(transcript, new AgentTranscriptOptions
+{
+    Work = WorkDisplay.Grouped,
+    ShowReasoning = true,
+    ShowRequests = true
+});
+
+var requests = thread.ShowRequestsWith(dialogs, new AgentRequestOptions
+{
+    Presentation = DialogPresentation.Inline
+});
+
+requests.ClientTool("GetClipboard", (call, cancellationToken) => ValueTask.FromResult<object?>("copied text"));
 ```
 
-The `TextMessageStreamHandler` shown here is application code, not a guaranteed built-in default.
+`MapTranscript` writes into a `TranscriptModel`; draw it with a `TranscriptView` whose renderers include `AddAgentCells()`. Call it on the dispatcher, or before `app.RunAsync()` as the sample does. `ShowRequestsWith` shows permission, question and client-tool requests as dialogs one at a time and sends each answer to the thread that asked. Options for both are in [Composition](./composition.md).
 
-`HpdAgentTuiApp` receives bounded event batches in `ThreadSequenceNumber` order. Historical, catch-up, and live batches use the same handlers; the applied cursor advances only after the entire batch projects successfully. During live operation the app tracks the authoritative active execution. Enter always submits the message: while a turn runs it joins that turn, and otherwise it starts one. `InMemoryAgentTuiRuntime` passes it to the `AgentRuntime`, which applies the same rules as a hosted runtime.
+Dispose them in this order when you are done: `requests`, `mapping`, `thread`, then your views and the app.
+
+```csharp
+requests.Dispose();
+mapping.Dispose();
+await thread.DisposeAsync();
+```
+
+## Send, cancel and the other actions
+
+All writes go through `thread.Actions`. Calls return results instead of throwing for expected failures.
+
+```csharp
+thread.Actions.RunConfig = new AgentRunConfig().WithProvider("openrouter", "qwen/qwen3.7-plus");
+
+var sent = await thread.Actions.SubmitAsync(text);
+if (sent.Status != AgentServiceStatus.Success)
+    Console.Error.WriteLine(sent.ErrorMessage ?? sent.Status.ToString());
+
+await thread.Actions.CancelAsync("user pressed Esc");
+await thread.Actions.CompactAsync();
+await thread.Actions.NewThreadAsync();
+await thread.Actions.ForkAsync();
+await thread.Actions.RenameSessionAsync("Release notes");
+```
+
+- `SubmitAsync` shows the message at once as an optimistic message, creates the session and thread first if the target is a draft, and layers `RunConfig` under any run configuration you pass to the call. While a turn is running, the message joins that turn. While a request waits for an answer it returns a validation failure with the code `RequestPending`.
+- `CancelAsync` stops the thread's running execution.
+- `CompactAsync` compacts the history at its current head with a summary. A `ThreadCompactionRequest` overload lets you choose the point and strategy. The thread is drawn again from the compacted history.
+- `NewThreadAsync` creates a thread in the current session (or a session, from a draft) and shows it. `ForkAsync` copies the thread and shows the fork.
+- `NavigateAsync(ThreadTarget)` shows another thread. Observation restarts and the projection starts again from that thread's history.
+- Answering requests (`ApproveAsync`, `DenyAsync`, `AnswerQuestionAsync`, `AnswerClientToolAsync`) is what `ShowRequestsWith` calls for you.
+
+Automatic compaction is not an action. Configure it on the agent as above; the thread simply receives the compacted history.
+
+## Sessions, threads and agents
+
+Anything about what is stored goes through the services, not the thread.
+
+```csharp
+var sessions = await services.Sessions.SearchSessionsAsync();
+var created = await services.Sessions.CreateSessionAsync();
+var threads = await services.Threads.ListThreadsAsync(sessionId);
+var agents = await services.Agents.ListAgentsAsync();
+```
+
+The sample's `/sessions`, `/thread` and `/agents` commands are built on these calls and `NavigateAsync`. A session's title is `SessionDto.Title`; `RenameSessionAsync` sets it. Which message titles an untitled session is the sample's own choice: it uses the first message you send, once per app run.
+
+## Subagents
+
+With `Hierarchy = ThreadAndDescendants`, subagent work appears in the parent transcript, indented by depth. To open a subagent's own thread, as the sample's `/subagents` does, list the session's threads and navigate to a child of the current one:
+
+```csharp
+if (thread.Target.Key is not { } parent)
+    return;
+
+var threads = await services.Threads.ListThreadsAsync(parent.SessionId);
+var children = (threads.Value ?? [])
+    .Where(child => child.ParentThread == parent)
+    .OrderByDescending(child => child.LastActivity)
+    .ToArray();
+
+var opened = await thread.Actions.NavigateAsync(
+    ThreadTarget.Existing(parent.SessionId, children[0].Id, thread.Target.AgentId));
+```
+
+The sample lets the user pick from `children` with a select dialog. A thread does not record which agent it belongs to, so the child opens under the agent you pass.
+
+## Watch for problems
+
+```csharp
+thread.Faulted += fault => Console.Error.WriteLine($"{fault.Kind}: {fault.Exception.Message}");
+thread.FeedChanged += feed => Console.WriteLine(feed);
+thread.Changed += changes => Console.WriteLine(thread.Projection.Activity.Status);
+```
+
+- `Faulted` reports a failed listener, a feed failure (observing the thread failed; it is retried) or a request that could not be shown. A listener that throws is disabled and the others keep running.
+- `FeedChanged` reports `Idle` (a draft), `Connecting`, `Live`, `Reconnecting` or `Stopped` (the thread no longer exists).
+- `thread.Projection` holds the state a status line needs: `Activity`, `PendingRequests`, `ContextUsage`, `Error` and more. Read it on the dispatcher.
+
+## Related
+
+- [Terminal UI overview](./overview.md)
+- [Composition](./composition.md)
+- [Hosted runtime](./hosted-runtime.md)

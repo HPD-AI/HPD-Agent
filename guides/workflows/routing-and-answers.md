@@ -8,8 +8,15 @@ An edge can carry a condition on its source's outputs. A plain agent node has on
 .From("review").To("write").WhenContains("answer", "revise").Done()
 ```
 
+In a workflow file, the same condition is an [HPD-Graph expression](../../changelog/workflow-expressions.md):
+
+```yaml
+- { from: review, to: write, when: { contains: [ "${answer}", revise ] } }
+```
+
 An edge back to an earlier node makes a loop. The node it returns to receives what sent it back. A loop edge is
-followed only when the output of its source changed since the last pass.
+followed only when the output of its source changed since the last pass; `FollowUnchangedOutput()` on the edge
+follows it whenever its condition holds.
 
 ## Structured answers
 

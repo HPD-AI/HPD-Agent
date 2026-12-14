@@ -384,7 +384,7 @@ The steps of one layer of a plan arrive as one group of kind `PlanLayer`. The it
 - A repeat with a `delay` of 30 seconds or more ends a foreground plan as `suspended`, because it cannot wait inside the turn. A background plan waits it out.
 - The `notices` field of a result exists but this version never fills it.
 - A plan cannot call `execute_tool_graph` or `Parent`, or a tool in `ExcludedTools`. The error is `excluded_tool`.
-- The steps of a plan never run in the background, even when the plan itself does. A tool that runs only in the background cannot be a step (`excluded_tool`: the model calls it directly), and a step cannot set `invocation.mode` to `background` (`invalid_plan`, or `invalid_arguments` when the mode comes from a reference). A step of a tool that can run either way runs in the plan's own call.
+- The steps of a plan never run in the background, even when the plan itself does. A step always runs as a normal step inside the plan and gives its real result, even if its tool only runs in the background or the step sets `invocation.mode` to `background`. Nothing is rejected, and no separate operation is started for a step.
 - A plan the checker can repair is still not run. The model pays a round trip to resend it.
 - Provider acceptance of the schemas is untested except for Gemini, as described in [Choose A Schema Size](#choose-a-schema-size).
 

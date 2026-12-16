@@ -20,7 +20,7 @@ var agent = new AgentConfig
 { "toolOutputs": { "showResultShape": true } }
 ```
 
-A run can change it for one execution with `AgentRunConfig.ToolOutputs = new ToolOutputRunPolicy { ShowResultShape = false }`. The run's setting wins.
+A run can change it for one execution with `AgentRunConfig.ToolOutputs = new ToolOutputConfigOverrides { ShowResultShape = false }`. The run's setting wins. An explicit `null` (`"showResultShape": null` in JSON) clears the agent's value for the run, which gives back the default in the table below; a member the run leaves out keeps the agent's.
 
 | `ShowResultShape` | Agent without ToolGraph | Agent with ToolGraph |
 | --- | --- | --- |

@@ -59,9 +59,9 @@ Collapsing is already enabled, so customization does not require an enable call.
 var assistant = new AgentConfig()
     .WithOpenAI(model: "gpt-5-mini")
     .WithToolHarness<MathTools>()
-    .ConfigureHarnessCollapsing(options =>
+    .ConfigureHarnessCollapsing(options => options with
     {
-        options.NeverCollapse.Add(nameof(MathTools));
+        NeverCollapse = options.NeverCollapse.Add(nameof(MathTools))
     });
 ```
 
@@ -83,10 +83,9 @@ Do not set `collapsing` to `null`; omit it to use the default. Each subagent use
 collapsing settings in its own `AgentConfig`, so a child can independently keep the
 default, customize it, or opt out.
 
-`AgentRunConfig` does not configure collapsing. It controls one invocation, while
-collapsing defines the agent's tool visibility and expansion-gated middleware. Runtime tools inherited or
-added for a run still pass through the agent's configured visibility and collapsing
-rules.
+`CollapsingConfig` is an immutable record, so `ConfigureHarnessCollapsing` takes a function from the current settings to the new ones (`options => options with { ... }`), and `NeverCollapse` is an `ImmutableArray<string>`.
+
+`AgentRunConfig.Collapsing` (`CollapsingConfigOverrides`) overrides the run-tunable members for one invocation: `PersistSystemPromptInjections`, `EnableErrorRecovery`, `RecoveryHistoryMode`, `HideToolHarnessInteractionsWithinTurn`, `McpServerInstructions`, `ClientToolsInstructions` and `NeverCollapseFunctions`. A member the run leaves out keeps the agent's value, and `Resets` gives one back. Whether collapsing is on (`Enabled`), `CollapseClientTools`, `MaxFunctionNamesInDescription` and `NeverCollapse` define the agent's tool visibility and expansion-gated middleware, so they are definition only: a run that sets one is refused with its path. Runtime tools inherited or added for a run still pass through the agent's configured visibility and collapsing rules.
 
 ## Runtime Model
 

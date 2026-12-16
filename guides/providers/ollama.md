@@ -25,7 +25,7 @@ var result = await runtime.RunAsync("Write one sentence about local model setup.
 Console.WriteLine(result.Text);
 ```
 
-Provider configuration stay small. Configure the Ollama server connection on the provider, and put model behavior on the agent's `Clients.Chat` default or a run's complete `Clients.Chat` replacement:
+Provider configuration stay small. Configure the Ollama server connection on the provider, and put model behavior on the agent's `Clients.Chat` default or a run's `Clients.Chat` overrides:
 
 ```csharp
 using HPD.Agent;
@@ -111,11 +111,11 @@ The `ollama` provider also gives an agent a decision client (`Clients.Decision`)
 
 ```csharp
 var assistant = new AgentConfig().WithOllama("llama3");
-assistant.Clients.Decision = new DecisionClientConfig
+assistant = assistant.WithClientConfig(ProviderClientFamily.Decision, new DecisionClientConfig
 {
-    Provider = assistant.Clients.Chat!.Provider,
+    Provider = assistant.Clients!.Chat!.Provider,
     ModelName = "clm-latest"
-};
+});
 ```
 
 `ModelName` is required. Requests and answers map to Microsoft.Extensions.AI as described for [TypeSafe (Jev)](typesafe.md#how-requests-are-sent): every question needs instructions. Image `DataContent`, and WAV audio for audio models, is sent in the request's `images` field and shared by every question; a vision or audio model is needed. At most 64 questions are sent, 255 choice candidates and 10 score levels, checked before the request is sent; the model's context and Ollama's request size limits are checked by the server. To set `keep_alive` for a decision call, return `new JsonObject { ["keep_alive"] = "10m" }` from `DecisionOptions.RawRepresentationFactory`.

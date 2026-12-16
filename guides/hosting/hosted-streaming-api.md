@@ -102,8 +102,7 @@ Content-Type: application/json
         },
         "modelName": "gpt-4.1"
       }
-    },
-    "compaction": null
+    }
   }
 }
 ```

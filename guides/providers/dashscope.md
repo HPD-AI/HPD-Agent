@@ -29,7 +29,7 @@ var result = await runtime.RunAsync("Write one sentence about DashScope setup.")
 Console.WriteLine(result.Text);
 ```
 
-Provider configuration stay focused on the DashScope connection and endpoint selection. Put model behavior on the agent's `Clients.Chat` default or a run's complete `Clients.Chat` replacement:
+Provider configuration stay focused on the DashScope connection and endpoint selection. Put model behavior on the agent's `Clients.Chat` default or a run's `Clients.Chat` overrides:
 
 ```csharp
 using HPD.Agent;
@@ -86,7 +86,7 @@ The equivalent family config is:
 
 ## Runtime Chat Options
 
-Use `ChatClientConfig` for shared model-call behavior such as temperature, top-p, top-k, max output tokens, stop sequences, tools, tool mode, seed, and generic reasoning options. Put agent-level defaults in `AgentConfig.Clients.Chat`; use `AgentRunConfig.Clients.Chat` for complete per-run replacements.
+Use `ChatClientConfig` for shared model-call behavior such as temperature, top-p, top-k, max output tokens, stop sequences, tools, tool mode, seed, and generic reasoning options. Put agent-level defaults in `AgentConfig.Clients.Chat`; use `AgentRunConfig.Clients.Chat` (`ChatClientConfigOverrides`) to override members for one run.
 
 Use `DashScopeChatRequestOptions` for DashScope-only request properties:
 

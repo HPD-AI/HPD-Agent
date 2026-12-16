@@ -58,6 +58,8 @@ The upload path depends on the run and provider configuration:
 | `Hosted` | Require a hosted file client. |
 | `Local` | Require an `IContentStore`. |
 
+`UploadStrategy` is nullable on a run: `null` means the run did not choose, and `Auto` is a value. When run layers combine (a runtime default, a workflow entry, the run itself), an explicit `Auto` in a later layer overrides an earlier `Hosted`.
+
 Hosted upload can come from a provider-created hosted-file client, `AgentRunConfig.OverrideHostedFileClient`, or the agent's resolved client set. Local upload uses the runtime's content store, which is in memory by default. Use `AgentRuntimeBuilder.WithContentStore(...)` to select a different store; every agent the runtime runs shares it.
 
 ## Resolve Internal References

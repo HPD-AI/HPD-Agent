@@ -152,7 +152,7 @@ revision.
 Configure the agent's MCP policy with `WithMcp` or `WithMcpOptions`:
 
 ```csharp
-assistant.WithMcp("mcp.json", options =>
+assistant = assistant.WithMcp("mcp.json", options =>
 {
     options.FailOnServerError = true;
     options.Protocol.DiscoveryTimeout = TimeSpan.FromSeconds(5);

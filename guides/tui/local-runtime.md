@@ -8,13 +8,16 @@ In this setup the agent runs in the same process as the terminal app. You build 
 var config = new AgentConfig { Name = "assistant", AllowUserQuestions = true }
     .WithInstructions("You are a helpful assistant.")
     .WithProvider("openrouter", "qwen/qwen3.7-plus")
-    .WithCompaction(compaction => compaction.Automatic = new AutomaticCompactionPolicy
+    .WithCompaction(compaction => compaction with
     {
-        Trigger = new ContextPercentageCompactionTrigger(TotalInputTokens: 128_000, Percentage: 0.8),
-        Compaction = new CompactionSpecification
+        Automatic = new AutomaticCompactionPolicy
         {
-            Point = new CompactAtCurrentHead(),
-            Strategy = new SummarizingCompaction()
+            Trigger = new ContextPercentageCompactionTrigger(TotalInputTokens: 128_000, Percentage: 0.8),
+            Compaction = new CompactionSpecification
+            {
+                Point = new CompactAtCurrentHead(),
+                Strategy = new SummarizingCompaction()
+            }
         }
     });
 

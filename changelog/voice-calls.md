@@ -71,7 +71,7 @@ The agent that answers a call is fixed for the whole call. `VoiceOptions.Route` 
 
 | Area | Added |
 | --- | --- |
-| Agent settings | `AgentConfig.Voice` (`VoiceConfig`) and `WithVoice`; `AgentRunConfig.Voice` (`VoiceRunConfig`) overrides it for one run. JSON section `voice`, with enum names and unknown fields refused. Hosted `PATCH /agents/{agentId}` takes `voice`, and `clear` accepts `"voice"`. |
+| Agent settings | `AgentConfig.Voice` (`VoiceConfig`) and `WithVoice`; `AgentRunConfig.Voice` overrides it for one run (`VoiceRunConfig` here, renamed `VoiceConfigOverrides` in [One Definition Per Setting](one-definition-per-setting.md)). JSON section `voice`, with enum names and unknown fields refused. Hosted `PATCH /agents/{agentId}` takes `voice`, and `clear` accepts `"voice"`. |
 | `VoiceConfig` | `Enabled`, `Greeting`, `GreetingRedialWindow`, `Approvals` (`VoiceApprovals`), `ApprovalTimeout`, `ReadAloud` (`ReadAloudMode`), `BargeIn` (`VoiceBargeInConfig`), `Turn` (`VoiceTurnConfig`), `Output` (`VoiceOutputConfig`), `Recording` (`VoiceRecordingConfig`). |
 | Barge-in | `VoiceBargeInConfig`: `Enabled`, `MinSpeech`, `MinWords`, `ResumeAfterFalseInterruption`, `FalseInterruptionTimeout`. |
 | End of turn | `VoiceTurnConfig`: `CompleteSilence`, `IncompleteSilence`, `CompleteThreshold`, `TranscriptWait`, `Commits` (`VoiceTranscriptCommits`), `CommitTimeout`, `IgnoreBackchannels`, `Preemptive` (`VoicePreemptiveConfig`: `Enabled`, `MaxAttempts`, `MaxSpeechDuration`, `Timeout`). |

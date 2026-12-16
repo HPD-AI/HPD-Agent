@@ -75,13 +75,13 @@ Provider selection does not replace the HPD runtime. The same `AgentRuntime` sti
 
 ## Selection, Construction, And Request Options
 
-Provider selection identifies the provider, model, endpoint, and optional named authentication registration. The agent definition supplies defaults; `AgentRunConfig` can replace them for one invocation.
+Provider selection identifies the provider, model, endpoint, and optional named authentication registration. The agent definition supplies defaults; `AgentRunConfig` can override them for one invocation.
 
 Construction configuration is for values bound when a client is created, such as deployments, regions, API versions, SDK connection settings, and other provider-native constructor inputs. It is stored in the typed `ProviderConfig` payload on the selected family. Credentials are not provider configuration and are never serialized there.
 
 Shared chat behavior and provider/model selection live together on
-`ChatClientConfig`. Agent defaults use `AgentConfig.Clients.Chat`; a complete
-per-invocation replacement uses `AgentRunConfig.Clients.Chat`.
+`ChatClientConfig`. Agent defaults use `AgentConfig.Clients.Chat`; per-invocation
+overrides use `AgentRunConfig.Clients.Chat` (`ChatClientConfigOverrides`).
 
 Use `ChatClientConfig` for serializable chat controls:
 
@@ -110,9 +110,9 @@ One agent can use different chat providers and models on consecutive or concurre
 ```csharp
 await runtime.RunAsync("Use OpenAI", runConfig: new AgentRunConfig
 {
-    Clients = new AgentClientsConfig
+    Clients = new AgentClientsConfigOverrides
     {
-        Chat = new ChatClientConfig
+        Chat = new ChatClientConfigOverrides
         {
             Provider = new ProviderReference { Key = "openai" },
             ModelName = "gpt-5-mini"
@@ -122,9 +122,9 @@ await runtime.RunAsync("Use OpenAI", runConfig: new AgentRunConfig
 
 await runtime.RunAsync("Use Anthropic", runConfig: new AgentRunConfig
 {
-    Clients = new AgentClientsConfig
+    Clients = new AgentClientsConfigOverrides
     {
-        Chat = new ChatClientConfig
+        Chat = new ChatClientConfigOverrides
         {
             Provider = new ProviderReference { Key = "anthropic" },
             ModelName = "claude-sonnet-4-5"
@@ -133,12 +133,16 @@ await runtime.RunAsync("Use Anthropic", runConfig: new AgentRunConfig
 });
 ```
 
-`AgentRunConfig.Clients.Chat` is the complete run-level chat replacement. Its
-provider key, model, portable chat controls, authentication selection, typed
-provider configuration, and typed provider options travel as one coherent unit.
-An explicitly supplied runtime client remains a runtime-only override. HPD fails
-when a provider key contradicts the provider-owned payload types; it never silently
-ignores the mismatch.
+`AgentRunConfig.Clients.Chat` is a `ChatClientConfigOverrides`: it changes only the
+members the run names (`ModelName`, `Temperature`, ...), and the rest keep the
+agent's values. A member the run leaves out is inherited, and `Resets` such as
+`["/temperature"]` gives one back to the agent's value. When the run names a different
+`Provider` than the agent's, the agent's provider-bound members (`Endpoint`,
+`CustomHeaders`, `ProviderConfig`, `ProviderOptions`) are dropped, so a run never sends
+one provider's endpoint or options to another. HPD fails when a provider key
+contradicts the provider-owned payload types; it never silently ignores the mismatch.
+A client's `Middleware` and its runtime-supplied `Override` client belong to the
+definition: a run document that names `middleware` is refused.
 
 ## Secret Resolution
 
@@ -202,9 +206,9 @@ using HPD.Agent.Providers;
 
 await runtime.RunAsync("Use the work credential", runConfig: new AgentRunConfig
 {
-    Clients = new AgentClientsConfig
+    Clients = new AgentClientsConfigOverrides
     {
-        Chat = new ChatClientConfig
+        Chat = new ChatClientConfigOverrides
         {
             Provider = new ProviderReference
             {

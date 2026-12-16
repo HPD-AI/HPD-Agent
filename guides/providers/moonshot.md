@@ -27,7 +27,7 @@ var result = await runtime.RunAsync("Write one sentence about Moonshot setup.");
 Console.WriteLine(result.Text);
 ```
 
-Provider construction stays small. Put model behavior on the agent's `Clients.Chat` default or a run's complete `Clients.Chat` replacement, and use Moonshot request options only for Kimi-specific request fields:
+Provider construction stays small. Put model behavior on the agent's `Clients.Chat` default or a run's `Clients.Chat` overrides, and use Moonshot request options only for Kimi-specific request fields:
 
 ```csharp
 using HPD.Agent;
@@ -45,7 +45,7 @@ The provider helper writes the same portable fields, typed `providerConfig`, and
 
 ## Runtime Chat Options
 
-Use `ChatClientConfig` for shared model-call behavior such as temperature, top-p, max output tokens, stop sequences, response format, tools, tool mode, seed, and generic reasoning options. Put agent-level defaults in `AgentConfig.Clients.Chat`; use `AgentRunConfig.Clients.Chat` for complete per-run replacements.
+Use `ChatClientConfig` for shared model-call behavior such as temperature, top-p, max output tokens, stop sequences, response format, tools, tool mode, seed, and generic reasoning options. Put agent-level defaults in `AgentConfig.Clients.Chat`; use `AgentRunConfig.Clients.Chat` (`ChatClientConfigOverrides`) to override members for one run.
 
 Moonshot/Kimi thinking type is derived from `ChatClientConfig.Reasoning` when the selected model supports Kimi thinking.
 

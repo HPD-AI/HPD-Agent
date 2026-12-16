@@ -34,13 +34,15 @@ await runtime.RunWorkflowAsync("post", input, runConfigs:
     new WorkflowRunConfig
     {
         Target = WorkflowTarget.Node("write"),
-        Clients = { Chat = new ChatClientConfig { Temperature = 0.2 } }
+        Clients = new AgentClientsConfigOverrides { Chat = new ChatClientConfigOverrides { Temperature = 0.2 } }
     }
 ]);
 ```
 
-Later settings win: the agent, the workflow's run config, the node's run config, then run entries for all nodes, then
-for the node.
+Later settings win, member by member: the agent, the workflow's run config, the node's run config, then run entries for all nodes, then
+for the node. A layer that sets `Chat.Temperature` leaves the model and every other member of the layers beneath it alone. A
+`Resets` list on an entry (`"resets": ["/clients/chat"]`) returns those members to the node's agent definition, whatever the
+layers beneath it set. See [Run Overrides](../agents/configure-by-task.md#run-overrides).
 
 ## Tracing
 

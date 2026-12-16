@@ -106,7 +106,7 @@ portable configuration.
 `ClearPermissionOverride(...)` are `AgentConfig` methods. They write
 `Permissions.Overrides` on the agent's definition, which is data: it
 serializes and can be kept in a stored definition. A run can use
-`AgentSecurityRunConfig.PermissionOverrides` for an exact function, action, or
+`AgentSecuritySettingsOverrides.PermissionOverrides` for an exact function, action, or
 authority selector.
 
 ## Default Policy
@@ -319,7 +319,7 @@ await runtime.RunAsync(
     "Run the trusted maintenance task.",
     runConfig: new AgentRunConfig
     {
-        Security = new AgentSecurityRunConfig
+        Security = new AgentSecuritySettingsOverrides
         {
             Approval = AgentApprovalPolicy.AutoApprove,
         },

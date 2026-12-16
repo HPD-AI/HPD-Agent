@@ -33,10 +33,10 @@ var result = await runtime.RunAsync(
     input,
     runConfig: new AgentRunConfig
     {
-        Clients = new AgentClientsConfig
+        Clients = new AgentClientsConfigOverrides
         {
             Transport = AgentModelTransportMode.Realtime,
-            Realtime = new RealtimeClientConfig
+            Realtime = new RealtimeClientConfigOverrides
             {
                 Provider = new HPD.Agent.Providers.ProviderReference
                 {
@@ -87,7 +87,7 @@ await runtime.RunAsync(new UserMessagesInputEvent
     ],
     RunConfig = new AgentRunConfig
     {
-        Clients = new AgentClientsConfig
+        Clients = new AgentClientsConfigOverrides
         {
             Transport = AgentModelTransportMode.Realtime
         }

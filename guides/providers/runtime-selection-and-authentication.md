@@ -26,9 +26,9 @@ await using var runtime = await new AgentRuntimeBuilder()
 That agent must receive a chat selection at run time or inherit one through an
 explicit orchestration policy.
 
-## Replace Chat Per Run
+## Override Chat Per Run
 
-`AgentRunConfig.Clients.Chat` is the complete per-run chat replacement:
+`AgentRunConfig.Clients.Chat` is a `ChatClientConfigOverrides`. It changes the members it names for this run:
 
 ```csharp
 using HPD.Agent;
@@ -36,9 +36,9 @@ using HPD.Agent.Providers;
 
 await runtime.RunAsync("Use OpenAI", runConfig: new AgentRunConfig
 {
-    Clients = new AgentClientsConfig
+    Clients = new AgentClientsConfigOverrides
     {
-        Chat = new ChatClientConfig
+        Chat = new ChatClientConfigOverrides
         {
             Provider = new ProviderReference { Key = "openai" },
             ModelName = "gpt-5-mini",
@@ -50,9 +50,9 @@ await runtime.RunAsync("Use OpenAI", runConfig: new AgentRunConfig
 
 await runtime.RunAsync("Use Anthropic", runConfig: new AgentRunConfig
 {
-    Clients = new AgentClientsConfig
+    Clients = new AgentClientsConfigOverrides
     {
-        Chat = new ChatClientConfig
+        Chat = new ChatClientConfigOverrides
         {
             Provider = new ProviderReference { Key = "anthropic" },
             ModelName = "claude-sonnet-4-5"
@@ -61,14 +61,19 @@ await runtime.RunAsync("Use Anthropic", runConfig: new AgentRunConfig
 });
 ```
 
-There are no top-level provider/model/chat convenience aliases and no merge mode.
-If a run supplies `Clients.Chat`, that object is authoritative for the invocation.
-If it does not, the agent default applies.
+There are no top-level provider/model/chat convenience aliases. A member the run
+leaves out is inherited from the agent, so `new ChatClientConfigOverrides { Temperature = 0.2 }`
+changes only the temperature. An explicit `null` clears a nullable member, and `Resets`
+(`Resets = ["/modelName"]`) gives a member back to the agent's value. When the run's
+`Provider` differs from the agent's, the agent's `Endpoint`, `CustomHeaders`,
+`ProviderConfig` and `ProviderOptions` are dropped for the run: a new provider starts
+from its own defaults.
 
 Portable properties such as temperature and maximum output tokens share this object
 with selection because they all describe the same effective chat client. A borrowed
-in-process client can be supplied through `ChatClientConfig.Override`; it is
-process-local and is not disposed by HPD.
+in-process client can be supplied through `ChatClientConfig.Override` on the
+definition; it is process-local and is not disposed by HPD. A client's `Middleware` is
+definition only, and a run that names it is refused.
 
 A run's `Clients.Chat` selection does not replace a process-local chat client on the
 agent's definition (`WithChatClient(...)`): the definition's client wins. Per-run
@@ -97,13 +102,31 @@ var chat = new ChatClientConfig
 
 The provider key and typed payload must agree. HPD fails with a configuration error
 when they contradict each other; it never silently ignores provider-specific data.
-When switching providers, construct a new coherent family config instead of carrying
-the previous provider's payload forward.
+When a run switches providers, the agent's provider-bound members (`Endpoint`,
+`CustomHeaders`, `ProviderConfig`, `ProviderOptions`) are dropped for that run, so the
+run gives the new provider's own. In C#, a run gives a typed payload with
+`ChatClientConfigOverrides.ProviderOptions`, or reads a whole `ChatClientConfig` as a run
+layer with `ChatClientConfigOverrides.FromDefinition(chat)`:
+
+```csharp
+var run = new AgentRunConfig
+{
+    Clients = new AgentClientsConfigOverrides
+    {
+        Chat = ChatClientConfigOverrides.FromDefinition(chat)
+    }
+};
+```
+
+`ProviderConfig`, `ProviderOptions` and `Override` are process-local payloads: they are
+not part of the JSON run document, its schema or the TypeScript client, and a run
+document that names one is refused with `override_member_not_readable`.
 
 ## JSON And YAML
 
-JSON and YAML use the same family shape as C#. Portable fields and typed provider
-payloads remain siblings:
+In an agent definition, JSON and YAML use the same family shape as C#. Portable fields
+and typed provider payloads remain siblings. (A run document's `clients` section takes
+the portable members only: it has no `providerConfig` or `providerOptions`.)
 
 ```json
 {
@@ -175,9 +198,9 @@ secret value:
 ```csharp
 await runtime.RunAsync("Use work", runConfig: new AgentRunConfig
 {
-    Clients = new AgentClientsConfig
+    Clients = new AgentClientsConfigOverrides
     {
-        Chat = new ChatClientConfig
+        Chat = new ChatClientConfigOverrides
         {
             Provider = new ProviderReference
             {
@@ -212,9 +235,9 @@ await using var runtime = await new AgentRuntimeBuilder()
 
 await runtime.RunAsync("Use the explicit runtime credential", runConfig: new AgentRunConfig
 {
-    Clients = new AgentClientsConfig
+    Clients = new AgentClientsConfigOverrides
     {
-        Chat = new ChatClientConfig
+        Chat = new ChatClientConfigOverrides
         {
             Provider = new ProviderReference
             {

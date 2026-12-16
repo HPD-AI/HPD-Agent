@@ -27,7 +27,7 @@ var result = await runtime.RunAsync("Write one sentence about Cohere setup.");
 Console.WriteLine(result.Text);
 ```
 
-Provider construction stays small. Put model behavior on the agent's `Clients.Chat` default or a run's complete `Clients.Chat` replacement, and use Cohere request options only for Cohere-only request fields:
+Provider construction stays small. Put model behavior on the agent's `Clients.Chat` default or a run's `Clients.Chat` overrides, and use Cohere request options only for Cohere-only request fields:
 
 ```csharp
 using HPD.Agent;
@@ -87,7 +87,7 @@ The equivalent family config is:
 
 ## Runtime Chat Options
 
-Use `ChatClientConfig` for shared model-call behavior such as temperature, top-p, top-k, max output tokens, stop sequences, tools, tool mode, seed, and generic reasoning options. Put agent-level defaults in `AgentConfig.Clients.Chat`; use `AgentRunConfig.Clients.Chat` for complete per-run replacements.
+Use `ChatClientConfig` for shared model-call behavior such as temperature, top-p, top-k, max output tokens, stop sequences, tools, tool mode, seed, and generic reasoning options. Put agent-level defaults in `AgentConfig.Clients.Chat`; use `AgentRunConfig.Clients.Chat` (`ChatClientConfigOverrides`) to override members for one run.
 
 The Cohere adapter maps the common MEAI chat options to Cohere Chat v2 request fields:
 

@@ -49,7 +49,7 @@ Console.WriteLine($"Refund: {refund.TrueProbability:P0}");
 The equivalent `Clients.Decision` shape is:
 
 ```csharp
-assistant.Clients.Decision = new DecisionClientConfig
+assistant = assistant.WithClientConfig(ProviderClientFamily.Decision, new DecisionClientConfig
 {
     Provider = new ProviderReference
     {
@@ -57,7 +57,7 @@ assistant.Clients.Decision = new DecisionClientConfig
         Authentication = new ApiKeyProviderAuthentication { SecretKey = "typesafe:ApiKey" }
     },
     ModelName = "jev-latest"
-};
+});
 ```
 
 In JSON, it is `clients.decision` with `"provider": { "key": "typesafe" }`.
@@ -94,11 +94,11 @@ The same protocol is served by OpenRouter and by Ollama, so `Clients.Decision` w
 ```csharp
 var http = new HttpClient();
 http.DefaultRequestHeaders.Authorization = new("Bearer", apiKey);
-assistant.Clients.Decision = new DecisionClientConfig
+assistant = assistant.WithClientConfig(ProviderClientFamily.Decision, new DecisionClientConfig
 {
     Override = ClientOverride<IDecisionClient>.Borrow(
         new SystemOneDecisionClient(http, new Uri("https://decisions.example.com"), "my-server", "clm-latest"))
-};
+});
 ```
 
 The client sends text only unless you pass `media`: `SystemOneMedia.Assets` for TypeSafe's `assets`, or `SystemOneMedia.Images` for Ollama's `images`. `mediaHeaders` are sent only with requests that carry media, and `requestUri` sends requests to an address other than `{baseUri}/v1/systemone`.

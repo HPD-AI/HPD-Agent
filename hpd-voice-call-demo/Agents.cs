@@ -45,11 +45,13 @@ public static class DemoAgents
             // (c) Mixed: the JSON definition plus code on top, a text-to-speech client supplied by the app as the
             // family's Override. Borrowed: one client the app owns, shared. Transferred: the agent's runtime owns it.
             var borrowed = Json(agentsDirectory, combo, providers);
-            borrowed.Clients.TextToSpeech!.Override = tts.Borrowed;
+            borrowed = borrowed.WithClientConfig<TextToSpeechClientConfig>(
+                ProviderClientFamily.TextToSpeech, family => family with { Override = tts.Borrowed });
             agents.Add(new(Id("mixed-borrowed", combo), combo, "mixed-borrowed", "textToSpeech: Borrowed (code, OpenAI 'alloy')", borrowed));
 
             var transferred = Json(agentsDirectory, combo, providers);
-            transferred.Clients.TextToSpeech!.Override = tts.Transfer();
+            transferred = transferred.WithClientConfig<TextToSpeechClientConfig>(
+                ProviderClientFamily.TextToSpeech, family => family with { Override = tts.Transfer() });
             agents.Add(new(Id("mixed-transferred", combo), combo, "mixed-transferred", "textToSpeech: Transferred (code, OpenAI 'alloy')", transferred));
         }
 
@@ -79,18 +81,20 @@ public static class DemoAgents
                 Recording = voice.Recording with { CallAudio = true }
             });
 
+        // Every builder returns a new definition, so each result is assigned back.
         if (parts[0] == "realtime")
         {
-            config.WithOpenAIRealtime("gpt-realtime").WithOpenAITextToSpeech("tts-1", voice: "nova");
+            config = config.WithOpenAIRealtime("gpt-realtime").WithOpenAITextToSpeech("tts-1", voice: "nova");
             return transport ? config.WithTransport(AgentModelTransportMode.Realtime) : config;
         }
 
-        config.WithOpenAI("gpt-5-mini");
-        config.EnsureChatClientConfig().Reasoning = new ReasoningOptions { Effort = ReasoningEffort.Low };
-        _ = parts[1] == "openai"
+        config = config
+            .WithOpenAI("gpt-5-mini")
+            .WithChatClientConfig(chat => chat with { Reasoning = new ReasoningOptions { Effort = ReasoningEffort.Low } });
+        config = parts[1] == "openai"
             ? config.WithOpenAISpeechToText("gpt-live-transcribe")
             : config.WithElevenLabsSpeechToText(configureOptions: o => o.RealtimeModelId = "scribe_v2_realtime");
-        _ = parts[2] == "openai"
+        config = parts[2] == "openai"
             ? config.WithOpenAITextToSpeech("tts-1", voice: "nova")
             : config.WithElevenLabsTextToSpeech("eleven_turbo_v2_5", voice: "21m00Tcm4TlvDq8ikWAM");
         return transport ? config.WithTransport(AgentModelTransportMode.Chat) : config;

@@ -74,11 +74,11 @@ Omitted wrapper properties mean “preserve the agent value.” They do not over
 | Explicit null | Assign null only when the setting permits it |
 | Nested object | Patch supplied child properties |
 | Collection or dictionary | Replace the complete value |
-| Reset | Restore the library default |
+| Reset | Restore the definition's value |
 
 Unknown fields, duplicate fields, and incorrect case fail with the configuration path.
 
-## Reset To Library Default
+## Reset To The Definition's Value
 
 ```yaml
 harnesses:
@@ -97,14 +97,17 @@ runConfig.Harnesses
         "/maxResults");
 ```
 
-A reset restores the library default, not the agent setting:
+A reset restores the value the agent's definition gives, and undoes every run layer beneath it. The library default applies only where the definition gives none:
 
 ```text
 Library default = 10
 Agent setting   = 20
+Lower run layer = maxResults 30
 Run reset       = /maxResults
-Effective run   = 10
+Effective run   = 20
 ```
+
+The same holds for harness middleware and global middleware: a reset returns the setting to what the agent config, the harness declaration or the middleware registration gives.
 
 Reset pointers use RFC 6901 syntax. A reset cannot overlap a supplied value or another reset on the same path or an ancestor/descendant path.
 

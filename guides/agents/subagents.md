@@ -93,11 +93,11 @@ when only one declaration should receive the overlay:
 var childRun = new SubAgentRunConfig
 {
     Target = SubAgentTarget.All,
-    SystemInstructions = new SystemInstructionsRunConfig
+    SystemInstructions = new SystemInstructionsSettingsOverrides
     {
         Append = "Report concrete review findings first."
     },
-    Security = new AgentSecurityRunConfig
+    Security = new AgentSecuritySettingsOverrides
     {
         Approval = AgentApprovalPolicy.ReviewProtectedActions
     }
@@ -112,15 +112,15 @@ Target one source declaration by its owning harness type and declaration
 member:
 
 ```csharp
-var sharedSecurity = new AgentSecurityRunConfig
+var sharedSecurity = new AgentSecuritySettingsOverrides
 {
     Approval = AgentApprovalPolicy.ReviewProtectedActions
 };
 
-var reviewerSecurity = new AgentSecurityRunConfig
+var reviewerSecurity = new AgentSecuritySettingsOverrides
 {
     Approval = AgentApprovalPolicy.ReviewProtectedActions,
-    Sandbox = new AgentSandboxRunConfig
+    Sandbox = new AgentSandboxSettingsOverrides
     {
         Escape = AgentSandboxEscapePolicy.Deny
     }
@@ -144,7 +144,13 @@ await parentAgent.RunAsync(
     ]);
 ```
 
-An exact entry overlays the shared baseline only for that declaration. Use
+An exact entry layers over the shared baseline only for that declaration, member by member:
+system instructions (`Append`), additional tools and feature run configs are appended to the
+shared entry's, not replaced; a member the exact entry leaves out keeps the shared value; an
+explicit `null` clears a nullable one; and `Resets` returns a member to the child's own
+definition. An exact entry that gives `Security` (even the default policy) overrides a
+stricter shared entry's approval, but a sandbox `Escape = Deny` a lower entry set cannot be
+lifted by a later one. See [Run Overrides](configure-by-task.md#run-overrides). Use
 `SubAgentTarget.Agent("coding/worker")` only when that `AgentId` identifies one
 direct-child declaration; ambiguous identifiers fail and require the
 declaration target. Model-facing action names are not target identities.
@@ -188,15 +194,17 @@ var reviewerRun = new SubAgentRunConfig
     {
         ImageGeneration = ClientFamilyInheritanceMode.UseOwn
     },
-    Clients = new AgentClientsConfig
+    Clients = new AgentClientsConfigOverrides
     {
-        Chat = reviewerChat
+        Chat = ChatClientConfigOverrides.FromDefinition(reviewerChat)
     }
 };
 ```
 
 `UseOwn` removes only the named family's parent fallback. An explicit selection
-for that family still applies. Provider payloads and operation options are
+for that family still applies. A later layer can set the family back to
+`FallbackToParent`, and `Resets = ["/imageGeneration"]` returns it to its default (read a
+family's effective mode with `For(family)`). Provider payloads and operation options are
 snapshotted through the generated provider contract and restored before the
 child executes.
 
@@ -273,7 +281,11 @@ subAgentRunConfigs:
 `DescendantDefaults` carries explicit behavior to further descendants. Exact
 target settings overlay the shared `All` descendant settings field by field, so
 an exact target can change one descendant policy without erasing unrelated
-shared defaults.
+shared defaults. The defaults a parent can pass on are `AllowUserQuestions`,
+`Harnesses`, `ToolOutputs`, `Context`, `Collapsing`, `Compaction`, `Security`,
+`ToolGraph` and `HandoffCompaction`; each layers member by member with the same
+rules as a run override. `AllowUserQuestions` is a nullable value that is not
+OR-ed across layers, so a more specific layer can turn it off.
 
 Chat propagation is a separate, Chat-only control:
 
@@ -281,7 +293,7 @@ Chat propagation is a separate, Chat-only control:
 var forcedChat = new SubAgentRunConfig
 {
     Target = SubAgentTarget.All,
-    Clients = new AgentClientsConfig { Chat = coordinatedChat },
+    Clients = new AgentClientsConfigOverrides { Chat = ChatClientConfigOverrides.FromDefinition(coordinatedChat) },
     ClientPropagation = SubAgentClientPropagation.ThroughDepth(3)
 };
 ```
@@ -510,7 +522,7 @@ further descendants:
 ```csharp
 new SubAgentRunConfig
 {
-    Compaction = new CompactionRunPolicy
+    Compaction = new CompactionConfigOverrides
     {
         Automatic = new AutomaticCompactionPolicy
         {
@@ -559,15 +571,15 @@ See [Compaction](../sessions-and-streaming/compaction.md).
 
 ## Security And Permissions
 
-`AgentSecurityRunConfig` controls approval and what happens at the sandbox
+`AgentSecuritySettingsOverrides` controls approval and what happens at the sandbox
 boundary. It does not select a provider account; provider authentication remains
 under `Clients.<Family>.Provider.Authentication`.
 
 ```csharp
-var security = new AgentSecurityRunConfig
+var security = new AgentSecuritySettingsOverrides
 {
     Approval = AgentApprovalPolicy.ReviewProtectedActions,
-    Sandbox = new AgentSandboxRunConfig
+    Sandbox = new AgentSandboxSettingsOverrides
     {
         Escape = AgentSandboxEscapePolicy.Deny
     }
@@ -578,7 +590,7 @@ The security fields are:
 
 - `Approval`: prompt for protected operations or auto-approve them.
 - `Sandbox.Escape`: ask for a narrow exception when a command is blocked, or deny it.
-- `PermissionOverrides`: per-function/action/authority decisions.
+- `PermissionOverrides`: per-function/action/authority decisions. Layers append their entries, and the most specific entry wins.
 
 What the sandbox allows is the host's decision. A run chooses among the
 workspaces the host offers; see [Sandboxing](../sandboxing/overview.md).

@@ -150,12 +150,10 @@ to override declared harness settings.
 ```csharp
 var runConfig = new AgentRunConfig
 {
-    Context = new AgentContextRunConfig
+    Context = new AgentContextSettingsOverrides
     {
-        Properties = new Dictionary<string, object>
-        {
-            ["search.collection"] = "product-docs",
-        },
+        Properties = ImmutableDictionary<string, object>.Empty
+            .Add("search.collection", "product-docs"),
     },
 };
 
@@ -166,7 +164,7 @@ Inside a tool function that takes a `FunctionExecutionContext context`
 parameter, read the value by key and handle a missing or unexpected value.
 
 ```csharp
-var properties = context.RunConfig.Context?.Properties;
+var properties = context.RunConfig.Context?.Properties.GetValueOrDefault();
 var collection = properties is not null &&
     properties.TryGetValue("search.collection", out var value) &&
     value is string name
@@ -178,7 +176,7 @@ HPD captures context when the run starts. Supported values include strings,
 numbers, JSON values, and supported collections. Custom values can implement
 `IAgentImmutableContextValue` or `IAgentContextSnapshotValue`. The host can
 also explicitly share concurrency-safe values by listing their keys in
-`AgentContextRunConfig.SharedProperties`.
+`AgentContextSettingsOverrides.SharedProperties` (a process-local member: a JSON run document cannot carry it).
 
 See [Custom Middleware](../middleware/custom-middleware.md#read-caller-supplied-run-context)
 for reading the same data in hooks and the [Coding harness](../harnesses/coding.md#provide-a-workspace)

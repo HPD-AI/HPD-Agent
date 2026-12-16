@@ -16,6 +16,106 @@ Settings live in a few places, each with its own lifetime. This page starts from
 
 As a rule, the agent definition says how an agent behaves, the run config changes that for one run, and the runtime, channel, voice and bot settings say who answers and where input comes from.
 
+## Run Overrides
+
+A run changes an agent's settings with an `Overrides` type, not a copy of the setting. Each setting is declared once, on the definition (`ToolOutputConfig`, `VoiceConfig`, `CompactionConfig`, `CollapsingConfig`, `ToolGraphConfig`, `ChatClientConfig` and the other client families, ...), and the members a run may change are marked `[RunOverridable]`. The matching `XxxOverrides` type is generated from that declaration, so a run and a definition cannot disagree about a setting's name, type or JSON shape.
+
+| `AgentRunConfig` member | Overrides type | Definition it overrides |
+| --- | --- | --- |
+| `ToolOutputs` | `ToolOutputConfigOverrides` | `AgentConfig.ToolOutputs` |
+| `Voice` | `VoiceConfigOverrides` | `AgentConfig.Voice` |
+| `Compaction` | `CompactionConfigOverrides` | `AgentConfig.Compaction` |
+| `Collapsing` | `CollapsingConfigOverrides` | `AgentConfig.Collapsing` |
+| `ToolGraph` | `ToolGraphConfigOverrides` | `AgentConfig.ToolGraph` |
+| `Clients` | `AgentClientsConfigOverrides`, with `ChatClientConfigOverrides` and one type for each other family | `AgentConfig.Clients` |
+| `Security`, `SystemInstructions`, `Tools`, `Context`, `Streaming`, `Goals` | `AgentSecuritySettingsOverrides`, `SystemInstructionsSettingsOverrides`, `AgentToolsSettingsOverrides`, `AgentContextSettingsOverrides`, `StreamingSettingsOverrides`, `GoalRunSettingsOverrides` | Run-only: the library defaults |
+
+Every member of an overrides type is in one of four states:
+
+| You write | Meaning |
+| --- | --- |
+| Nothing (absent) | Inherit: the agent's value, or the value a lower layer gave |
+| A value | Use it for this run. A nested section changes only the members it names, so `Voice.Turn.CompleteSilence` leaves the rest of `Turn` alone |
+| `null` | Clear a nullable setting for this run (`MaxInlineResultBytes`, `ShowResultShape`, `Compaction.Automatic`). Any other member refuses `null` with `override_null_not_allowed` |
+| A `Resets` pointer | Return the member to the agent definition's value, undoing every lower layer. Pointers are RFC 6901, in camelCase |
+
+```csharp
+var runConfig = new AgentRunConfig
+{
+    ToolOutputs = new ToolOutputConfigOverrides
+    {
+        ShowResultShape = false,      // a value
+        MaxInlineResultBytes = null   // null: no inline limit for this run
+    },
+    Voice = new VoiceConfigOverrides
+    {
+        ReadAloud = ReadAloudMode.Always,
+        Turn = new VoiceTurnConfigOverrides { CompleteSilence = TimeSpan.FromMilliseconds(600) }
+    },
+    Clients = new AgentClientsConfigOverrides
+    {
+        Chat = new ChatClientConfigOverrides { Temperature = 0.2 }
+    },
+    Compaction = new CompactionConfigOverrides { Automatic = null },
+    Resets = ["/collapsing", "/clients/decision"]
+};
+```
+
+The same override as a run document, and from the TypeScript client:
+
+```json
+{
+  "toolOutputs": { "showResultShape": false, "maxInlineResultBytes": null },
+  "voice": { "readAloud": "always", "turn": { "completeSilence": "00:00:00.6" } },
+  "clients": { "chat": { "temperature": 0.2 } },
+  "compaction": { "automatic": null },
+  "resets": ["/collapsing", "/clients/decision"]
+}
+```
+
+```typescript
+await thread.send('Read me today\'s agenda', {
+  runConfig: {
+    toolOutputs: { showResultShape: false, maxInlineResultBytes: null },
+    voice: { readAloud: 'always', turn: { completeSilence: '00:00:00.6' } },
+    clients: { chat: { temperature: 0.2 } },
+    compaction: { automatic: null },
+    resets: ['/collapsing', '/clients/decision'],
+  },
+});
+```
+
+`AgentRunConfig`, `SubAgentRunConfig` and every workflow run entry take a top-level `resets`. A reset pointer cannot sit beside a value for the same member or one inside it in the same layer.
+
+An empty `compaction` object means no override. To turn automatic compaction off for a run, write `automatic: null`.
+
+### Layering
+
+Layers combine member by member, a later layer over an earlier one. A member's `Combine` rule says how two values meet:
+
+| Rule | Two layers give | Used by |
+| --- | --- | --- |
+| `Replace` | The later value wins; a nested record merges member by member | Most members |
+| `Append` | The later items or text follow the earlier ones | `SystemInstructions.Append`, `Tools.Additional`, `Security.PermissionOverrides` |
+| `Narrow` | The later layer gives the whole list and keeps every earlier item | `ToolGraph.ExcludedTools`, `Security.Sandbox.Escape` (a run can deny an escape, and can never turn a denial back into a question) |
+| `Subset` | The later layer gives the whole list and every item is in the earlier one | A setting declared with it (no built-in agent setting uses it yet) |
+
+A layer that breaks a `Narrow` or `Subset` rule is refused, and the error names the item and the two layers. A reset cannot loosen one either.
+
+### Definition-only members
+
+A run cannot change what only the definition can decide. A run that sets one is refused with `override_not_overridable` and the member's path:
+
+| Section | Definition only |
+| --- | --- |
+| `Voice` | `Greeting`, `GreetingRedialWindow`, `ApprovalTimeout` (they act when no run is going) |
+| `Compaction` | `ForkCompaction` |
+| `Collapsing` | `Enabled`, `CollapseClientTools`, `MaxFunctionNamesInDescription`, `NeverCollapse` |
+| `ToolGraph` | `AllowBackground`, `FullSchema`, `IncludeMathOperators` |
+| `Clients.<family>` | `Middleware` |
+
+Members that exist only in a process are set in C# and are not readable from a JSON run document (`override_member_not_readable`): `Tools.Mode`, `Tools.Additional`, `Tools.ClientAppProviders`, `Context.SharedProperties`, `Streaming.Callback`, and a client's `ProviderConfig`, `ProviderOptions` and `Override`. Unknown members and mistyped values are refused with their path (`override_unknown_member`, `override_invalid_value`).
+
 ## Model And Provider
 
 | I want to | Where |
@@ -88,7 +188,7 @@ What new input does while its thread is still answering (`Join`, `Queue`, `Inter
 | I want to | Where |
 | --- | --- |
 | Change how the agent behaves on calls: greeting, barge-in, end of turn, output, recording | `AgentConfig.Voice`, with `WithVoice`. See [Voice Calls](../audio/voice-calls.md#configure-the-agent). |
-| Change those for one run | `AgentRunConfig.Voice` (`VoiceRunConfig`): the fields it sets replace the agent's |
+| Change those for one run | `AgentRunConfig.Voice` (`VoiceConfigOverrides`): the members it sets replace the agent's, the rest are kept. See [Run Overrides](#run-overrides). |
 | Read replies aloud outside calls | `VoiceConfig.ReadAloud` |
 | Handle audio files sent in messages | `VoiceConfig.Uploads`. See [Uploaded Audio](../audio/speech-to-text-input.md). |
 | Take browser, SIP, Twilio or LiveKit calls | `AddWebRtcCalls`, `AddSipCalls`, `AddTwilioCalls`, `AddLiveKitCalls`, or `AddVoiceCalls` in ASP.NET |

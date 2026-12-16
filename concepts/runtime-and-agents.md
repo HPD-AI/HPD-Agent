@@ -21,7 +21,7 @@ AgentRuntime           runs agents and owns everything they share
 
 ## Define Agents, Build A Runtime
 
-Write each agent with `AgentConfig` and its `With...` methods. Each method sets members of the definition and returns the same `AgentConfig`, so the calls chain. Register the agents on an `AgentRuntimeBuilder`, together with the runtime-wide settings, and await `BuildAsync()`:
+Write each agent with `AgentConfig` and its `With...` methods. `AgentConfig` is an immutable record: each method returns a new `AgentConfig` with that member set and leaves the one it was called on unchanged, so the calls chain. A call whose result you discard changes nothing, and the analyzers `HPDCFG008` and `HPDCFG009` report it. Register the agents on an `AgentRuntimeBuilder`, together with the runtime-wide settings, and await `BuildAsync()`:
 
 ```csharp
 using HPD.Agent;
@@ -31,7 +31,7 @@ using HPD.Agent.Providers.OpenAI;
 var reviewer = new AgentConfig { Name = "Reviewer" }
     .WithAnthropic("claude-sonnet-4-5")
     .WithInstructions("Review diffs. Point out bugs before style.")
-    .WithRetry(retry => retry.ModelRetries.MaxRetries = 2);
+    .WithRetry(retry => retry with { ModelRetries = retry.ModelRetries with { MaxRetries = 2 } });
 
 var planner = new AgentConfig { Name = "Planner" }
     .WithOpenAI("gpt-5-mini")
@@ -76,7 +76,7 @@ The runtime knows two kinds of definition. `runtime.Agents` reads both as `Agent
 | Editable | No: read-only | Yes: `UpdateAsync`, `DeleteAsync` |
 | Process-local parts | Allowed | Refused |
 
-A code agent is never written to the agent store. Its id is reserved: creating, updating, or deleting a stored agent with that id throws `AgentDefinitionReadOnlyException`, and the HTTP routes answer `409 agent_definition_read_only`. `AddAgent` keeps its own copy of the definition (`AgentConfig.Clone()`), so later changes to the `AgentConfig` object do not reach the runtime. A definition read from a file registers the same way; pass the `LoadedAgentConfig` from `HpdAgentConfigSerializer.ReadFileWithSource(...)` so relative paths in it resolve against the file's directory:
+A code agent is never written to the agent store. Its id is reserved: creating, updating, or deleting a stored agent with that id throws `AgentDefinitionReadOnlyException`, and the HTTP routes answer `409 agent_definition_read_only`. `AgentConfig` is an immutable record, so a registered definition cannot change: every builder (`WithOpenAI`, `WithRetry`, ...) returns a new `AgentConfig` and leaves the one it was called on unchanged. Registering the value you hold is registering that value. A definition read from a file registers the same way; pass the `LoadedAgentConfig` from `HpdAgentConfigSerializer.ReadFileWithSource(...)` so relative paths in it resolve against the file's directory:
 
 ```csharp
 var writer = HpdAgentConfigSerializer.ReadFileWithSource("agents/writer.yaml")!;
@@ -116,7 +116,7 @@ foreach (var part in reviewer!.ProcessLocal)
 
 Each `ProcessLocalPart` has a `Path` (such as `clients.Chat.override` or `functions[0]`), a `Kind` (one of the `ProcessLocalPartKinds` values: `client`, `clientMiddleware`, `chatOptions`, `credential`, `function`, `capabilitySource`, `mcpOptions`, `audio`, `harnessInstance`, `harnessContext`, `harnessDependency`, `harnessMiddlewareOverride`, `skillSource`, `skillStore`, `retryStrategy`, `errorDetector`, `piiDetector`, `imageStrategy`), a one-line `Description`, and `Details` such as the type, provider, model, or method. A credential reports its provider and that a literal key is set, never the key. A stored agent's list is empty.
 
-Copies of a definition follow two rules. `AgentConfig.Clone()` copies everything and keeps the process-local parts by reference. `AgentConfig.ToPortable()` is the copy that can leave the process; it throws an `AgentRunConfigurationException` with the code `RuntimeOnlyProviderConfiguration`, naming the path, when a process-local part is set. Serializing a definition with `HpdAgentConfigSerializer` refuses the same way.
+A definition needs no copy method: it is a record, so `config with { ... }` is a changed copy, and the process-local parts (functions, client objects, middleware instances) are shared by reference between the two. `AgentConfig.ToPortable()` is the copy that can leave the process; it throws an `AgentRunConfigurationException` with the code `RuntimeOnlyProviderConfiguration`, naming the path, when a process-local part is set. Serializing a definition with `HpdAgentConfigSerializer` refuses the same way.
 
 ### Duplicate A Code Agent As A Stored Agent
 

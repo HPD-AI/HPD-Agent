@@ -154,17 +154,15 @@ Passing `expected` makes the update optimistic: it throws `AgentStoreConcurrency
 stored agent changed after it was read. Changing a stored agent retires its built instance, so the
 next run builds the new definition.
 
-`AgentConfig` is mutable, so copy a definition before changing it. `Clone()` returns an
-independent copy:
+`AgentConfig` is an immutable record, so a changed definition is a new value made with `with`; the stored one is never changed in place:
 
 ```csharp
 var writer = await agents.GetAsync("writer");
-var updated = writer!.Config.Clone();
-updated.SystemInstructions = "Write clear, short drafts with a summary first.";
+var updated = writer!.Config with { SystemInstructions = "Write clear, short drafts with a summary first." };
 await agents.UpdateAsync("writer", updated, expected: writer);
 
 // A new agent based on an existing one.
-await agents.CreateAsync("editor", writer.Config.Clone());
+await agents.CreateAsync("editor", writer.Config);
 ```
 
 A code agent's `Config` is already its portable part, so it can be duplicated as a stored agent the
@@ -173,7 +171,7 @@ process-local parts, which the code agent's `ProcessLocal` list names:
 
 ```csharp
 var assistant = await agents.GetAsync("assistant");
-await agents.CreateAsync("assistant-copy", assistant!.Config.Clone());
+await agents.CreateAsync("assistant-copy", assistant!.Config);
 ```
 
 Core validation enforces structural validity, such as positive turn counts, nonnegative

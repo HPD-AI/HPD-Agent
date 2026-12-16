@@ -15,9 +15,9 @@ Automatic, explicit, and fork compaction use the same `IThreadCompactionEngine`.
 Configure the default automatic and fork policies on the agent's definition:
 
 ```csharp
-var assistant = new AgentConfig().WithCompaction(config =>
+var assistant = new AgentConfig().WithCompaction(config => config with
 {
-    config.Automatic = new AutomaticCompactionPolicy
+    Automatic = new AutomaticCompactionPolicy
     {
         Trigger = new ContextPercentageCompactionTrigger(
             TotalInputTokens: 120_000,
@@ -28,18 +28,19 @@ var assistant = new AgentConfig().WithCompaction(config =>
             Preservation = new PreservePreviousTurns(5),
             Strategy = new SummarizingCompaction()
         }
-    };
-
-    config.ForkCompaction = new CompactionSpecification
+    },
+    ForkCompaction = new CompactionSpecification
     {
         Point = new CompactAtCurrentHead(),
         Preservation = new PreservePreviousTurns(3),
         Strategy = new SummarizingCompaction()
-    };
+    }
 });
 ```
 
-`CompactionConfig.Automatic = null` disables automatic compaction while retaining explicit and fork compaction. A non-null `AgentRunConfig.Compaction.Automatic` replaces the configured automatic policy for one run; otherwise the configured policy is used.
+`CompactionConfig` is an immutable record: `WithCompaction` takes a function from the current settings to the new ones. `Automatic = null` disables automatic compaction while retaining explicit and fork compaction.
+
+`AgentRunConfig.Compaction` is a `CompactionConfigOverrides`. Its `Automatic` is the only run-overridable member: a policy replaces the agent's policy as a whole for that run (a policy is never merged member by member), an explicit `null` turns automatic compaction off for the run, and a run that omits it uses the agent's policy. An empty `compaction` object means no override. `ForkCompaction` is definition only, because a fork applies no run configuration, and a run that sets it is refused with its path.
 
 All compaction configuration records are explicitly polymorphic through `$type` discriminators and are registered with the framework JSON contexts for source-generated, Native AOT-friendly serialization.
 

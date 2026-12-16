@@ -44,7 +44,7 @@ The default endpoint is Anthropic's API. Set `Endpoint` explicitly in `ChatClien
 
 ## Runtime Chat Options
 
-Use HPD `ChatClientConfig` for normal model-call behavior. Agent-level defaults belong in `AgentConfig.Clients.Chat`; complete per-run replacements belong in `AgentRunConfig.Clients.Chat`.
+Use HPD `ChatClientConfig` for normal model-call behavior. Agent-level defaults belong in `AgentConfig.Clients.Chat`; per-run overrides belong in `AgentRunConfig.Clients.Chat` (`ChatClientConfigOverrides`, which changes only the members it names).
 
 ```csharp
 using HPD.Agent;
@@ -97,28 +97,28 @@ var assistant = new AgentConfig()
 Per run:
 
 ```csharp
-var runConfig = new AgentRunConfig
+var chat = new ChatClientConfig
 {
-    Clients = new AgentClientsConfig
+    Provider = new HPD.Agent.Providers.ProviderReference { Key = "anthropic" },
+    ModelName = "claude-3-5-sonnet-latest",
+    Reasoning = new ReasoningOptions
     {
-        Chat = new ChatClientConfig
-        {
-            Provider = new HPD.Agent.Providers.ProviderReference { Key = "anthropic" },
-            ModelName = "claude-3-5-sonnet-latest",
-            Reasoning = new ReasoningOptions
-            {
-                Effort = ReasoningEffort.High
-            }
-        }
+        Effort = ReasoningEffort.High
     }
-};
-
-runConfig.Clients.Chat!.UseAnthropicChatRequestOptions(new AnthropicChatRequestOptions
+}.UseAnthropicChatRequestOptions(new AnthropicChatRequestOptions
 {
     ServiceTier = AnthropicServiceTier.Auto,
     ThinkingBudgetTokens = 4096,
     ThinkingDisplay = AnthropicThinkingDisplay.Summarized
 });
+
+var runConfig = new AgentRunConfig
+{
+    Clients = new AgentClientsConfigOverrides
+    {
+        Chat = ChatClientConfigOverrides.FromDefinition(chat)
+    }
+};
 ```
 
 In stored config, put Anthropic request options in the typed `providerOptions` payload, not in `ProviderConfig`:

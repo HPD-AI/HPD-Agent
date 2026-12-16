@@ -48,7 +48,7 @@ The default endpoint is `https://router.huggingface.co/`. Pass `endpoint` to `Wi
 
 ## Runtime Chat Options
 
-Use `AgentRunConfig.Clients.Chat.Provider.Key` and `ModelName` for selection. Use `ChatClientConfig` for shared model-call behavior such as temperature, top-p, max output tokens, stop sequences, seed, frequency penalty, presence penalty, response format, and tools. Put agent-level defaults in `AgentConfig.Clients.Chat`; use `AgentRunConfig.Clients.Chat` for complete per-run replacements.
+Use `AgentRunConfig.Clients.Chat.Provider.Key` and `ModelName` for selection. Use `ChatClientConfig` for shared model-call behavior such as temperature, top-p, max output tokens, stop sequences, seed, frequency penalty, presence penalty, response format, and tools. Put agent-level defaults in `AgentConfig.Clients.Chat`; use `AgentRunConfig.Clients.Chat` (`ChatClientConfigOverrides`) to override members for one run.
 
 Use `HuggingFaceChatRequestOptions` only for Hugging Face-specific request fields:
 
@@ -69,24 +69,24 @@ var assistant = new AgentConfig()
 The typed Hugging Face request options are serializable and can also be applied to a run/session chat config:
 
 ```csharp
-var runConfig = new AgentRunConfig
+var chat = new ChatClientConfig
 {
-    Clients = new AgentClientsConfig
-    {
-        Chat = new ChatClientConfig
-        {
-            Provider = new HPD.Agent.Providers.ProviderReference { Key = "huggingface" },
-            ModelName = "mistralai/Mistral-7B-Instruct-v0.2",
-            MaxOutputTokens = 512
-        }
-    }
-};
-
-runConfig.Clients.Chat!.UseHuggingFaceChatRequestOptions(new HuggingFaceChatRequestOptions
+    Provider = new HPD.Agent.Providers.ProviderReference { Key = "huggingface" },
+    ModelName = "mistralai/Mistral-7B-Instruct-v0.2",
+    MaxOutputTokens = 512
+}.UseHuggingFaceChatRequestOptions(new HuggingFaceChatRequestOptions
 {
     Logprobs = true,
     TopLogprobs = 3
 });
+
+var runConfig = new AgentRunConfig
+{
+    Clients = new AgentClientsConfigOverrides
+    {
+        Chat = ChatClientConfigOverrides.FromDefinition(chat)
+    }
+};
 ```
 
 Available Hugging Face request options:

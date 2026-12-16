@@ -251,7 +251,7 @@ Rules:
 - `AgentConfig` entries patch library defaults.
 - `.Configure(...)` is a complete value for harness-owned fields. Middleware entries from `AgentConfig` are kept.
 - Run overrides patch the effective agent configuration.
-- Reset restores the captured library default.
+- Reset restores the definition's value: what the agent config, the harness declaration or the middleware registration gives, and the library default where the definition gives none. It undoes every run layer beneath it.
 - Collection and dictionary values replace completely.
 - Explicit null is valid only for nullable properties.
 

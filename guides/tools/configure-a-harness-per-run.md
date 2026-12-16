@@ -73,10 +73,13 @@ Omitted wrapper properties mean “preserve the agent value.” They do not over
 | Explicit value | Replace that property |
 | Explicit null | Assign null only when the setting permits it |
 | Nested object | Patch supplied child properties |
-| Collection or dictionary | Replace the complete value |
+| List | Follows the member’s `Combine` rule: `Replace` (the default), `Append` (the run’s items follow), `Narrow` (the run must keep every lower item) or `Subset` (every item must be in the lower layer). A violation names the item and the layer |
+| Dictionary | Replace the complete value |
 | Reset | Restore the definition's value |
 
 Unknown fields, duplicate fields, and incorrect case fail with the configuration path.
+
+Several layers for one harness (inherited layers, then the run) combine by the same rules. A `Narrow` or `Subset` member cannot be reset to a looser value than a lower layer gave.
 
 ## Reset To The Definition's Value
 

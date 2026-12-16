@@ -169,6 +169,8 @@ harnesses:
 
 Run entries are partial patches over the agent’s effective configuration. `resets` entries use non-root RFC 6901 pointers.
 
+List members follow the `Combine` rule on their `[RunOverridable]` attribute (`Replace`, `Append`, `Narrow` or `Subset`); dictionaries are replaced whole. A middleware reset is `/middlewares/{id}/{member}`; resetting a whole middleware is refused with `HarnessResetInvalid`. A reset of a construction-only or unknown member is also `HarnessResetInvalid`, and reset-pointer errors are reported at `{entry}.config.resets`.
+
 Harness middleware entries are patched by identity, not array position:
 
 ```yaml

@@ -42,7 +42,7 @@ The equivalent `Clients.Chat` shape is:
 
 ## Runtime Chat Options
 
-Use `ChatClientConfig` for shared model-call behavior such as temperature, top-p, max output tokens, stop sequences, seed, response format, tools, tool mode, and generic reasoning options. Put agent-level defaults in `AgentConfig.Clients.Chat`; use `AgentRunConfig.Clients.Chat` (`ChatClientConfigOverrides`) to override members for one run.
+Use `ChatClientConfig` for shared model-call behavior such as temperature, top-p, max output tokens, stop sequences, seed, response format, tools, tool mode, and generic reasoning options. Put agent-level defaults in `AgentConfig.Clients.Chat`; use `AgentRunConfig.Clients.Chat` (`ChatClientOverrides`) to override members for one run.
 
 Mistral reasoning models use the generic reasoning setting:
 
@@ -72,14 +72,14 @@ var assistant = new AgentConfig()
     });
 ```
 
-Per-run configuration is a `ChatClientConfigOverrides`. A typed provider payload is given with `OverrideValue<T>.Of(...)`, because its member type is an interface:
+Per-run configuration is a `ChatClientOverrides`. A typed provider payload is given with `OverrideValue<T>.Of(...)`, because its member type is an interface:
 
 ```csharp
 var run = new AgentRunConfig
 {
-    Clients = new AgentClientsConfigOverrides
+    Clients = new AgentClientsOverrides
     {
-        Chat = new ChatClientConfigOverrides
+        Chat = new ChatClientOverrides
         {
             Provider = new HPD.Agent.Providers.ProviderReference { Key = "mistral" },
             ModelName = "mistral-large-latest",

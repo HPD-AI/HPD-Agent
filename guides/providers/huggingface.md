@@ -48,7 +48,7 @@ The default endpoint is `https://router.huggingface.co/`. Pass `endpoint` to `Wi
 
 ## Runtime Chat Options
 
-Use `AgentRunConfig.Clients.Chat.Provider.Key` and `ModelName` for selection. Use `ChatClientConfig` for shared model-call behavior such as temperature, top-p, max output tokens, stop sequences, seed, frequency penalty, presence penalty, response format, and tools. Put agent-level defaults in `AgentConfig.Clients.Chat`; use `AgentRunConfig.Clients.Chat` (`ChatClientConfigOverrides`) to override members for one run.
+Use `AgentRunConfig.Clients.Chat.Provider.Key` and `ModelName` for selection. Use `ChatClientConfig` for shared model-call behavior such as temperature, top-p, max output tokens, stop sequences, seed, frequency penalty, presence penalty, response format, and tools. Put agent-level defaults in `AgentConfig.Clients.Chat`; use `AgentRunConfig.Clients.Chat` (`ChatClientOverrides`) to override members for one run.
 
 Use `HuggingFaceChatRequestOptions` only for Hugging Face-specific request fields:
 
@@ -82,9 +82,9 @@ var chat = new ChatClientConfig
 
 var runConfig = new AgentRunConfig
 {
-    Clients = new AgentClientsConfigOverrides
+    Clients = new AgentClientsOverrides
     {
-        Chat = ChatClientConfigOverrides.FromDefinition(chat)
+        Chat = ChatClientOverrides.FromDefinition(chat)
     }
 };
 ```

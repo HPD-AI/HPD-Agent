@@ -39,7 +39,7 @@ var assistant = new AgentConfig { Name = "assistant" }
     .WithOpenAISpeechToText("gpt-4o-mini-transcribe");   // Transcribe is the default
 ```
 
-A run overrides the section with `AgentRunConfig.Voice` (`VoiceConfigOverrides.Uploads`); members it leaves out keep the agent's value.
+A run overrides the section with `AgentRunConfig.Voice` (`VoiceOverrides.Uploads`); members it leaves out keep the agent's value.
 
 ## Models That Take Audio
 

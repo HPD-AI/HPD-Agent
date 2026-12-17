@@ -22,12 +22,12 @@ A run changes an agent's settings with an `Overrides` type, not a copy of the se
 
 | `AgentRunConfig` member | Overrides type | Definition it overrides |
 | --- | --- | --- |
-| `ToolOutputs` | `ToolOutputConfigOverrides` | `AgentConfig.ToolOutputs` |
-| `Voice` | `VoiceConfigOverrides` | `AgentConfig.Voice` |
-| `Compaction` | `CompactionConfigOverrides` | `AgentConfig.Compaction` |
-| `Collapsing` | `CollapsingConfigOverrides` | `AgentConfig.Collapsing` |
-| `ToolGraph` | `ToolGraphConfigOverrides` | `AgentConfig.ToolGraph` |
-| `Clients` | `AgentClientsConfigOverrides`, with `ChatClientConfigOverrides` and one type for each other family | `AgentConfig.Clients` |
+| `ToolOutputs` | `ToolOutputOverrides` | `AgentConfig.ToolOutputs` |
+| `Voice` | `VoiceOverrides` | `AgentConfig.Voice` |
+| `Compaction` | `CompactionOverrides` | `AgentConfig.Compaction` |
+| `Collapsing` | `CollapsingOverrides` | `AgentConfig.Collapsing` |
+| `ToolGraph` | `ToolGraphOverrides` | `AgentConfig.ToolGraph` |
+| `Clients` | `AgentClientsOverrides`, with `ChatClientOverrides` and one type for each other family | `AgentConfig.Clients` |
 | `Security`, `SystemInstructions`, `Tools`, `Context`, `Streaming`, `Goals` | `AgentSecuritySettingsOverrides`, `SystemInstructionsSettingsOverrides`, `AgentToolsSettingsOverrides`, `AgentContextSettingsOverrides`, `StreamingSettingsOverrides`, `GoalRunSettingsOverrides` | Run-only: the library defaults |
 
 Every member of an overrides type is in one of four states:
@@ -42,21 +42,21 @@ Every member of an overrides type is in one of four states:
 ```csharp
 var runConfig = new AgentRunConfig
 {
-    ToolOutputs = new ToolOutputConfigOverrides
+    ToolOutputs = new ToolOutputOverrides
     {
         ShowResultShape = false,      // a value
         MaxInlineResultBytes = null   // null: no inline limit for this run
     },
-    Voice = new VoiceConfigOverrides
+    Voice = new VoiceOverrides
     {
         ReadAloud = ReadAloudMode.Always,
-        Turn = new VoiceTurnConfigOverrides { CompleteSilence = TimeSpan.FromMilliseconds(600) }
+        Turn = new VoiceTurnOverrides { CompleteSilence = TimeSpan.FromMilliseconds(600) }
     },
-    Clients = new AgentClientsConfigOverrides
+    Clients = new AgentClientsOverrides
     {
-        Chat = new ChatClientConfigOverrides { Temperature = 0.2 }
+        Chat = new ChatClientOverrides { Temperature = 0.2 }
     },
-    Compaction = new CompactionConfigOverrides { Automatic = null },
+    Compaction = new CompactionOverrides { Automatic = null },
     Resets = ["/collapsing", "/clients/decision"]
 };
 ```
@@ -188,7 +188,7 @@ What new input does while its thread is still answering (`Join`, `Queue`, `Inter
 | I want to | Where |
 | --- | --- |
 | Change how the agent behaves on calls: greeting, barge-in, end of turn, output, recording | `AgentConfig.Voice`, with `WithVoice`. See [Voice Calls](../audio/voice-calls.md#configure-the-agent). |
-| Change those for one run | `AgentRunConfig.Voice` (`VoiceConfigOverrides`): the members it sets replace the agent's, the rest are kept. See [Run Overrides](#run-overrides). |
+| Change those for one run | `AgentRunConfig.Voice` (`VoiceOverrides`): the members it sets replace the agent's, the rest are kept. See [Run Overrides](#run-overrides). |
 | Read replies aloud outside calls | `VoiceConfig.ReadAloud` |
 | Handle audio files sent in messages | `VoiceConfig.Uploads`. See [Uploaded Audio](../audio/speech-to-text-input.md). |
 | Take browser, SIP, Twilio or LiveKit calls | `AddWebRtcCalls`, `AddSipCalls`, `AddTwilioCalls`, `AddLiveKitCalls`, or `AddVoiceCalls` in ASP.NET |

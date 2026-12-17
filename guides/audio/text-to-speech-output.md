@@ -25,7 +25,7 @@ A run can turn it on for one reply:
 ```csharp
 var chat = await runtime.OpenSessionAsync(sessionId);
 await chat.RunAsync("Read me today's agenda",
-    runConfig: new AgentRunConfig { Voice = new VoiceConfigOverrides { ReadAloud = ReadAloudMode.Always } });
+    runConfig: new AgentRunConfig { Voice = new VoiceOverrides { ReadAloud = ReadAloudMode.Always } });
 ```
 
 The reply keeps its text; the audio is an artifact in the session's content store (WAV for raw audio, or the provider's own format such as MP3). `SpeechOutputArtifactCapturedEvent` names the message, the content ID, the media type and the duration. When synthesis fails, `SpeechOutputFailedEvent` says why and the reply stays text. Text is split and Markdown stripped as `VoiceConfig.Output` says.

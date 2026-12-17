@@ -102,7 +102,7 @@ app.MapPost("/read-aloud", async (HttpContext http) =>
     try
     {
         var result = await chat.RunAsync(string.IsNullOrWhiteSpace(text) ? "Say hello." : text, agent,
-            new AgentRunConfig { Voice = new VoiceConfigOverrides { ReadAloud = ReadAloudMode.Always } });
+            new AgentRunConfig { Voice = new VoiceOverrides { ReadAloud = ReadAloudMode.Always } });
         feed.Send("agent", result.Text, "read-aloud-" + session);
         await Task.Delay(TimeSpan.FromSeconds(1));
         await http.Response.WriteAsync(result.Text);

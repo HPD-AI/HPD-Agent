@@ -12,15 +12,15 @@ See [Run Overrides](../guides/agents/configure-by-task.md#run-overrides).
 
 | Removed | Use instead |
 | --- | --- |
-| `ToolOutputRunPolicy` | `ToolOutputConfigOverrides` (and `ContentRetrievalLimitsOverrides`) |
-| `VoiceRunConfig` | `VoiceConfigOverrides` (with `VoiceTurnConfigOverrides` and the other sections); `VoiceConfig.With` is gone |
-| `CompactionRunPolicy` | `CompactionConfigOverrides` |
-| `CollapsingRunPolicy` | `CollapsingConfigOverrides` |
-| `ToolGraphRunPolicy` | `ToolGraphConfigOverrides` |
+| `ToolOutputRunPolicy` | `ToolOutputOverrides` (and `ContentRetrievalLimitsOverrides`) |
+| `VoiceRunConfig` | `VoiceOverrides` (with `VoiceTurnOverrides` and the other sections); `VoiceConfig.With` is gone |
+| `CompactionRunPolicy` | `CompactionOverrides` |
+| `CollapsingRunPolicy` | `CollapsingOverrides` |
+| `ToolGraphRunPolicy` | `ToolGraphOverrides` |
 | `AgentSecurityRunConfig`, `AgentSandboxRunConfig` | `AgentSecuritySettingsOverrides`, `AgentSandboxSettingsOverrides` |
 | `SystemInstructionsRunConfig`, `AgentToolsRunConfig`, `AgentContextRunConfig`, `StreamingRunConfig` | `SystemInstructionsSettingsOverrides`, `AgentToolsSettingsOverrides`, `AgentContextSettingsOverrides`, `StreamingSettingsOverrides` |
 | `GoalRunConfig`, `GoalPolicyOverrideConfig` | `GoalRunSettingsOverrides`, `GoalPolicyRunSettingsOverrides` |
-| `AgentRunConfig.Clients` as an `AgentClientsConfig` | `AgentClientsConfigOverrides`, with `ChatClientConfigOverrides` and one type for each other family |
+| `AgentRunConfig.Clients` as an `AgentClientsConfig` | `AgentClientsOverrides`, with `ChatClientOverrides` and one type for each other family |
 | `AgentRunConfig.LayerClients`, `MergeClients`, `LayerInstructions`, `LayerTools`, `SecurityAssigned` | The generated `Apply` and `Layer` of each type; `AgentRunConfig.Layer` composes them |
 
 ```csharp
@@ -38,16 +38,16 @@ var runConfig = new AgentRunConfig
 // After
 var runConfig = new AgentRunConfig
 {
-    Voice = new VoiceConfigOverrides { ReadAloud = ReadAloudMode.Always },
-    ToolOutputs = new ToolOutputConfigOverrides { ShowResultShape = false },
-    Clients = new AgentClientsConfigOverrides
+    Voice = new VoiceOverrides { ReadAloud = ReadAloudMode.Always },
+    ToolOutputs = new ToolOutputOverrides { ShowResultShape = false },
+    Clients = new AgentClientsOverrides
     {
-        Chat = new ChatClientConfigOverrides { ModelName = "gpt-5-mini", Temperature = 0.2 }
+        Chat = new ChatClientOverrides { ModelName = "gpt-5-mini", Temperature = 0.2 }
     }
 };
 ```
 
-An interface-typed member, such as a client's `ProviderOptions`, is given with `OverrideValue<T>.Of(...)`. To use a whole `ChatClientConfig` as a run layer, call `ChatClientConfigOverrides.FromDefinition(config)`.
+An interface-typed member, such as a client's `ProviderOptions`, is given with `OverrideValue<T>.Of(...)`. To use a whole `ChatClientConfig` as a run layer, call `ChatClientOverrides.FromDefinition(config)`.
 
 ## Absent, value, null and resets
 

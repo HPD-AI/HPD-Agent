@@ -28,7 +28,7 @@ explicit orchestration policy.
 
 ## Override Chat Per Run
 
-`AgentRunConfig.Clients.Chat` is a `ChatClientConfigOverrides`. It changes the members it names for this run:
+`AgentRunConfig.Clients.Chat` is a `ChatClientOverrides`. It changes the members it names for this run:
 
 ```csharp
 using HPD.Agent;
@@ -36,9 +36,9 @@ using HPD.Agent.Providers;
 
 await runtime.RunAsync("Use OpenAI", runConfig: new AgentRunConfig
 {
-    Clients = new AgentClientsConfigOverrides
+    Clients = new AgentClientsOverrides
     {
-        Chat = new ChatClientConfigOverrides
+        Chat = new ChatClientOverrides
         {
             Provider = new ProviderReference { Key = "openai" },
             ModelName = "gpt-5-mini",
@@ -50,9 +50,9 @@ await runtime.RunAsync("Use OpenAI", runConfig: new AgentRunConfig
 
 await runtime.RunAsync("Use Anthropic", runConfig: new AgentRunConfig
 {
-    Clients = new AgentClientsConfigOverrides
+    Clients = new AgentClientsOverrides
     {
-        Chat = new ChatClientConfigOverrides
+        Chat = new ChatClientOverrides
         {
             Provider = new ProviderReference { Key = "anthropic" },
             ModelName = "claude-sonnet-4-5"
@@ -62,7 +62,7 @@ await runtime.RunAsync("Use Anthropic", runConfig: new AgentRunConfig
 ```
 
 There are no top-level provider/model/chat convenience aliases. A member the run
-leaves out is inherited from the agent, so `new ChatClientConfigOverrides { Temperature = 0.2 }`
+leaves out is inherited from the agent, so `new ChatClientOverrides { Temperature = 0.2 }`
 changes only the temperature. An explicit `null` clears a nullable member, and `Resets`
 (`Resets = ["/modelName"]`) gives a member back to the agent's value. When the run's
 `Provider` differs from the agent's, the agent's `Endpoint`, `CustomHeaders`,
@@ -105,15 +105,15 @@ when they contradict each other; it never silently ignores provider-specific dat
 When a run switches providers, the agent's provider-bound members (`Endpoint`,
 `CustomHeaders`, `ProviderConfig`, `ProviderOptions`) are dropped for that run, so the
 run gives the new provider's own. In C#, a run gives a typed payload with
-`ChatClientConfigOverrides.ProviderOptions`, or reads a whole `ChatClientConfig` as a run
-layer with `ChatClientConfigOverrides.FromDefinition(chat)`:
+`ChatClientOverrides.ProviderOptions`, or reads a whole `ChatClientConfig` as a run
+layer with `ChatClientOverrides.FromDefinition(chat)`:
 
 ```csharp
 var run = new AgentRunConfig
 {
-    Clients = new AgentClientsConfigOverrides
+    Clients = new AgentClientsOverrides
     {
-        Chat = ChatClientConfigOverrides.FromDefinition(chat)
+        Chat = ChatClientOverrides.FromDefinition(chat)
     }
 };
 ```
@@ -198,9 +198,9 @@ secret value:
 ```csharp
 await runtime.RunAsync("Use work", runConfig: new AgentRunConfig
 {
-    Clients = new AgentClientsConfigOverrides
+    Clients = new AgentClientsOverrides
     {
-        Chat = new ChatClientConfigOverrides
+        Chat = new ChatClientOverrides
         {
             Provider = new ProviderReference
             {
@@ -235,9 +235,9 @@ await using var runtime = await new AgentRuntimeBuilder()
 
 await runtime.RunAsync("Use the explicit runtime credential", runConfig: new AgentRunConfig
 {
-    Clients = new AgentClientsConfigOverrides
+    Clients = new AgentClientsOverrides
     {
-        Chat = new ChatClientConfigOverrides
+        Chat = new ChatClientOverrides
         {
             Provider = new ProviderReference
             {

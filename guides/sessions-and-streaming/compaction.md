@@ -40,7 +40,7 @@ var assistant = new AgentConfig().WithCompaction(config => config with
 
 `CompactionConfig` is an immutable record: `WithCompaction` takes a function from the current settings to the new ones. `Automatic = null` disables automatic compaction while retaining explicit and fork compaction.
 
-`AgentRunConfig.Compaction` is a `CompactionConfigOverrides`. Its `Automatic` is the only run-overridable member: a policy replaces the agent's policy as a whole for that run (a policy is never merged member by member), an explicit `null` turns automatic compaction off for the run, and a run that omits it uses the agent's policy. An empty `compaction` object means no override. `ForkCompaction` is definition only, because a fork applies no run configuration, and a run that sets it is refused with its path.
+`AgentRunConfig.Compaction` is a `CompactionOverrides`. Its `Automatic` is the only run-overridable member: a policy replaces the agent's policy as a whole for that run (a policy is never merged member by member), an explicit `null` turns automatic compaction off for the run, and a run that omits it uses the agent's policy. An empty `compaction` object means no override. `ForkCompaction` is definition only, because a fork applies no run configuration, and a run that sets it is refused with its path.
 
 All compaction configuration records are explicitly polymorphic through `$type` discriminators and are registered with the framework JSON contexts for source-generated, Native AOT-friendly serialization.
 

@@ -66,7 +66,7 @@ A run can change the limits `MaxSteps`, `MaxConcurrency`, `Timeout` and `CountAp
 ```csharp
 await runtime.RunAsync("Triage the open login issues.", runConfig: new AgentRunConfig
 {
-    ToolGraph = new ToolGraphConfigOverrides
+    ToolGraph = new ToolGraphOverrides
     {
         MaxSteps = 8,
         MaxConcurrency = 2,
@@ -81,7 +81,7 @@ In JSON the same override is the `toolGraph` member of the run configuration:
 { "toolGraph": { "maxSteps": 8, "maxConcurrency": 2, "timeout": "00:02:00" } }
 ```
 
-A member the run leaves out keeps the agent's value, and `"resets": ["/maxSteps"]` gives one back after a lower layer changed it. `ToolGraphConfigOverrides` is generated from the settings above that a run may change; `AllowBackground`, `FullSchema` and `IncludeMathOperators` belong to the agent, and a run that sets one is refused with its path. `ExcludedTools` only grows: a later layer (a run, a subagent entry) may add a tool but cannot remove one an earlier layer excluded, and the error names the tool and the layers. Setting `ToolGraph` on a run of an agent that does not use ToolGraph is refused before any model call with the code `toolgraph_not_configured`. The tool description shows the agent's `MaxSteps`, fixed when the agent is built, so a lower `MaxSteps` for one run is enforced but not shown to the model. A run's limits also reach the subagents of that run that use ToolGraph. A subagent that does not use ToolGraph ignores them.
+A member the run leaves out keeps the agent's value, and `"resets": ["/maxSteps"]` gives one back after a lower layer changed it. `ToolGraphOverrides` is generated from the settings above that a run may change; `AllowBackground`, `FullSchema` and `IncludeMathOperators` belong to the agent, and a run that sets one is refused with its path. `ExcludedTools` only grows: a later layer (a run, a subagent entry) may add a tool but cannot remove one an earlier layer excluded, and the error names the tool and the layers. Setting `ToolGraph` on a run of an agent that does not use ToolGraph is refused before any model call with the code `toolgraph_not_configured`. The tool description shows the agent's `MaxSteps`, fixed when the agent is built, so a lower `MaxSteps` for one run is enforced but not shown to the model. A run's limits also reach the subagents of that run that use ToolGraph. A subagent that does not use ToolGraph ignores them.
 
 ## Register Host Functions
 

@@ -73,7 +73,7 @@ The equivalent family config is:
 
 ## Runtime Chat Options
 
-Use `ChatClientConfig` for shared model-call behavior such as temperature, top-p, top-k, max output tokens, stop sequences, response format, tools, tool mode, seed, and generic reasoning options. Put agent-level defaults in `AgentConfig.Clients.Chat`; use `AgentRunConfig.Clients.Chat` (`ChatClientConfigOverrides`) to override members for one run.
+Use `ChatClientConfig` for shared model-call behavior such as temperature, top-p, top-k, max output tokens, stop sequences, response format, tools, tool mode, seed, and generic reasoning options. Put agent-level defaults in `AgentConfig.Clients.Chat`; use `AgentRunConfig.Clients.Chat` (`ChatClientOverrides`) to override members for one run.
 
 The Together SDK adapter maps the common Microsoft.Extensions.AI chat options to the Together request. HPD.Agent also maps generic frequency penalty, presence penalty, and `Reasoning` into Together's raw request fields so HPDOS/model metadata can keep using provider-neutral chat config.
 
@@ -114,9 +114,9 @@ var chat = new ChatClientConfig
 
 var runConfig = new AgentRunConfig
 {
-    Clients = new AgentClientsConfigOverrides
+    Clients = new AgentClientsOverrides
     {
-        Chat = ChatClientConfigOverrides.FromDefinition(chat)
+        Chat = ChatClientOverrides.FromDefinition(chat)
     }
 };
 ```

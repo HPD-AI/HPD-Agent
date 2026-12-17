@@ -44,7 +44,7 @@ The default endpoint is Anthropic's API. Set `Endpoint` explicitly in `ChatClien
 
 ## Runtime Chat Options
 
-Use HPD `ChatClientConfig` for normal model-call behavior. Agent-level defaults belong in `AgentConfig.Clients.Chat`; per-run overrides belong in `AgentRunConfig.Clients.Chat` (`ChatClientConfigOverrides`, which changes only the members it names).
+Use HPD `ChatClientConfig` for normal model-call behavior. Agent-level defaults belong in `AgentConfig.Clients.Chat`; per-run overrides belong in `AgentRunConfig.Clients.Chat` (`ChatClientOverrides`, which changes only the members it names).
 
 ```csharp
 using HPD.Agent;
@@ -114,9 +114,9 @@ var chat = new ChatClientConfig
 
 var runConfig = new AgentRunConfig
 {
-    Clients = new AgentClientsConfigOverrides
+    Clients = new AgentClientsOverrides
     {
-        Chat = ChatClientConfigOverrides.FromDefinition(chat)
+        Chat = ChatClientOverrides.FromDefinition(chat)
     }
 };
 ```

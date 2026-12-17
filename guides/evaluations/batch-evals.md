@@ -229,9 +229,9 @@ var report = await RunEvals.ExecuteAsync(
         AgentId = "support",
         BaseRunConfig = new AgentRunConfig
         {
-            Clients = new AgentClientsConfigOverrides
+            Clients = new AgentClientsOverrides
             {
-                Chat = new ChatClientConfigOverrides
+                Chat = new ChatClientOverrides
                 {
                     Provider = new HPD.Agent.Providers.ProviderReference { Key = "openai" },
                     ModelName = "gpt-5-mini"

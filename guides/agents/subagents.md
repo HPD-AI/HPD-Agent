@@ -194,9 +194,9 @@ var reviewerRun = new SubAgentRunConfig
     {
         ImageGeneration = ClientFamilyInheritanceMode.UseOwn
     },
-    Clients = new AgentClientsConfigOverrides
+    Clients = new AgentClientsOverrides
     {
-        Chat = ChatClientConfigOverrides.FromDefinition(reviewerChat)
+        Chat = ChatClientOverrides.FromDefinition(reviewerChat)
     }
 };
 ```
@@ -293,7 +293,7 @@ Chat propagation is a separate, Chat-only control:
 var forcedChat = new SubAgentRunConfig
 {
     Target = SubAgentTarget.All,
-    Clients = new AgentClientsConfigOverrides { Chat = ChatClientConfigOverrides.FromDefinition(coordinatedChat) },
+    Clients = new AgentClientsOverrides { Chat = ChatClientOverrides.FromDefinition(coordinatedChat) },
     ClientPropagation = SubAgentClientPropagation.ThroughDepth(3)
 };
 ```
@@ -522,7 +522,7 @@ further descendants:
 ```csharp
 new SubAgentRunConfig
 {
-    Compaction = new CompactionConfigOverrides
+    Compaction = new CompactionOverrides
     {
         Automatic = new AutomaticCompactionPolicy
         {

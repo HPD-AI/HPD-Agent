@@ -81,7 +81,7 @@ Construction configuration is for values bound when a client is created, such as
 
 Shared chat behavior and provider/model selection live together on
 `ChatClientConfig`. Agent defaults use `AgentConfig.Clients.Chat`; per-invocation
-overrides use `AgentRunConfig.Clients.Chat` (`ChatClientConfigOverrides`).
+overrides use `AgentRunConfig.Clients.Chat` (`ChatClientOverrides`).
 
 Use `ChatClientConfig` for serializable chat controls:
 
@@ -110,9 +110,9 @@ One agent can use different chat providers and models on consecutive or concurre
 ```csharp
 await runtime.RunAsync("Use OpenAI", runConfig: new AgentRunConfig
 {
-    Clients = new AgentClientsConfigOverrides
+    Clients = new AgentClientsOverrides
     {
-        Chat = new ChatClientConfigOverrides
+        Chat = new ChatClientOverrides
         {
             Provider = new ProviderReference { Key = "openai" },
             ModelName = "gpt-5-mini"
@@ -122,9 +122,9 @@ await runtime.RunAsync("Use OpenAI", runConfig: new AgentRunConfig
 
 await runtime.RunAsync("Use Anthropic", runConfig: new AgentRunConfig
 {
-    Clients = new AgentClientsConfigOverrides
+    Clients = new AgentClientsOverrides
     {
-        Chat = new ChatClientConfigOverrides
+        Chat = new ChatClientOverrides
         {
             Provider = new ProviderReference { Key = "anthropic" },
             ModelName = "claude-sonnet-4-5"
@@ -133,7 +133,7 @@ await runtime.RunAsync("Use Anthropic", runConfig: new AgentRunConfig
 });
 ```
 
-`AgentRunConfig.Clients.Chat` is a `ChatClientConfigOverrides`: it changes only the
+`AgentRunConfig.Clients.Chat` is a `ChatClientOverrides`: it changes only the
 members the run names (`ModelName`, `Temperature`, ...), and the rest keep the
 agent's values. A member the run leaves out is inherited, and `Resets` such as
 `["/temperature"]` gives one back to the agent's value. When the run names a different
@@ -206,9 +206,9 @@ using HPD.Agent.Providers;
 
 await runtime.RunAsync("Use the work credential", runConfig: new AgentRunConfig
 {
-    Clients = new AgentClientsConfigOverrides
+    Clients = new AgentClientsOverrides
     {
-        Chat = new ChatClientConfigOverrides
+        Chat = new ChatClientOverrides
         {
             Provider = new ProviderReference
             {

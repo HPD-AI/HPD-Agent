@@ -34,7 +34,7 @@ await runtime.RunWorkflowAsync("post", input, runConfigs:
     new WorkflowRunConfig
     {
         Target = WorkflowTarget.Node("write"),
-        Clients = new AgentClientsConfigOverrides { Chat = new ChatClientConfigOverrides { Temperature = 0.2 } }
+        Clients = new AgentClientsOverrides { Chat = new ChatClientOverrides { Temperature = 0.2 } }
     }
 ]);
 ```

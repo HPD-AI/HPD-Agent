@@ -90,6 +90,66 @@ assistant.WithToolHarness<SearchHarness>(options => options
     .Configure(new SearchSettings { MaxResults = 20, Index = "docs" }));
 ```
 
+## In A Library Outside Core
+
+A setting does not have to live in `HPD-Agent`. A library that references `HPD-Agent` and the HPD source generator (and nothing else of ours) can give the agent a section of its own, with no change to core and no glue code. Add `AgentSection = true` to the record:
+
+```csharp
+using System.Collections.Immutable;
+using System.Text.Json.Serialization;
+using HPD.Agent;
+
+namespace Acme.Browser;
+
+[AgentConfig(Section = "browser", AgentSection = true)]
+[JsonConverter(typeof(SettingsJsonConverter<BrowserSettings>))]
+public sealed partial record BrowserSettings
+{
+    [RunConfig(Combine.Replace)] public partial bool Headless { get; init; }
+    [RunConfig(Combine.Replace)] public partial int? PageTimeoutSeconds { get; init; }
+    [RunConfig(Combine.Narrow)] public partial ImmutableArray<string> BlockedHosts { get; init; }
+    public partial int ViewportWidth { get; init; } = 1280;
+    [ProcessLocal] public partial object? DriverFactory { get; init; }
+}
+```
+
+The library's project references core and the HPD source generator as an analyzer, which is how every library that declares settings does it (shown here as project references; use the package or project reference your build uses):
+
+```xml
+<ProjectReference Include="HPD-Agent.csproj" />
+<ProjectReference Include="HPD-Agent.SourceGenerator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+```
+
+The generator cannot add a property to `AgentConfig`, which lives in another assembly, so it writes C# 14 extension members. The library needs `LangVersion` 14 or later, which is the default on .NET 10. A user of the library writes:
+
+```csharp
+var config = new AgentConfig { Name = "web" }
+    .WithBrowser(b => b with { Headless = true, ViewportWidth = 900 });   // or .WithBrowser(new BrowserSettings { ... })
+
+bool headless = config.Browser.Headless;     // a BrowserSettings; an unset section reads its defaults
+
+var run = new AgentRunConfig()
+    .WithBrowser(b => b with { PageTimeoutSeconds = 5 });   // only what the run names
+BrowserSettings? whatTheRunSets = run.Browser;              // null when the run does not set the section
+
+BrowserSettings effective = AgentSettingsSections.Resolve<BrowserSettings>(config, run);
+```
+
+`run.Browser` and `run.WithBrowser(...)` exist only when the record has a `[RunConfig]` member, as with core sections; a record with none is a definition-only section.
+
+What the section gets, exactly as the core sections do:
+
+- **The wire.** `{ "browser": { "headless": true } }` sits beside `toolOutputs`, `voice` and the rest, in an agent definition, a run, `descendantDefaults` and a workflow run entry. Names are camelCase and case-sensitive, and the strict reader refuses an unknown member, a repeated one, a wrong type, and in a run a definition-only member, each with its path (`browser.viewportWidth`). Only set members are written.
+- **Layering and resets.** `Replace`, `Narrow` and `Subset` combine through sub-agent defaults, workflows, nodes and invocations. `"resets": ["/browser/headless"]` returns a member to the agent's value; a run cannot reset away a narrowing a lower layer made.
+- **Process-local members.** `config.ToPortable()` and writing the definition to JSON refuse a set `DriverFactory` (`RuntimeOnlyProviderConfiguration`, path `browser.driverFactory`); `Clone()` keeps it by reference.
+- **Copies.** `AgentConfig.Clone()`, run snapshots and `AgentRunConfig.Layer` carry the section.
+
+The section is registered when the library loads: the generator writes a `[ModuleInitializer]` that calls `AgentSettingsSections.Register<BrowserSettings>()`. A .NET module initializer runs when the library's code is first used, so a host that reads JSON naming `browser` before it touches the library must reference a type of the library first, or call `AgentSettingsSections.Register<BrowserSettings>()` itself. Until then `browser` is not known, and reading it fails with `unknown section 'browser'`; the section is never silently dropped.
+
+Names must be unique. The generator reports `HPDCFG016` for a section with no name, a name that is not camelCase letters and digits, or a record that cannot be a section, and `HPDCFG017` when the name is a member core already has (`voice`, `resets`, `clients`, ...) or another record of the same project declares it. Two libraries that both declare `browser` fail when the second registers, naming both types. A harness's or middleware's config is an `[AgentConfig]` record too, and it does not set `AgentSection`: it gets no extension members.
+
+Nothing here uses reflection, so the section works under NativeAOT and trimming. The OpenAPI document lists the sections a host registered; the checked-in TypeScript client is generated from a host that loads none, so it does not describe them, and a client sends a section it does not know as JSON.
+
 ## Two Component Tiers
 
 A harness or middleware receives its settings in one of two ways, decided by the record.

@@ -49,7 +49,7 @@ Console.WriteLine($"Refund: {refund.TrueProbability:P0}");
 The equivalent `Clients.Decision` shape is:
 
 ```csharp
-assistant = assistant.WithClientConfig(ProviderClientFamily.Decision, new DecisionClientConfig
+assistant.SetClientConfig(ProviderClientFamily.Decision, new DecisionClientSettings
 {
     Provider = new ProviderReference
     {
@@ -94,7 +94,7 @@ The same protocol is served by OpenRouter and by Ollama, so `Clients.Decision` w
 ```csharp
 var http = new HttpClient();
 http.DefaultRequestHeaders.Authorization = new("Bearer", apiKey);
-assistant = assistant.WithClientConfig(ProviderClientFamily.Decision, new DecisionClientConfig
+assistant.SetClientConfig(ProviderClientFamily.Decision, new DecisionClientSettings
 {
     Override = ClientOverride<IDecisionClient>.Borrow(
         new SystemOneDecisionClient(http, new Uri("https://decisions.example.com"), "my-server", "clm-latest"))

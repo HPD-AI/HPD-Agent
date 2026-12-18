@@ -65,7 +65,7 @@ Source defaults include:
 
 The provider metadata also lists newer TTS model ids such as `tts-1-hd` and `gpt-4o-mini-tts`.
 
-TTS defaults live on the portable `TextToSpeechClientConfig` family fields:
+TTS defaults live on the portable `TextToSpeechClientSettings` family fields:
 
 ```json
 {
@@ -110,7 +110,7 @@ var assistant = new AgentConfig()
         configure: options => options.Prompt = "Technical support call");
 ```
 
-The helper only selects the speech-to-text client family. `VoiceConfig.Uploads` decides when an uploaded file is transcribed; see [Uploaded Audio](../audio/speech-to-text-input.md).
+The helper only selects the speech-to-text client family. `VoiceSettings.Uploads` decides when an uploaded file is transcribed; see [Uploaded Audio](../audio/speech-to-text-input.md).
 
 Source defaults include:
 
@@ -212,7 +212,7 @@ using HPD.Agent.Providers.Audio.OpenAI;
 ```
 
 ```csharp
-var tts = new TextToSpeechClientConfig
+var tts = new TextToSpeechClientSettings
 {
     Provider = new HPD.Agent.Providers.ProviderReference { Key = "openai" },
     ModelName = "tts-1",

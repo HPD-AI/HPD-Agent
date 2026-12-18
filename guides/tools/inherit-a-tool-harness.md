@@ -2,24 +2,19 @@
 
 A derived harness inherits capabilities from its base and is registered as one concrete owner. The generator activates the derived type, composes inherited middleware and instructions, and binds inherited tools to that same owner.
 
-The base harness class and base settings record must not be sealed. Declare them as `public class` and `public record` when another harness or settings contract derives from them.
+The base harness class must not be sealed. A settings record is always `sealed partial`, so a derived harness shares its base's settings record rather than extending it.
 
 ## Define The Derived Harness
 
 ```csharp
-public sealed record StrategySearchConfig : SearchConfig
-{
-    [RunOverridable]
-    public bool PreferRecent { get; init; } = true;
-}
-
 public sealed class StrategySearchHarness(
-    IConfig<StrategySearchConfig> configuration,
+    IConfig<SearchConfig> configuration,
     ISearchClient client)
     : SearchHarness(configuration, client)
 {
     [AIFunction]
-    public string Strategy(string topic) => $"Strategy: {topic}";
+    public string Strategy(string topic, FunctionExecutionContext context)
+        => $"Strategy: {topic} ({configuration.For(context).MaxResults} results)";
 }
 ```
 
@@ -35,18 +30,14 @@ The inherited `SearchHarness` tools and the derived `Strategy` tool execute unde
 
 ## Shared Configuration View
 
-`IConfig<T>` is covariant. A base constructor can receive `IConfig<StrategySearchConfig>` as `IConfig<SearchConfig>`.
-
-Both views resolve the same captured concrete-owner snapshot:
+The derived harness and its base read the same `IConfig<SearchConfig>`. Both resolve the same captured concrete-owner snapshot:
 
 ```text
 Concrete owner:
   StrategySearchHarness
 
 Settings snapshot:
-  StrategySearchConfig
-    ├── inherited SearchConfig fields
-    └── derived PreferRecent field
+  SearchConfig
 
 Consumers:
   inherited tools
@@ -57,17 +48,16 @@ Consumers:
 
 A base view cannot use settings belonging to a separately registered base owner.
 
-## Run Overrides
+## Run Settings
 
-Override the concrete owner:
+Change the concrete owner's settings for a run:
 
 ```csharp
 runConfig.Harnesses
     .For<StrategySearchHarness>()
-    .Override(new StrategySearchConfigOverrides
+    .Override(new SearchConfig
     {
-        MaxResults = 5,
-        PreferRecent = true
+        MaxResults = 5
     });
 ```
 
@@ -86,7 +76,7 @@ The inherited base view receives the same `MaxResults` value.
 
 ## Cross-Assembly Libraries
 
-The base class may come from a referenced assembly or NuGet package. The base library must be compiled with HPD's source generator so its capability and immutable settings evidence are available to the derived library.
+The base class may come from a referenced assembly or NuGet package. The base library must be compiled with HPD's source generator so its capability and settings evidence are available to the derived library.
 
 The consumer does not need the base library’s source code. It does need compatible compiled base contracts. A library compiled before harness configuration support must be rebuilt.
 

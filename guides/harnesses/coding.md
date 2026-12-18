@@ -61,7 +61,7 @@ toolHarnesses:
         enabled: true
 ```
 
-Command, glob, edit, and file-mutation settings are run-overridable. Environment and language-server settings are construction-only unless their contract marks a nested field otherwise.
+Command, glob, edit, and file-mutation settings can change per run. Environment and language-server settings are construction-only unless their contract marks a nested field otherwise.
 
 Edit settings control batch and candidate limits plus optional deterministic recovery strategies. File settings apply to both `EditFile` and `WriteFile` and control mutation size and event/diff budgets. Read-before-edit enforcement, source-version validation, overlap protection, and atomic failure behavior remain mandatory and cannot be disabled through settings.
 

@@ -104,10 +104,10 @@ portable configuration.
 
 `RequirePermissionFor(...)`, `DisablePermissionFor(...)`, and
 `ClearPermissionOverride(...)` are `AgentConfig` methods. They write
-`Permissions.Overrides` on the agent's definition, which is data: it
+`Security.PermissionOverrides` on the agent's definition, which is data: it
 serializes and can be kept in a stored definition. A run can use
-`AgentSecuritySettingsOverrides.PermissionOverrides` for an exact function, action, or
-authority selector.
+`AgentSecuritySettings.PermissionOverrides` for an exact function, action, or
+authority selector; it may add entries but cannot drop one or switch off a check the agent requires.
 
 ## Default Policy
 
@@ -319,7 +319,7 @@ await runtime.RunAsync(
     "Run the trusted maintenance task.",
     runConfig: new AgentRunConfig
     {
-        Security = new AgentSecuritySettingsOverrides
+        Security = new AgentSecuritySettings
         {
             Approval = AgentApprovalPolicy.AutoApprove,
         },

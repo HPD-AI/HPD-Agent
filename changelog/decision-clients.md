@@ -7,11 +7,11 @@ Microsoft marks `IDecisionClient` experimental (`MEAI001`). The `HPD-Agent.Frame
 ```csharp
 var assistant = new AgentConfig()
     .WithOpenAI("gpt-5-mini");
-assistant = assistant.WithClientConfig(ProviderClientFamily.Decision, new DecisionClientConfig
+assistant.Clients.Decision = new DecisionClientConfig
 {
     Provider = new ProviderReference { Key = "openai" },
     ModelName = "your-decision-model"
-});
+};
 
 await using var runtime = await new AgentRuntimeBuilder()
     .AddAgent("assistant", assistant)

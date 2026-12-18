@@ -48,7 +48,7 @@ An agent without a `toolGraph` section has no `execute_tool_graph` tool. A tool 
 | --- | --- | --- |
 | `MaxSteps` | `64` | The most steps one plan may have. Steps inside groups, branches and fallbacks count. An `each` step counts once, however many items it has. |
 | `MaxConcurrency` | `4` | The most steps that run side by side. A plan or step may ask for less, never more. |
-| `Timeout` | 30 minutes (`ToolGraphConfig.DefaultTimeout`) | The ceiling for how long one plan may run. A plan that sets no `timeout` gets 5 minutes, or this ceiling if it is lower. A `timeout` above the ceiling is refused. |
+| `Timeout` | 30 minutes (`ToolGraphSettings.DefaultTimeout`) | The ceiling for how long one plan may run. A plan that sets no `timeout` gets 5 minutes, or this ceiling if it is lower. A `timeout` above the ceiling is refused. |
 | `CountApprovalWaits` | `false` | Whether time spent waiting for an approval counts against the plan's clock. See [Permissions And Approvals](#permissions-and-approvals). |
 | `AllowBackground` | `true` | Whether the model may run a plan in the background. See [Background Plans](#background-plans). |
 | `FullSchema` | `false` | Whether the model sees the complete plan schema. See [Choose A Schema Size](#choose-a-schema-size). |
@@ -66,7 +66,7 @@ A run can change the limits `MaxSteps`, `MaxConcurrency`, `Timeout` and `CountAp
 ```csharp
 await runtime.RunAsync("Triage the open login issues.", runConfig: new AgentRunConfig
 {
-    ToolGraph = new ToolGraphOverrides
+    ToolGraph = new ToolGraphSettings
     {
         MaxSteps = 8,
         MaxConcurrency = 2,
@@ -81,7 +81,7 @@ In JSON the same override is the `toolGraph` member of the run configuration:
 { "toolGraph": { "maxSteps": 8, "maxConcurrency": 2, "timeout": "00:02:00" } }
 ```
 
-A member the run leaves out keeps the agent's value, and `"resets": ["/maxSteps"]` gives one back after a lower layer changed it. `ToolGraphOverrides` is generated from the settings above that a run may change; `AllowBackground`, `FullSchema` and `IncludeMathOperators` belong to the agent, and a run that sets one is refused with its path. `ExcludedTools` only grows: a later layer (a run, a subagent entry) may add a tool but cannot remove one an earlier layer excluded, and the error names the tool and the layers. Setting `ToolGraph` on a run of an agent that does not use ToolGraph is refused before any model call with the code `toolgraph_not_configured`. The tool description shows the agent's `MaxSteps`, fixed when the agent is built, so a lower `MaxSteps` for one run is enforced but not shown to the model. A run's limits also reach the subagents of that run that use ToolGraph. A subagent that does not use ToolGraph ignores them.
+A member the run leaves out keeps the agent's value, and `"resets": ["/maxSteps"]` gives one back after a lower layer changed it. The members marked `[RunConfig]` are the ones a run may change; `AllowBackground`, `FullSchema` and `IncludeMathOperators` belong to the agent, and a run that sets one is refused with its path. `ExcludedTools` only grows: a later layer (a run, a subagent entry) may add a tool but cannot remove one an earlier layer excluded, and the error names the tool and the layers. Setting `ToolGraph` on a run of an agent that does not use ToolGraph is refused before any model call with the code `toolgraph_not_configured`. The tool description shows the agent's `MaxSteps`, fixed when the agent is built, so a lower `MaxSteps` for one run is enforced but not shown to the model. A run's limits also reach the subagents of that run that use ToolGraph. A subagent that does not use ToolGraph ignores them.
 
 ## Register Host Functions
 
@@ -355,7 +355,7 @@ public IssuePage SearchIssues(string query) => ...
 
 ## Large Results
 
-Nothing in the plan runtime cuts a result. `ToolOutputConfig.MaxInlineResultBytes` is `null` by default, so neither a step's result nor the plan's result has a size limit unless you set one. A foreground result above a limit you set becomes a `tool_output_too_large` error.
+Nothing in the plan runtime cuts a result. `ToolOutputSettings.MaxInlineResultBytes` is `null` by default, so neither a step's result nor the plan's result has a size limit unless you set one. A foreground result above a limit you set becomes a `tool_output_too_large` error.
 
 A step's full result stays inside the plan, where later steps can filter and reshape it. Only fields chosen with `show` go back to the model.
 

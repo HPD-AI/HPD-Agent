@@ -390,12 +390,13 @@ already-active eager group at expansion.
 See [ToolHarness Middleware](tool-harness-middleware.md) for lifecycle hooks,
 ordering, configuration, and ownership.
 
-Configurable middleware declares a config record and takes an `IConfig<T>` handle. The generator emits the codec, so no `JsonSerializerContext` is needed:
+Configurable middleware declares an `[AgentConfig]` config record and takes an `IConfig<T>` handle when the record has `[RunConfig]` members. The generator emits the codec, so no `JsonSerializerContext` is needed:
 
 ```csharp
-public sealed record SearchCacheConfig
+[AgentConfig]
+public sealed partial record SearchCacheConfig
 {
-    [RunOverridable] public int MaxEntries { get; init; } = 100;
+    [RunConfig(Combine.Replace)] public partial int MaxEntries { get; init; } = 100;
 }
 
 [Middleware("searchCache")]
@@ -412,7 +413,7 @@ public sealed class SearchCacheMiddleware(IConfig<SearchCacheConfig> config) : I
 public partial class SearchHarness;
 ```
 
-Read `config.For(context)` in run hooks and `config.AgentDefaults` in the constructor and start or stop hooks. The identity and config definition are the same whether the middleware is registered globally or declared by a harness. In a harness, consumers set `config.middlewares[]` entries named `searchCache`; globally, `middlewares[]` entries. Register it in code with `WithMiddleware<SearchCacheMiddleware>(config)` or `ConfigureMiddleware<SearchCacheMiddleware>(config)` on a harness; passing an instance fails, because only the framework can supply the handle.
+Read `config.For(context)` in run hooks and `config.AgentDefaults` in the constructor and start or stop hooks. The identity and config definition are the same whether the middleware is registered globally or declared by a harness. In a harness, consumers set `config.middlewares[]` entries named `searchCache`; globally, `middlewares[]` entries. Register it in code with `WithMiddleware<SearchCacheMiddleware>(config)` or `ConfigureMiddleware<SearchCacheMiddleware>(config)` on a harness; passing an instance fails, because only the framework can supply the handle. A record with no `[RunConfig]` member is taken directly in the constructor (`SearchCacheMiddleware(SearchCacheConfig config)`), since no run can change it.
 
 Use `OverrideMiddleware<TMiddleware>(...)` when the declared middleware needs an explicit per-execution activation. It replaces the declared middleware at its generated position; it does not append an undeclared middleware.
 

@@ -103,7 +103,7 @@ Use `OllamaChatRequestOptions` for Ollama-only request properties:
 | `VocabOnly` | `vocab_only` | Loads only the vocabulary, not model weights. |
 | `Numa` | `numa` | Enables NUMA support. |
 
-Sampling values that already exist on `ChatClientConfig`, such as `Temperature`, `TopP`, `TopK`, `MaxOutputTokens`, `Seed`, `FrequencyPenalty`, `PresencePenalty`, and `StopSequences`, stay on `Clients.Chat` or `AgentRunConfig.Clients.Chat`.
+Sampling values that already exist on `ChatClientSettings`, such as `Temperature`, `TopP`, `TopK`, `MaxOutputTokens`, `Seed`, `FrequencyPenalty`, `PresencePenalty`, and `StopSequences`, stay on `Clients.Chat` or `AgentRunConfig.Clients.Chat`.
 
 ## Decisions
 
@@ -111,7 +111,7 @@ The `ollama` provider also gives an agent a decision client (`Clients.Decision`)
 
 ```csharp
 var assistant = new AgentConfig().WithOllama("llama3");
-assistant = assistant.WithClientConfig(ProviderClientFamily.Decision, new DecisionClientConfig
+assistant.SetClientConfig(ProviderClientFamily.Decision, new DecisionClientSettings
 {
     Provider = assistant.Clients!.Chat!.Provider,
     ModelName = "clm-latest"

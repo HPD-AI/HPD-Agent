@@ -34,7 +34,8 @@ const sidebar = [
       link('Sessions, Threads, And Events', '/concepts/sessions-threads-and-events'),
       link('Event Streams And Hierarchies', '/concepts/event-streams-and-hierarchies'),
       link('Middleware Lifecycle', '/concepts/middleware-lifecycle'),
-      link('Configuration By Task', '/guides/agents/configure-by-task')
+      link('Configuration By Task', '/guides/agents/configure-by-task'),
+      link('Add A Setting', '/guides/agents/add-a-setting')
     ]
   },
   {

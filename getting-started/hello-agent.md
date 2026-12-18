@@ -63,14 +63,14 @@ Hello! I'm ready to help you build with HPD Agent.
 
 `new AgentConfig()` starts the agent's definition. An agent in HPD Agent is a definition: what model it calls, how it behaves, and which tools it can use. You do not build or hold an agent object yourself.
 
-`AgentConfig` is an immutable record. Each `With...` method returns a new `AgentConfig` with that setting added and leaves the one it was called on unchanged, so they chain (a call whose result you discard changes nothing):
+The `With...` methods fill in that definition and return the same `AgentConfig`, so they chain:
 
 - `.WithOpenAI(model: "gpt-5-mini")` configures the chat provider and model. The OpenAI provider resolves the API key from `OPENAI_API_KEY`.
 - `.WithInstructions(...)` sets the agent's behavior guidance.
 
 `new AgentRuntimeBuilder()` starts the runtime. The runtime runs agents; it holds what every agent of the application shares, such as session storage, secrets, and shared middleware. An application usually has one.
 
-`.AddAgent("assistant", assistant)` registers the definition under the id `assistant`. The registered definition cannot change afterwards: it is an immutable value. A runtime with one registered agent runs that agent by default.
+`.AddAgent("assistant", assistant)` registers the definition under the id `assistant`. The runtime keeps its own copy of the definition. A runtime with one registered agent runs that agent by default.
 
 `BuildAsync()` creates the `AgentRuntime`. It validates every registered definition, for example that each provider the definition names is one the application references, and fails early if a definition is wrong. It builds no agent: the runtime builds the agent the first time it runs, then reuses it.
 

@@ -10,7 +10,7 @@ Set an API key:
 export TOGETHER_API_KEY="..."
 ```
 
-The default endpoint is `https://api.together.ai/v1`. Pass `endpoint` to `WithTogether(...)` / `WithTogetherEmbeddings(...)`, or set `Endpoint` in `ChatClientConfig`, when you need a compatible proxy or custom Together base URL.
+The default endpoint is `https://api.together.ai/v1`. Pass `endpoint` to `WithTogether(...)` / `WithTogetherEmbeddings(...)`, or set `Endpoint` in `ChatClientSettings`, when you need a compatible proxy or custom Together base URL.
 
 Use fluent chat setup first:
 
@@ -73,7 +73,7 @@ The equivalent family config is:
 
 ## Runtime Chat Options
 
-Use `ChatClientConfig` for shared model-call behavior such as temperature, top-p, top-k, max output tokens, stop sequences, response format, tools, tool mode, seed, and generic reasoning options. Put agent-level defaults in `AgentConfig.Clients.Chat`; use `AgentRunConfig.Clients.Chat` (`ChatClientOverrides`) to override members for one run.
+Use `ChatClientSettings` for shared model-call behavior such as temperature, top-p, top-k, max output tokens, stop sequences, response format, tools, tool mode, seed, and generic reasoning options. Put agent-level defaults in `AgentConfig.Clients.Chat`; use `AgentRunConfig.Clients.Chat` (`ChatClientSettings`) to override members for one run.
 
 The Together SDK adapter maps the common Microsoft.Extensions.AI chat options to the Together request. HPD.Agent also maps generic frequency penalty, presence penalty, and `Reasoning` into Together's raw request fields so HPDOS/model metadata can keep using provider-neutral chat config.
 
@@ -98,7 +98,7 @@ var assistant = new AgentConfig()
 The typed Together request options are serializable and can also be applied to a run/session chat config:
 
 ```csharp
-var chat = new ChatClientConfig
+var chat = new ChatClientSettings
 {
     Provider = new HPD.Agent.Providers.ProviderReference { Key = "together" },
     ModelName = "deepseek-ai/DeepSeek-R1",
@@ -114,9 +114,9 @@ var chat = new ChatClientConfig
 
 var runConfig = new AgentRunConfig
 {
-    Clients = new AgentClientsOverrides
+    Clients = new ClientsSettings
     {
-        Chat = ChatClientOverrides.FromDefinition(chat)
+        Chat = chat
     }
 };
 ```

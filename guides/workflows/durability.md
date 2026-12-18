@@ -41,7 +41,7 @@ var ticket = await runtime.QueueWorkflowAsync("report", "Nightly summary.", new 
 {
     DueAt = tonight,
     IdempotencyKey = "report-today",
-    RunConfigs = [new WorkflowRunConfig { Clients = new AgentClientsOverrides { Chat = new ChatClientOverrides { Temperature = 0.2 } } }]
+    RunConfigs = [new WorkflowRunConfig { Clients = new ClientsSettings { Chat = new ChatClientSettings { Temperature = 0.2 } } }]
 });
 
 await runtime.WorkflowRuns.CancelAsync(ticket.RunId);

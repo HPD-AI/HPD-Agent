@@ -40,11 +40,11 @@ The equivalent `Clients.Chat` shape is:
 }
 ```
 
-The default endpoint is Anthropic's API. Set `Endpoint` explicitly in `ChatClientConfig` when you need a custom Anthropic base URL; `ANTHROPIC_ENDPOINT` is not a source-registered alias.
+The default endpoint is Anthropic's API. Set `Endpoint` explicitly in `ChatClientSettings` when you need a custom Anthropic base URL; `ANTHROPIC_ENDPOINT` is not a source-registered alias.
 
 ## Runtime Chat Options
 
-Use HPD `ChatClientConfig` for normal model-call behavior. Agent-level defaults belong in `AgentConfig.Clients.Chat`; per-run overrides belong in `AgentRunConfig.Clients.Chat` (`ChatClientOverrides`, which changes only the members it names).
+Use HPD `ChatClientSettings` for normal model-call behavior. Agent-level defaults belong in `AgentConfig.Clients.Chat`; per-run overrides belong in `AgentRunConfig.Clients.Chat` (`ChatClientSettings`, which changes only the members it names).
 
 ```csharp
 using HPD.Agent;
@@ -62,7 +62,7 @@ Use `AnthropicChatRequestOptions` for Anthropic-only request properties:
 | Option | Purpose |
 | --- | --- |
 | `ServiceTier` | Sets Anthropic request service tier, such as `auto` or `standard_only`. |
-| `ThinkingBudgetTokens` | Sets an exact Anthropic extended-thinking token budget. Use generic `ChatClientConfig.Reasoning` for normal reasoning control. |
+| `ThinkingBudgetTokens` | Sets an exact Anthropic extended-thinking token budget. Use generic `ChatClientSettings.Reasoning` for normal reasoning control. |
 | `ThinkingDisplay` | Controls Anthropic thinking display, such as `summarized` or `omitted`, when using `ThinkingBudgetTokens`. |
 | `CacheControl` | Adds Anthropic prompt-cache markers to supported text content blocks. |
 
@@ -97,7 +97,7 @@ var assistant = new AgentConfig()
 Per run:
 
 ```csharp
-var chat = new ChatClientConfig
+var chat = new ChatClientSettings
 {
     Provider = new HPD.Agent.Providers.ProviderReference { Key = "anthropic" },
     ModelName = "claude-3-5-sonnet-latest",
@@ -114,9 +114,9 @@ var chat = new ChatClientConfig
 
 var runConfig = new AgentRunConfig
 {
-    Clients = new AgentClientsOverrides
+    Clients = new ClientsSettings
     {
-        Chat = ChatClientOverrides.FromDefinition(chat)
+        Chat = chat
     }
 };
 ```

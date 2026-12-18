@@ -8,7 +8,7 @@ Set an API key:
 export XAI_API_KEY="..."
 ```
 
-The default endpoint is `https://api.x.ai/v1/`. Pass `endpoint` to `WithXai(...)`, set `Endpoint` in `ChatClientConfig`, or use `XAI_ENDPOINT`/`XAI_BASE_URL` when you need a compatible proxy or custom xAI base URL.
+The default endpoint is `https://api.x.ai/v1/`. Pass `endpoint` to `WithXai(...)`, set `Endpoint` in `ChatClientSettings`, or use `XAI_ENDPOINT`/`XAI_BASE_URL` when you need a compatible proxy or custom xAI base URL.
 
 Use fluent chat setup first:
 
@@ -44,7 +44,7 @@ The equivalent `Clients.Chat` shape is:
 
 ## Runtime Chat Options
 
-Use `ChatClientConfig` for shared model-call behavior such as temperature, top-p, max output tokens, stop sequences, response format, tools, tool mode, seed, and generic reasoning options. Put agent-level defaults in `AgentConfig.Clients.Chat`; use `AgentRunConfig.Clients.Chat` (`ChatClientOverrides`) to override members for one run.
+Use `ChatClientSettings` for shared model-call behavior such as temperature, top-p, max output tokens, stop sequences, response format, tools, tool mode, seed, and generic reasoning options. Put agent-level defaults in `AgentConfig.Clients.Chat`; use `AgentRunConfig.Clients.Chat` (`ChatClientSettings`) to override members for one run.
 
 `ResponseFormat` accepts `text` or `json_object`. Per-run HPD chat options can supply JSON schema response format and tool declarations where the model supports them.
 

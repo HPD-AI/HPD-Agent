@@ -39,14 +39,11 @@ using HPD.Agent.Providers.OpenAI;
 
 var assistant = new AgentConfig()
     .WithOpenAI(model: "gpt-5-mini")
-    .WithRetry(retry => retry with
+    .WithRetry(retry =>
     {
-        ModelRetries = retry.ModelRetries with { MaxRetries = 2 },
-        FunctionRetries = retry.FunctionRetries with
-        {
-            MaxRetries = 2,
-            RetryDelay = TimeSpan.FromSeconds(1)
-        }
+        retry.ModelRetries.MaxRetries = 2;
+        retry.FunctionRetries.MaxRetries = 2;
+        retry.FunctionRetries.RetryDelay = TimeSpan.FromSeconds(1);
     })
     .WithFunctionTimeout(TimeSpan.FromSeconds(10))
     .WithErrorFormatting(includeDetailedErrors: false);
@@ -114,24 +111,18 @@ Function retries require effective `ReplayPolicy.Idempotent` metadata, no matchi
 Exclusions use exact ordinal names and always win over metadata:
 
 ```csharp
-assistant = assistant.WithRetry(retry => retry with
+assistant.WithRetry(retry => retry.FunctionRetries.Exclude = new()
 {
-    FunctionRetries = retry.FunctionRetries with
-    {
-        Exclude = new RetryExclusionConfig
+    Harnesses = ["ComputerHarness"],
+    Functions = ["SendPayment"],
+    Actions =
+    [
+        new ActionRetryExclusion
         {
-            Harnesses = ["ComputerHarness"],
-            Functions = ["SendPayment"],
-            Actions =
-            [
-                new ActionRetryExclusion
-                {
-                    Function = "Files",
-                    Action = "delete"
-                }
-            ]
+            Function = "Files",
+            Action = "delete"
         }
-    }
+    ]
 });
 ```
 

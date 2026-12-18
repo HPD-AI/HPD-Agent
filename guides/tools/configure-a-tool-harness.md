@@ -1,6 +1,6 @@
 # Configure A Tool Harness
 
-A configured tool harness receives an immutable, typed settings contract through `IConfig<T>`. The source generator emits the binding, schema, validation path, JSON codecs, and per-run patch contract from that type.
+A configured tool harness receives a typed settings record. The source generator emits the binding, schema, validation path, JSON codecs, and per-run patch contract from that record. A record with run-changeable members is taken as `IConfig<T>`; one with none is taken directly (see [Add A Setting](../agents/add-a-setting.md#two-component-tiers)).
 
 Use configuration when the whole harness needs behavior settings. Keep executable dependencies in ordinary constructor parameters; see [Inject Harness Dependencies](inject-harness-dependencies.md).
 
@@ -9,12 +9,13 @@ Use configuration when the whole harness needs behavior settings. Keep executabl
 ```csharp
 using HPD.Agent;
 
-public record SearchConfig : IConfigValidator
+[AgentConfig]
+public sealed partial record SearchConfig : IConfigValidator
 {
-    [RunOverridable]
-    public int MaxResults { get; init; } = 10;
+    [RunConfig(Combine.Replace)]
+    public partial int MaxResults { get; init; } = 10;
 
-    public string Endpoint { get; init; } = "https://search.example";
+    public partial string Endpoint { get; init; } = "https://search.example";
 
     public void Validate()
     {
@@ -38,9 +39,9 @@ public class SearchHarness(
 }
 ```
 
-The public parameterless constructor supplies the library defaults. Settings properties are init-only and use the supported immutable shapes described below.
+The property initializers supply the library defaults. Settings members are `partial` properties with `init` accessors, so the generator can tell which ones a document or a run set. They use the supported shapes described below.
 
-`[RunOverridable]` opts a property into the per-run patch contract. Properties without it remain construction-only.
+`[RunConfig(Combine.X)]` opts a member into the per-run patch contract and says how a run's value combines with the one beneath it. Members without it remain construction-only.
 
 `IConfigValidator` is optional. It handles semantic rules that the generated type and shape checks cannot express. Throw `AgentRunConfigurationException` for a stable error code and property path.
 
@@ -104,21 +105,22 @@ A settings contract supports:
 
 - strings;
 - booleans, integer and floating-point numbers, and `decimal`;
-- enums;
-- `TimeSpan`, `DateTime`, `DateTimeOffset`, and `Guid`;
-- `JsonElement`;
-- nested immutable record classes;
-- `ImmutableArray<T>` and `ImmutableDictionary<string, T>`.
+- enums (camelCase strings in JSON);
+- `TimeSpan`;
+- nullable forms of those;
+- nested `[AgentConfig]` records (groups that layer member by member);
+- `[SettingsValue]` and `[SettingsJson]` records, replaced as one unit;
+- `ImmutableArray<T>` of those, `ImmutableDictionary<string, string>?` and `ImmutableDictionary<string, object>?`.
 
-Settings must have a public parameterless constructor and public init-only properties. Required properties, arrays, mutable collections, and arbitrary object graphs are rejected.
+A record holds at most 64 members. Arrays, mutable collections, and arbitrary object graphs are rejected, and so is a `[ProcessLocal]` member (`HPDCFG001`): a harness's settings travel as JSON.
 
-The generator must run in the harness library. A referenced harness package must contain its generated immutable-contract metadata; older packages must be rebuilt.
+The generator must run in the harness library. A referenced harness package must contain its generated settings metadata; older packages must be rebuilt.
 
 ## Read The Effective Configuration
 
 `configuration.AgentDefaults` is the captured construction setting.
 
-Tools should use `configuration.For(context)` when the harness has run-overridable fields:
+Tools should use `configuration.For(context)` when the harness has `[RunConfig]` members:
 
 ```csharp
 [AIFunction]

@@ -10,7 +10,7 @@ Set an API key:
 export FIREWORKS_API_KEY="..."
 ```
 
-The default endpoint is `https://api.fireworks.ai/inference/v1/`. Pass `endpoint` to `WithFireworks(...)`, set `Endpoint` in `ChatClientConfig`, or use `FIREWORKS_ENDPOINT` / `FIREWORKS_BASE_URL` when you need a compatible proxy or custom Fireworks base URL.
+The default endpoint is `https://api.fireworks.ai/inference/v1/`. Pass `endpoint` to `WithFireworks(...)`, set `Endpoint` in `ChatClientSettings`, or use `FIREWORKS_ENDPOINT` / `FIREWORKS_BASE_URL` when you need a compatible proxy or custom Fireworks base URL.
 
 Use fluent chat setup first:
 
@@ -46,7 +46,7 @@ The equivalent `Clients.Chat` shape is:
 
 ## Runtime Chat Options
 
-Use `ChatClientConfig` for shared model-call behavior such as temperature, top-p, max output tokens, stop sequences, response format, tools, tool mode, seed, and generic reasoning options. Put agent-level defaults in `AgentConfig.Clients.Chat`; use `AgentRunConfig.Clients.Chat` (`ChatClientOverrides`) to override members for one run.
+Use `ChatClientSettings` for shared model-call behavior such as temperature, top-p, max output tokens, stop sequences, response format, tools, tool mode, seed, and generic reasoning options. Put agent-level defaults in `AgentConfig.Clients.Chat`; use `AgentRunConfig.Clients.Chat` (`ChatClientSettings`) to override members for one run.
 
 Supported `ResponseFormat` values are `text` and `json_object`. Supported `ToolChoice` values are `auto`, `none`, and `required`.
 

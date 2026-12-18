@@ -1,6 +1,6 @@
 # Uploaded Audio
 
-A user can send an audio file in a message: a voice note, an MP3 or a WAV. `VoiceConfig.Uploads` decides what the model gets. It is part of core `HPD-Agent`; no audio package is needed, only a speech-to-text provider for transcripts.
+A user can send an audio file in a message: a voice note, an MP3 or a WAV. `VoiceSettings.Uploads` decides what the model gets. It is part of core `HPD-Agent`; no audio package is needed, only a speech-to-text provider for transcripts.
 
 This page is about files in messages. Calls are in [Voice Calls](voice-calls.md). A run on a [realtime model](realtime-audio.md) always gives the file to the model as audio (MP3 and WAV are converted to PCM first); `Uploads` does not apply to it.
 
@@ -39,7 +39,7 @@ var assistant = new AgentConfig { Name = "assistant" }
     .WithOpenAISpeechToText("gpt-4o-mini-transcribe");   // Transcribe is the default
 ```
 
-A run overrides the section with `AgentRunConfig.Voice` (`VoiceOverrides.Uploads`); members it leaves out keep the agent's value.
+A run overrides the section with `AgentRunConfig.Voice` (`VoiceSettings.Uploads`); members it leaves out keep the agent's value.
 
 ## Models That Take Audio
 

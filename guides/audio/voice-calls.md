@@ -20,7 +20,7 @@ var support = new AgentConfig { Name = "support" }
     .WithVoice(v => v with { Greeting = "Hi, this is Acme support." });
 ```
 
-`VoiceConfig` has these members. Each has a default, so `WithVoice()` alone turns voice behaviour on with the defaults.
+`VoiceSettings` has these members. Each has a default, so `WithVoice()` alone turns voice behaviour on with the defaults.
 
 | Member | Default | Meaning |
 | --- | --- | --- |
@@ -52,7 +52,7 @@ In agent JSON the section is `voice`. Enum values are names, such as `"speechOrD
 }
 ```
 
-A run can override the agent's settings with `AgentRunConfig.Voice` (`VoiceOverrides`). A member the run leaves out keeps the agent's value, and a section the run sets (`Turn`, `BargeIn`, `Output`, ...) changes only the members it names. `Resets` gives a member back to the agent's value. The greeting, its redial window and the approval timeout are definition only: they act when no run is going, and a run that sets one is refused with its path. See [Run Overrides](../agents/configure-by-task.md#run-overrides).
+A run can override the agent's settings with `AgentRunConfig.Voice` (`VoiceSettings`). A member the run leaves out keeps the agent's value, and a section the run sets (`Turn`, `BargeIn`, `Output`, ...) changes only the members it names. `Resets` gives a member back to the agent's value. The greeting, its redial window and the approval timeout are definition only: they act when no run is going, and a run that sets one is refused with its path. See [Run Settings](../agents/configure-by-task.md#run-settings).
 
 ### Greeting
 
@@ -102,7 +102,7 @@ The reply is synthesized with the agent's text-to-speech client and kept in the 
 ```csharp
 var chat = await runtime.OpenSessionAsync(sessionId);
 await chat.RunAsync("Read me today's agenda",
-    runConfig: new AgentRunConfig { Voice = new VoiceOverrides { ReadAloud = ReadAloudMode.Always } });
+    runConfig: new AgentRunConfig { Voice = new VoiceSettings { ReadAloud = ReadAloudMode.Always } });
 ```
 
 ### On A Realtime Model

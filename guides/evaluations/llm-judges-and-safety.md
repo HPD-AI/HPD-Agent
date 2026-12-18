@@ -26,7 +26,7 @@ var report = await RunEvals.ExecuteAsync(
     {
         JudgeConfig = new EvaluationJudgeRunConfig
         {
-            Chat = new ChatClientConfig
+            Chat = new ChatClientSettings
             {
                 Override = ClientOverride<IChatClient>.Borrow(judgeChatClient)
             },
@@ -107,7 +107,7 @@ var report = await RunEvals.ExecuteAsync(
     {
         JudgeConfig = new EvaluationJudgeRunConfig
         {
-            Chat = new ChatClientConfig
+            Chat = new ChatClientSettings
             {
                 Override = ClientOverride<IChatClient>.Borrow(judge)
             },
@@ -137,14 +137,14 @@ These snippets are runnable candidates: they use the public `IChatClient` shape,
 
 ## Configure A Dedicated Judge Client In Production
 
-Give the judge its own complete `ChatClientConfig` when it should use a different
+Give the judge its own complete `ChatClientSettings` when it should use a different
 provider, model, credential, timeout, or provider-specific options:
 
 ```csharp
 options.JudgeConfig = new EvaluationJudgeRunConfig
 {
     Inheritance = ClientFamilyInheritanceMode.UseOwn,
-    Chat = new ChatClientConfig
+    Chat = new ChatClientSettings
     {
         Provider = new HPD.Agent.Providers.ProviderReference { Key = "openai" },
         ModelName = "gpt-5-mini",
@@ -175,7 +175,7 @@ Timeouts default to 30 seconds. Set `Timeout` higher for slower judge providers 
 ```csharp
 new EvaluationJudgeRunConfig
 {
-    Chat = new ChatClientConfig
+    Chat = new ChatClientSettings
     {
         Override = ClientOverride<IChatClient>.Borrow(dedicatedJudgeChat)
     },
@@ -250,7 +250,7 @@ await using var runtime = await new AgentRuntimeBuilder()
         judgeConfig: new EvaluationJudgeRunConfig
         {
             Inheritance = ClientFamilyInheritanceMode.UseOwn,
-            Chat = new ChatClientConfig
+            Chat = new ChatClientSettings
             {
                 Override = ClientOverride<IChatClient>.Borrow(dedicatedJudgeChat)
             }

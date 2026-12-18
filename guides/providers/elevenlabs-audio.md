@@ -192,7 +192,7 @@ using HPD.Agent.Providers.Audio.ElevenLabs;
 ```
 
 ```csharp
-var tts = new TextToSpeechClientConfig
+var tts = new TextToSpeechClientSettings
 {
     Provider = new HPD.Agent.Providers.ProviderReference { Key = "elevenlabs" },
     ModelName = "eleven_turbo_v2_5",

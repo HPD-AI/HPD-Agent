@@ -8,7 +8,7 @@ Set an API key:
 export MINIMAX_API_KEY="..."
 ```
 
-The default endpoint is `https://api.minimax.io/v1/`, which sends chat requests to `chat/completions`. Pass `endpoint` to `WithMiniMax(...)`, set `Endpoint` in `ChatClientConfig`, or use `MINIMAX_ENDPOINT / MINIMAX_BASE_URL / MINIMAX_API_BASE` when you need a compatible proxy or custom base URL.
+The default endpoint is `https://api.minimax.io/v1/`, which sends chat requests to `chat/completions`. Pass `endpoint` to `WithMiniMax(...)`, set `Endpoint` in `ChatClientSettings`, or use `MINIMAX_ENDPOINT / MINIMAX_BASE_URL / MINIMAX_API_BASE` when you need a compatible proxy or custom base URL.
 
 Use fluent chat setup first:
 
@@ -44,7 +44,7 @@ The equivalent `Clients.Chat` shape is:
 
 ## Runtime Chat Options
 
-Use `ChatClientConfig` for shared model-call behavior such as temperature, top-p, max output tokens, stop sequences, response format, tools, tool mode, seed, and generic reasoning options. Put agent-level defaults in `AgentConfig.Clients.Chat`; use `AgentRunConfig.Clients.Chat` (`ChatClientOverrides`) to override members for one run.
+Use `ChatClientSettings` for shared model-call behavior such as temperature, top-p, max output tokens, stop sequences, response format, tools, tool mode, seed, and generic reasoning options. Put agent-level defaults in `AgentConfig.Clients.Chat`; use `AgentRunConfig.Clients.Chat` (`ChatClientSettings`) to override members for one run.
 
 ## Caveats
 

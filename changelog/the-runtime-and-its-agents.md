@@ -101,7 +101,7 @@ Each method sets members of the definition and returns the same `AgentConfig`.
 | `WithAPIConfiguration(configuration)` | `AddSecretResolver(new ConfigurationSecretResolver(configuration))`, or `WithSecretResolver(...)` to resolve from that configuration alone |
 | `FinalizeWebSearch()` | Removed; `WithTavilyWebSearch(...)` adds the harness with its connector directly |
 | `AgentBuilder.Config`, `.Middlewares`, `.ServiceProvider`, `.Configuration`, `.SecretResolver`, `.Logger`, `.ClientToUse`, `.AgentName` | Removed. Read the definition from `runtime.Agents.GetAsync(id)` and the composition from `runtime.Composition`; `AgentRuntimeBuilder.ProviderRegistry` remains |
-| `AgentConfigSnapshot` | `AgentConfig.Clone()` (process-local parts kept by reference; `Clone()` is removed, see [One Definition Per Setting](one-definition-per-setting.md)) and `AgentConfig.ToPortable()` (throws `RuntimeOnlyProviderConfiguration` when one is set) |
+| `AgentConfigSnapshot` | `AgentConfig.Clone()` (process-local parts kept by reference) and `AgentConfig.ToPortable()` (throws `RuntimeOnlyProviderConfiguration` when one is set) |
 | `AgentPolicyExtensionRegistry` and named policy references | Process-local strategy members on `Resilience` and `Privacy` |
 
 ## `Agent` to `AgentRuntime`

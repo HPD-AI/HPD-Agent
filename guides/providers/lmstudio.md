@@ -4,7 +4,7 @@ The LM Studio provider uses provider key `lmstudio` and the `HPD-Agent.Providers
 
 Start the LM Studio local server. An API key is not required for the default local endpoint.
 
-The default endpoint is `http://localhost:1234/v1/`, which sends chat requests to `chat/completions`. Pass `endpoint` to `WithLMStudio(...)`, set `Endpoint` in `ChatClientConfig`, or use `LMSTUDIO_ENDPOINT / LMSTUDIO_BASE_URL / LMSTUDIO_API_BASE / LM_STUDIO_ENDPOINT / LM_STUDIO_BASE_URL / LM_STUDIO_API_BASE` when you need a compatible proxy or custom base URL.
+The default endpoint is `http://localhost:1234/v1/`, which sends chat requests to `chat/completions`. Pass `endpoint` to `WithLMStudio(...)`, set `Endpoint` in `ChatClientSettings`, or use `LMSTUDIO_ENDPOINT / LMSTUDIO_BASE_URL / LMSTUDIO_API_BASE / LM_STUDIO_ENDPOINT / LM_STUDIO_BASE_URL / LM_STUDIO_API_BASE` when you need a compatible proxy or custom base URL.
 
 Use fluent chat setup first:
 
@@ -40,7 +40,7 @@ The equivalent `Clients.Chat` shape is:
 
 ## Runtime Chat Options
 
-Use `ChatClientConfig` for shared model-call behavior such as temperature, top-p, max output tokens, stop sequences, response format, tools, tool mode, seed, and generic reasoning options. Put agent-level defaults in `AgentConfig.Clients.Chat`; use `AgentRunConfig.Clients.Chat` (`ChatClientOverrides`) to override members for one run.
+Use `ChatClientSettings` for shared model-call behavior such as temperature, top-p, max output tokens, stop sequences, response format, tools, tool mode, seed, and generic reasoning options. Put agent-level defaults in `AgentConfig.Clients.Chat`; use `AgentRunConfig.Clients.Chat` (`ChatClientSettings`) to override members for one run.
 
 ## Caveats
 

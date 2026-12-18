@@ -30,7 +30,7 @@ Each harness library receives:
 - Typed argument carriers and runtime parameter injection.
 - Metadata codecs.
 - Immutable settings schemas and codecs.
-- Generated presence-aware run-override types.
+- Presence tracking on settings records, so a run sets only the members it names.
 - Middleware configuration section projections.
 - Separate ordered expansion-gated and eager middleware descriptors.
 - MCP and OpenAPI source collectors.
@@ -68,15 +68,16 @@ The generated catalog can create `SearchClient` when application DI has no regis
 
 ## Configuration Codecs
 
-The harness settings type is an immutable data contract:
+The harness settings type is a sealed partial record:
 
 ```csharp
-public sealed record SearchConfig
+[AgentConfig]
+public sealed partial record SearchConfig
 {
-    [RunOverridable]
-    public int MaxResults { get; init; } = 10;
+    [RunConfig(Combine.Replace)]
+    public partial int MaxResults { get; init; } = 10;
 
-    public string Endpoint { get; init; } = "https://search.example";
+    public partial string Endpoint { get; init; } = "https://search.example";
 }
 ```
 
@@ -86,7 +87,7 @@ The generator emits:
 - schema descriptions
 - generated JSON read/write delegates
 - constructor binding
-- run-override presence tracking
+- presence tracking, so a run sets only the members it names
 - reset validation
 - inherited base views
 
@@ -106,7 +107,7 @@ var assistant = new AgentConfig()
 
 A definition read from JSON or the agent store names harnesses by identity without referencing their types in code. Load such an assembly into the runtime's composition with `AgentRuntimeBuilder.WithToolHarnessCatalogFrom<T>()`, passing any type from it.
 
-An external base class and immutable base settings type communicate their generated contracts through compiled metadata. The consumer does not need source code, but the library must have been built with the current generator.
+An external base class and its settings record communicate their generated contracts through compiled metadata. The consumer does not need source code, but the library must have been built with the current generator.
 
 ## Configuration Loading
 
@@ -198,7 +199,9 @@ Important source-generation diagnostics:
 
 - `HPDHIN009`: harness has no public constructor.
 - `HPDHIN010`: harness has multiple public constructors.
-- `HPDCFG001`: unsupported or unverifiable immutable settings shape.
+- `HPDCFG001`: unsupported or unverifiable settings shape (for example a `[ProcessLocal]` member in a harness's settings).
+- `HPDCFG010`–`HPDCFG015`: an invalid `[AgentConfig]` record, `[RunConfig]` rule, member or member type, or more than 64 members.
+- `HPDCFG020`: a component takes a settings record that has `[RunConfig]` members plainly; take `IConfig<T>`.
 - `HPDCFG002`: invalid middleware settings section projection.
 - `HPD020`: unsupported runtime parameter; use `FunctionExecutionContext` when appropriate.
 - `HPDAG0101`–`HPDAG0103`: conflicting collapse declarations.
@@ -208,7 +211,7 @@ Important source-generation diagnostics:
 - `HPDAG0301`–`HPDAG0304`: MCP source problems.
 - `HPDAG0401`–`HPDAG0403`: OpenAPI source problems.
 
-A definition that names a harness outside the runtime's composition is refused with `agent_harness_unknown` (at `BuildAsync()` for a code agent, on save for a stored one). Runtime configuration errors include `HarnessNotRegistered`, `HarnessConfigUnknownProperty`, `HarnessRunOverrideNotSupported`, `HarnessResetConflict`, and `HarnessConfigurationOwnerMismatch`.
+A definition that names a harness outside the runtime's composition is refused with `agent_harness_unknown` (at `BuildAsync()` for a code agent, on save for a stored one). Runtime configuration errors include `HarnessNotRegistered`, `HarnessRunOverrideNotSupported`, `HarnessConfigurationOwnerMismatch`, and the settings errors `override_unknown_member`, `override_not_overridable` and `override_reset_conflict`.
 
 ## Troubleshooting
 

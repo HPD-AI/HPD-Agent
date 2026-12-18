@@ -16,7 +16,7 @@ Built-in harnesses follow the common native harness contract:
 - exactly one public constructor;
 - typed `IConfig<T>` settings where the harness requires configuration;
 - ordinary dependency injection for executable services;
-- optional per-run settings for fields the library marks run-overridable.
+- optional per-run settings for members the library marks `[RunConfig]`.
 
 ```csharp
 var coder = new AgentConfig()

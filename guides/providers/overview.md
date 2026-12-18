@@ -87,7 +87,7 @@ JSON or configuration setup is useful when agent definitions are stored outside 
 
 Provider-specific construction and transport options live on the same family config through `ProviderConfig`. For example, audio providers use provider configuration for voice, output format, speech speed, transcript options, and realtime provider ids. Chat providers use provider configuration only for controls that are native to that provider or SDK.
 
-Provider and model selection uses `AgentRunConfig.Clients.Chat.Provider.Key` and `ModelName`. Runtime chat behavior uses `ChatClientConfig`: temperature, top-p, max output tokens, stop sequences, response format, tools, tool mode, seed, and generic reasoning options. Agent-level defaults belong in `AgentConfig.Clients.Chat`; per-run overrides belong in `AgentRunConfig.Clients.Chat` (`ChatClientOverrides`).
+Provider and model selection uses `AgentRunConfig.Clients.Chat.Provider.Key` and `ModelName`. Runtime chat behavior uses `ChatClientSettings`: temperature, top-p, max output tokens, stop sequences, response format, tools, tool mode, seed, and generic reasoning options. Agent-level defaults belong in `AgentConfig.Clients.Chat`; per-run overrides belong in `AgentRunConfig.Clients.Chat` (`ChatClientSettings`).
 
 In C# code, use the provider's typed config with `SetProviderConfig(...)` when available. In stored JSON, use the `ProviderConfig` object.
 
@@ -109,9 +109,9 @@ Those helpers do not create a different system. They populate the same `Clients.
 | --- | --- | --- |
 | `AgentConfig` provider method | Normal C# apps, samples, tests, local setup. | Requires referencing the provider package in code. |
 | `Clients.*` JSON/config | Stored agent definitions, FFI, generated configs, control planes. | More verbose; provider configurations are stored in `ProviderConfig`. |
-| Manual `ChatClientConfig` + `SetProviderConfig(...)` | Advanced C# composition or dynamic family wiring. | More ceremony, but exact control over the family slot. |
+| Manual `ChatClientSettings` + `SetProviderConfig(...)` | Advanced C# composition or dynamic family wiring. | More ceremony, but exact control over the family slot. |
 
-For audio, provider setup and behavior are separate. `.WithOpenAITextToSpeech(...)` chooses a TTS provider; `WithVoice(...)` (`VoiceConfig`) decides how the agent behaves on calls, when replies are read aloud, and what happens to uploaded audio files. See [Audio Overview](../audio/overview.md).
+For audio, provider setup and behavior are separate. `.WithOpenAITextToSpeech(...)` chooses a TTS provider; `WithVoice(...)` (`VoiceSettings`) decides how the agent behaves on calls, when replies are read aloud, and what happens to uploaded audio files. See [Audio Overview](../audio/overview.md).
 
 ## Provider Keys
 

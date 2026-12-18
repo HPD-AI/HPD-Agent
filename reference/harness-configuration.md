@@ -1,6 +1,6 @@
 # Component Configuration Reference
 
-Tool harnesses and middleware are components. A component may declare one config record and receives it through an `IConfig<T>` handle in its constructor. This reference covers that contract, the configuration shapes, per-run overrides, and diagnostics.
+Tool harnesses and middleware are components. A component may declare one config record. A record with run-changeable members is received through an `IConfig<T>` handle in the constructor; one with none is received directly. This reference covers that contract, the configuration shapes, per-run entries, and diagnostics.
 
 ## Public Authoring Types
 
@@ -9,8 +9,9 @@ Tool harnesses and middleware are components. A component may declare one config
 | `IConfig<T>` | A component's configuration handle: `AgentDefaults` and `For(context)` |
 | `IConfigContext` | A context that carries the configuration captured for its run |
 | `IConfigValidator` | Optional semantic and cross-field validation |
-| `IConfigOverrides` | Base contract for generated run-override types |
-| `RunOverridableAttribute` | Marks a property as run-overridable |
+| `AgentConfigAttribute` | Marks a config record (`sealed partial record`) |
+| `RunConfigAttribute` | Marks a member a run may change, with its `Combine` rule |
+| `ProcessLocalAttribute`, `SettingsValueAttribute`, `SettingsJsonAttribute` | Code-only members and whole-value members (see [Add A Setting](../guides/agents/add-a-setting.md)) |
 | `MiddlewareAttribute` | Declares a middleware's stable configuration identity |
 | `ToolHarnessDependencyAttribute` | Declares an agent-owned default dependency |
 | `ToolHarnessAgentResourceAttribute` | Declares an agent-lifetime resource available to harness middleware |
@@ -28,11 +29,14 @@ Every component receives configuration the same way, whatever its lifetime:
 | Tool harness | Agent |
 | Harness middleware | Per execution |
 
+A component's config is one `[AgentConfig]` record, the same type the agent definition and a run use:
+
 ```csharp
-public sealed record RateLimitConfig
+[AgentConfig]
+public sealed partial record RateLimitConfig
 {
-    [RunOverridable] public int RequestsPerMinute { get; init; } = 60;
-    public int BurstLimit { get; init; } = 10;
+    [RunConfig(Combine.Replace)] public partial int RequestsPerMinute { get; init; } = 60;
+    public partial int BurstLimit { get; init; } = 10;
 }
 
 [Middleware("rateLimit")]
@@ -55,7 +59,9 @@ public sealed class RateLimitMiddleware(IConfig<RateLimitConfig> config) : IAgen
 - `config.For(context)` works with any run-scoped context: harness functions, harness activation, permission evaluation, and the input, turn, iteration, tool-execution, function, and error hooks.
 - `config.AgentDefaults` is the agent-level value. Use it in constructors and in start and stop hooks, whose contexts carry no run.
 - `config.Middleware<TConfig>(context, identity)` reads another middleware in the same scope. A harness uses it to read middleware it declares.
-- A component is configurable exactly when its constructor takes `IConfig<T>`. The framework constructs it and supplies the handle, so registering an instance of a configurable middleware fails.
+- A record with at least one `[RunConfig]` member must be taken as `IConfig<T>`. Taking it plainly in the constructor is the compile error `HPDCFG020`, because the component would read the agent's value and ignore every run.
+- A record with no `[RunConfig]` member cannot change per run, so the component takes it plainly (`public sealed class IndexHarness(IndexSettings settings)`), with the same JSON, YAML, schema and validation.
+- A component that takes `IConfig<T>` is constructed by the framework, so registering an instance of a configurable middleware fails.
 - A middleware class works globally and inside a harness. Declare it on a harness with `[ToolHarnessMiddleware]` or `Collapse.Middlewares`.
 
 ## Constructor Contract
@@ -81,7 +87,7 @@ The generic `WithToolHarness<T>()` registration does not impose a `new()` constr
 
 ## Config Records
 
-Config records are immutable data contracts with a public parameterless constructor. They need no JSON context; the generator emits their codec.
+A config record is a `sealed partial record` marked `[AgentConfig]`. Its members are `partial` properties with `{ get; init; }`, so the generator can track which a document or a run set. They need no JSON context; the generator emits the member table the reader and schema use.
 
 Supported values:
 
@@ -90,15 +96,17 @@ string
 bool
 signed and unsigned integers
 float, double, decimal
-enum
-TimeSpan, DateTime, DateTimeOffset, Guid
-JsonElement
-nested immutable record class
-ImmutableArray<T>
-ImmutableDictionary<string, T>
+enum (camelCase strings on the wire)
+TimeSpan
+nullable forms of the above
+ImmutableArray<T> of the above
+ImmutableDictionary<string, string>? and ImmutableDictionary<string, object>?
+nested [AgentConfig] record (a group that layers member by member)
+[SettingsValue] record (replaced as one unit)
+[SettingsJson] record (read by System.Text.Json, replaced as one unit)
 ```
 
-Properties are public and init-only. Required members are rejected. Arrays, mutable collections, and arbitrary object graphs are rejected.
+A record holds at most 64 members (`HPDCFG014`). An unsupported member type is `HPDCFG015`. A component's config travels as JSON, so a `[ProcessLocal]` member is an error (`HPDCFG001`). Config records are immutable: change one with `with`.
 
 ## Construction Wire Shape
 
@@ -167,9 +175,9 @@ harnesses:
       - /mode/route
 ```
 
-Run entries are partial patches over the agent’s effective configuration. `resets` entries use non-root RFC 6901 pointers.
+Run entries are partial patches over the agent’s effective configuration. `resets` entries use non-root RFC 6901 pointers, relative to the component's `config`.
 
-List members follow the `Combine` rule on their `[RunOverridable]` attribute (`Replace`, `Append`, `Narrow` or `Subset`); dictionaries are replaced whole. A middleware reset is `/middlewares/{id}/{member}`; resetting a whole middleware is refused with `HarnessResetInvalid`. A reset of a construction-only or unknown member is also `HarnessResetInvalid`, and reset-pointer errors are reported at `{entry}.config.resets`.
+List members follow the `Combine` rule on their `[RunConfig]` attribute (`Replace`, `Narrow` or `Subset`); dictionaries are replaced whole. A middleware reset is `/middlewares/{id}/{member}`; resetting a whole middleware is refused with `override_reset_invalid`. A reset of a construction-only or unknown member is also refused (`override_reset_invalid`, `override_reset_unknown`), and reset-pointer errors are reported at `{entry}.config.resets`.
 
 Harness middleware entries are patched by identity, not array position:
 
@@ -185,7 +193,7 @@ harnesses:
       - /middlewares/rateLimit/requestsPerMinute
 ```
 
-A patch entry merges into the named middleware's effective configuration and leaves other entries in place. In reset pointers, the identity is one segment; escape `~` as `~0` and `/` as `~1`. Only properties marked `[RunOverridable]` can change per run.
+A patch entry merges into the named middleware's effective configuration and leaves other entries in place. In reset pointers, the identity is one segment; escape `~` as `~0` and `/` as `~1`. Only members marked `[RunConfig]` can change per run; a run that sets another is refused with `override_not_overridable` and the member's path.
 
 Global middleware uses a top-level `middlewares` list with the same entry shape:
 
@@ -202,28 +210,26 @@ The instance keeps running across runs; only the value `config.For(context)` ret
 
 The run configuration cannot supply constructor dependencies, executable objects, raw configuration handles, middleware resources, or dependency implementation types.
 
-## Generated Override Type
+## Run Entries In Code
 
-For `SearchConfig`, the library emits `SearchConfigOverrides`. Its properties use `OverrideValue<T>` so an omitted value remains distinguishable from an explicitly supplied default value.
-
-The overrides type contains only what a run may change: properties marked `[RunOverridable]`, every property of a record reached through a marked property, and nested records that contain such properties. Setting a property that is not run-overridable is a compile error. A config record with nothing run-overridable gets no overrides type.
+A run entry uses the config record itself. The generator tracks which members you set, so `new SearchConfig { MaxResults = 5 }` changes `MaxResults` and leaves every other member as the agent has it. An explicit `null` is a value for a nullable member. Setting a member that is not `[RunConfig]` compiles, and `.Override(...)` refuses it with `override_not_overridable` and the member's path.
 
 ```csharp
 runConfig.Harnesses
     .For<SearchHarness>()
-    .Override(new SearchConfigOverrides
+    .Override(new SearchConfig
     {
         MaxResults = 5
     });
 ```
 
-Middleware configuration uses the middleware's generated override type. The identity comes from the generated definition:
+Middleware configuration uses the middleware's config record. The identity comes from the generated definition:
 
 ```csharp
 runConfig.Harnesses
     .For<DatabaseHarness>()
     .Middleware<RateLimitMiddleware>()
-    .Override(new RateLimitConfigOverrides
+    .Override(new RateLimitConfig
     {
         RequestsPerMinute = 5
     }, "/burstLimit");
@@ -236,7 +242,7 @@ Global middleware uses `Middlewares.For<T>()`:
 ```csharp
 runConfig.Middlewares
     .For<RateLimitMiddleware>()
-    .Override(new RateLimitConfigOverrides { RequestsPerMinute = 20 });
+    .Override(new RateLimitConfig { RequestsPerMinute = 20 });
 ```
 
 ## Effective Configuration
@@ -254,8 +260,8 @@ Rules:
 - `.Configure(...)` is a complete value for harness-owned fields. Middleware entries from `AgentConfig` are kept.
 - Run overrides patch the effective agent configuration.
 - Reset restores the definition's value: what the agent config, the harness declaration or the middleware registration gives, and the library default where the definition gives none. It undoes every run layer beneath it.
-- Collection and dictionary values replace completely.
-- Explicit null is valid only for nullable properties.
+- A list follows its member's `Combine` rule (`Replace`, `Narrow`, `Subset`); a dictionary is replaced whole.
+- Only set members are written to a run entry's JSON. Explicit null is valid only for nullable members.
 
 ## Owner Binding
 
@@ -274,13 +280,14 @@ Matching configuration CLR types is insufficient. Wrong-agent and wrong-owner bi
 | --- | --- |
 | `HarnessNotRegistered` | Run override names no owner in this agent |
 | `DuplicateHarness` | Harness or override appears more than once |
-| `HarnessConfigUnknownProperty` | Unknown or incorrectly cased property |
-| `HarnessConfigDuplicateProperty` | Duplicate property |
-| `HarnessConfigInvalidType` | Wrong JSON shape or scalar type |
-| `HarnessConfigInvalidValue` | Generated binding failed |
-| `HarnessRunOverrideNotSupported` | Property not marked `[RunOverridable]` supplied for a run |
-| `HarnessResetInvalid` | Invalid reset path or target |
-| `HarnessResetConflict` | Reset overlaps another target |
+| `override_unknown_member` | Unknown or incorrectly cased member |
+| `override_duplicate_member` | Duplicate member |
+| `override_invalid_type`, `override_invalid_value` | Wrong JSON shape or scalar type, or a value the member refuses |
+| `override_null_not_allowed` | `null` for a member that is not nullable |
+| `override_not_overridable` | A member not marked `[RunConfig]` supplied for a run |
+| `override_narrow_violation`, `override_subset_violation` | A `Narrow` list dropped a lower item, or a `Subset` list added one |
+| `override_reset_unknown`, `override_reset_invalid`, `override_reset_conflict` | Reset names no member, is malformed or targets a whole section, or overlaps another target in the same layer |
+| `HarnessRunOverrideNotSupported` | A run entry names a caller-supplied harness instance |
 | `HarnessConfigurationUnbound` | No captured execution binding exists |
 | `HarnessConfigurationOwnerMismatch` | Handle belongs to another agent or owner |
 | `MiddlewareNotDeclared` | Harness entry names no configurable middleware in this harness |
@@ -305,7 +312,7 @@ var childRun = new SubAgentRunConfig
 
 childRun.Harnesses
     .For<SearchHarness>()
-    .Override(new SearchConfigOverrides
+    .Override(new SearchConfig
     {
         MaxResults = 5
     });
@@ -325,16 +332,16 @@ var reviewerRun = new SubAgentRunConfig
 
 reviewerRun.Harnesses
     .For<SearchHarness>()
-    .Override(new SearchConfigOverrides
+    .Override(new SearchConfig
     {
         MaxResults = 5
     });
 ```
 
-Use the generated `.For<T>()` override helper so the harness identity and JSON
-shape are generated rather than handwritten.
+Use the `.For<T>()` helper so the harness identity is resolved from the
+generated registration rather than handwritten.
 
-`SubAgentRunDefaults.Harnesses` carries explicit defaults to further descendants; override layers and descendant defaults carry harness entries only. Parent `AgentRunConfig.Harnesses` never propagates implicitly. Descendant defaults and a more specific child override are applied in that order using the normal patch and reset rules.
+`SubAgentRunDefaults` carries explicit defaults to further descendants: harness and middleware entries, every run section except `clients`, and `resets`. Parent `AgentRunConfig.Harnesses` never propagates implicitly. A parent's security does layer beneath a child's, so a child cannot loosen what its parent narrowed. Descendant defaults and a more specific child override are applied in that order using the normal patch and reset rules.
 
 Runtime configuration handles, built-agent tokens, dependency instances, middleware instances, and object graphs are never propagated.
 

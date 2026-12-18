@@ -8,7 +8,7 @@ Set an API key:
 export ZAI_API_KEY="..."
 ```
 
-The default endpoint is `https://api.z.ai/api/paas/v4/`, which sends chat requests to `chat/completions`. Pass `endpoint` to `WithZai(...)`, set `Endpoint` in `ChatClientConfig`, or use `ZAI_ENDPOINT / ZAI_BASE_URL / Z_AI_ENDPOINT / Z_AI_BASE_URL / BIGMODEL_ENDPOINT / BIGMODEL_BASE_URL` when you need a compatible proxy or custom base URL.
+The default endpoint is `https://api.z.ai/api/paas/v4/`, which sends chat requests to `chat/completions`. Pass `endpoint` to `WithZai(...)`, set `Endpoint` in `ChatClientSettings`, or use `ZAI_ENDPOINT / ZAI_BASE_URL / Z_AI_ENDPOINT / Z_AI_BASE_URL / BIGMODEL_ENDPOINT / BIGMODEL_BASE_URL` when you need a compatible proxy or custom base URL.
 
 Use fluent chat setup first:
 
@@ -44,7 +44,7 @@ The equivalent `Clients.Chat` shape is:
 
 ## Runtime Chat Options
 
-Use `ChatClientConfig` for shared model-call behavior such as temperature, top-p, max output tokens, stop sequences, response format, tools, tool mode, seed, and generic reasoning options. Put agent-level defaults in `AgentConfig.Clients.Chat`; use `AgentRunConfig.Clients.Chat` (`ChatClientOverrides`) to override members for one run.
+Use `ChatClientSettings` for shared model-call behavior such as temperature, top-p, max output tokens, stop sequences, response format, tools, tool mode, seed, and generic reasoning options. Put agent-level defaults in `AgentConfig.Clients.Chat`; use `AgentRunConfig.Clients.Chat` (`ChatClientSettings`) to override members for one run.
 
 ## Caveats
 

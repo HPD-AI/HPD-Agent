@@ -123,7 +123,7 @@ The `google-ai` provider also gives an agent a decision client (`Clients.Decisio
 
 ```csharp
 var assistant = new AgentConfig().WithGoogleAI("gemini-2.5-flash");
-assistant = assistant.WithClientConfig(ProviderClientFamily.Decision, new DecisionClientConfig
+assistant.SetClientConfig(ProviderClientFamily.Decision, new DecisionClientSettings
 {
     Provider = assistant.Clients!.Chat!.Provider,
     ModelName = "gemini-decision-1"

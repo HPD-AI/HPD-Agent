@@ -44,11 +44,11 @@ The equivalent `Clients.Chat` shape is:
 }
 ```
 
-The default endpoint is `https://router.huggingface.co/`. Pass `endpoint` to `WithHuggingFace(...)`, or set `Endpoint` in `ChatClientConfig`, when you need a compatible proxy or custom Hugging Face router URL.
+The default endpoint is `https://router.huggingface.co/`. Pass `endpoint` to `WithHuggingFace(...)`, or set `Endpoint` in `ChatClientSettings`, when you need a compatible proxy or custom Hugging Face router URL.
 
 ## Runtime Chat Options
 
-Use `AgentRunConfig.Clients.Chat.Provider.Key` and `ModelName` for selection. Use `ChatClientConfig` for shared model-call behavior such as temperature, top-p, max output tokens, stop sequences, seed, frequency penalty, presence penalty, response format, and tools. Put agent-level defaults in `AgentConfig.Clients.Chat`; use `AgentRunConfig.Clients.Chat` (`ChatClientOverrides`) to override members for one run.
+Use `AgentRunConfig.Clients.Chat.Provider.Key` and `ModelName` for selection. Use `ChatClientSettings` for shared model-call behavior such as temperature, top-p, max output tokens, stop sequences, seed, frequency penalty, presence penalty, response format, and tools. Put agent-level defaults in `AgentConfig.Clients.Chat`; use `AgentRunConfig.Clients.Chat` (`ChatClientSettings`) to override members for one run.
 
 Use `HuggingFaceChatRequestOptions` only for Hugging Face-specific request fields:
 
@@ -69,7 +69,7 @@ var assistant = new AgentConfig()
 The typed Hugging Face request options are serializable and can also be applied to a run/session chat config:
 
 ```csharp
-var chat = new ChatClientConfig
+var chat = new ChatClientSettings
 {
     Provider = new HPD.Agent.Providers.ProviderReference { Key = "huggingface" },
     ModelName = "mistralai/Mistral-7B-Instruct-v0.2",
@@ -82,9 +82,9 @@ var chat = new ChatClientConfig
 
 var runConfig = new AgentRunConfig
 {
-    Clients = new AgentClientsOverrides
+    Clients = new ClientsSettings
     {
-        Chat = ChatClientOverrides.FromDefinition(chat)
+        Chat = chat
     }
 };
 ```

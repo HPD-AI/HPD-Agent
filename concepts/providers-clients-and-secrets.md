@@ -4,7 +4,7 @@ Providers connect an HPD agent to model clients. A provider package registers a 
 
 The same resolution model applies across providers:
 
-1. A fluent `AgentConfig` helper such as `WithOpenAI(...)` writes a `ChatClientConfig` into `AgentConfig.Clients.Chat`.
+1. A fluent `AgentConfig` helper such as `WithOpenAI(...)` writes a `ChatClientSettings` into `AgentConfig.Clients.Chat`.
 2. `AgentRuntimeBuilder.BuildAsync()` checks that each code agent names a provider of the composition and creates the secret-resolver chain. It does not create the chat client or resolve its credential.
 3. Each `RunAsync(...)` resolves an effective provider, model, endpoint, construction options, request options, and authentication selection.
 4. The runtime lazily acquires and leases the matching chat client. Equivalent runs reuse a cached client; different construction identities acquire different clients.
@@ -80,10 +80,10 @@ Provider selection identifies the provider, model, endpoint, and optional named 
 Construction configuration is for values bound when a client is created, such as deployments, regions, API versions, SDK connection settings, and other provider-native constructor inputs. It is stored in the typed `ProviderConfig` payload on the selected family. Credentials are not provider configuration and are never serialized there.
 
 Shared chat behavior and provider/model selection live together on
-`ChatClientConfig`. Agent defaults use `AgentConfig.Clients.Chat`; per-invocation
-overrides use `AgentRunConfig.Clients.Chat` (`ChatClientOverrides`).
+`ChatClientSettings`. Agent defaults use `AgentConfig.Clients.Chat`; per-invocation
+overrides use `AgentRunConfig.Clients.Chat` (`ChatClientSettings`).
 
-Use `ChatClientConfig` for serializable chat controls:
+Use `ChatClientSettings` for serializable chat controls:
 
 - model selection
 - temperature, top-p, top-k, seed, max output tokens, and stop sequences
@@ -110,9 +110,9 @@ One agent can use different chat providers and models on consecutive or concurre
 ```csharp
 await runtime.RunAsync("Use OpenAI", runConfig: new AgentRunConfig
 {
-    Clients = new AgentClientsOverrides
+    Clients = new ClientsSettings
     {
-        Chat = new ChatClientOverrides
+        Chat = new ChatClientSettings
         {
             Provider = new ProviderReference { Key = "openai" },
             ModelName = "gpt-5-mini"
@@ -122,9 +122,9 @@ await runtime.RunAsync("Use OpenAI", runConfig: new AgentRunConfig
 
 await runtime.RunAsync("Use Anthropic", runConfig: new AgentRunConfig
 {
-    Clients = new AgentClientsOverrides
+    Clients = new ClientsSettings
     {
-        Chat = new ChatClientOverrides
+        Chat = new ChatClientSettings
         {
             Provider = new ProviderReference { Key = "anthropic" },
             ModelName = "claude-sonnet-4-5"
@@ -133,12 +133,12 @@ await runtime.RunAsync("Use Anthropic", runConfig: new AgentRunConfig
 });
 ```
 
-`AgentRunConfig.Clients.Chat` is a `ChatClientOverrides`: it changes only the
+`AgentRunConfig.Clients.Chat` is a `ChatClientSettings`: it changes only the
 members the run names (`ModelName`, `Temperature`, ...), and the rest keep the
 agent's values. A member the run leaves out is inherited, and `Resets` such as
-`["/temperature"]` gives one back to the agent's value. When the run names a different
-`Provider` than the agent's, the agent's provider-bound members (`Endpoint`,
-`CustomHeaders`, `ProviderConfig`, `ProviderOptions`) are dropped, so a run never sends
+`["/temperature"]` gives one back to the agent's value. When the run names a
+`Provider`, that family starts fresh: the agent's provider-bound members (`Endpoint`,
+`CustomHeaders`, `ProviderConfig`, `ProviderOptions`) are not carried over, so a run never sends
 one provider's endpoint or options to another. HPD fails when a provider key
 contradicts the provider-owned payload types; it never silently ignores the mismatch.
 A client's `Middleware` and its runtime-supplied `Override` client belong to the
@@ -206,9 +206,9 @@ using HPD.Agent.Providers;
 
 await runtime.RunAsync("Use the work credential", runConfig: new AgentRunConfig
 {
-    Clients = new AgentClientsOverrides
+    Clients = new ClientsSettings
     {
-        Chat = new ChatClientOverrides
+        Chat = new ChatClientSettings
         {
             Provider = new ProviderReference
             {

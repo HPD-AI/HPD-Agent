@@ -20,7 +20,7 @@ See [ToolGraph](../guides/tools/tool-graph.md) and the [plan reference](../refer
 ## Added
 
 - `AgentConfig.ToolGraph`, `ToolGraphConfig` and `WithToolGraph(...)`
-- `AgentRunConfig.ToolGraph` and `ToolGraphRunPolicy`, to override `MaxSteps`, `MaxConcurrency` and `Timeout` for one run (`ToolGraphRunPolicy` is renamed `ToolGraphOverrides` in [One Definition Per Setting](one-definition-per-setting.md))
+- `AgentRunConfig.ToolGraph` and `ToolGraphRunPolicy`, to override `MaxSteps`, `MaxConcurrency` and `Timeout` for one run
 - `AgentRuntimeBuilder.WithToolGraphFunction(...)`, to add host expression functions to plans
 - `BeforeFunctionContext.Group` and `AfterFunctionContext.Group` (`InvocationGroupView`), `InvocationIdentity`, and `PlanLink` on the calls a plan makes. The group kinds are `Single`, `ModelBatch`, `PlanLayer` and `EachItems`.
 

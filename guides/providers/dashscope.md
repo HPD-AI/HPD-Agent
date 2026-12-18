@@ -86,7 +86,7 @@ The equivalent family config is:
 
 ## Runtime Chat Options
 
-Use `ChatClientConfig` for shared model-call behavior such as temperature, top-p, top-k, max output tokens, stop sequences, tools, tool mode, seed, and generic reasoning options. Put agent-level defaults in `AgentConfig.Clients.Chat`; use `AgentRunConfig.Clients.Chat` (`ChatClientOverrides`) to override members for one run.
+Use `ChatClientSettings` for shared model-call behavior such as temperature, top-p, top-k, max output tokens, stop sequences, tools, tool mode, seed, and generic reasoning options. Put agent-level defaults in `AgentConfig.Clients.Chat`; use `AgentRunConfig.Clients.Chat` (`ChatClientSettings`) to override members for one run.
 
 Use `DashScopeChatRequestOptions` for DashScope-only request properties:
 
@@ -141,13 +141,13 @@ var assistant = new AgentConfig()
         });
 ```
 
-Set `Endpoint` on `ChatClientConfig` or `baseAddress` in provider configuration for a custom HTTP base URL. `websocketBaseAddress`, `workspaceId`, `socketPoolSize`, and `timeoutSeconds` are available when the underlying DashScope SDK needs them.
+Set `Endpoint` on `ChatClientSettings` or `baseAddress` in provider configuration for a custom HTTP base URL. `websocketBaseAddress`, `workspaceId`, `socketPoolSize`, and `timeoutSeconds` are available when the underlying DashScope SDK needs them.
 
 For multimodal models, the adapter auto-detects common `qwen-vl`, `qwen3-vl`, `qwen3-omni`, and `gui-plus` model ids. Set `DefaultUseVl = true` when you need to force the multimodal endpoint by default; set `DashScopeChatRequestOptions.UseVl` for a single request.
 
 | Option | Purpose |
 | --- | --- |
-| `BaseAddress` | DashScope HTTP API base address. `Endpoint` on `ChatClientConfig` can also set a custom HTTP base URL. |
+| `BaseAddress` | DashScope HTTP API base address. `Endpoint` on `ChatClientSettings` can also set a custom HTTP base URL. |
 | `WebsocketBaseAddress` | DashScope websocket API base address. |
 | `WorkspaceId` | Workspace id sent with DashScope requests that require workspace scoping. |
 | `SocketPoolSize` | Internal websocket pool size used by the DashScope SDK. |

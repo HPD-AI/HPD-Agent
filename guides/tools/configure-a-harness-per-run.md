@@ -1,6 +1,6 @@
 # Configure A Harness Per Run
 
-`AgentRunConfig.Harnesses` changes only declared execution settings for one run. The partial override is captured before asynchronous execution and cannot change the agent's definition.
+`AgentRunConfig.Harnesses` changes only declared execution settings for one run. The run entry is captured before asynchronous execution and cannot change the agent's definition.
 
 ## JSON Or YAML
 
@@ -36,24 +36,24 @@ Effective endpoint   = https://search.internal
 Effective maxResults = 5
 ```
 
-Only properties marked `[RunOverridable]` can be supplied. Construction-only properties fail before execution:
+Only members marked `[RunConfig]` can be supplied. Construction-only members fail before execution:
 
 ```text
-HarnessRunOverrideNotSupported
+override_not_overridable
 harnesses[0].config.endpoint
-This setting is construction-only.
+harnesses[0].config.endpoint cannot be changed for a run.
 ```
 
 ## Typed C#
 
-The generator emits a presence-aware override type from the settings contract:
+A run entry uses the harness's own settings record. The generator tracks which members you set:
 
 ```csharp
 var runConfig = new AgentRunConfig();
 
 runConfig.Harnesses
     .For<SearchHarness>()
-    .Override(new SearchConfigOverrides
+    .Override(new SearchConfig
     {
         MaxResults = 5
     });
@@ -63,7 +63,7 @@ await runtime.RunAsync(
     runConfig: runConfig);
 ```
 
-Omitted wrapper properties mean “preserve the agent value.” They do not overwrite the setting with the property type’s default.
+Members you leave out mean “preserve the agent value.” They do not overwrite the setting with the property type’s default. Only the members you set are written to the run's JSON.
 
 ## Patch Rules
 
@@ -73,11 +73,11 @@ Omitted wrapper properties mean “preserve the agent value.” They do not over
 | Explicit value | Replace that property |
 | Explicit null | Assign null only when the setting permits it |
 | Nested object | Patch supplied child properties |
-| List | Follows the member’s `Combine` rule: `Replace` (the default), `Append` (the run’s items follow), `Narrow` (the run must keep every lower item) or `Subset` (every item must be in the lower layer). A violation names the item and the layer |
+| List | Follows the member’s `Combine` rule: `Replace` (the default), `Narrow` (the run must keep every lower item) or `Subset` (every item must be in the lower layer). A violation names the item and the layer |
 | Dictionary | Replace the complete value |
 | Reset | Restore the definition's value |
 
-Unknown fields, duplicate fields, and incorrect case fail with the configuration path.
+Unknown fields, duplicate fields, and incorrect case fail with the configuration path (`override_unknown_member`, `override_duplicate_member`). The error is an `AgentRunConfigurationException`.
 
 Several layers for one harness (inherited layers, then the run) combine by the same rules. A `Narrow` or `Subset` member cannot be reset to a looser value than a lower layer gave.
 
@@ -96,7 +96,7 @@ Typed equivalent:
 runConfig.Harnesses
     .For<SearchHarness>()
     .Override(
-        new SearchConfigOverrides(),
+        new SearchConfig(),
         "/maxResults");
 ```
 
@@ -130,21 +130,21 @@ harnesses:
 
 ```csharp
 runConfig.Harnesses.For<DatabaseHarness>().Middleware<RateLimitMiddleware>()
-    .Override(new RateLimitConfigOverrides { RequestsPerMinute = 5 });
+    .Override(new RateLimitConfig { RequestsPerMinute = 5 });
 ```
 
 Global middleware uses a top-level `middlewares` list with the same entry shape and rules:
 
 ```csharp
 runConfig.Middlewares.For<RateLimitMiddleware>()
-    .Override(new RateLimitConfigOverrides { RequestsPerMinute = 20 });
+    .Override(new RateLimitConfig { RequestsPerMinute = 20 });
 ```
 
 The middleware instance is not rebuilt; it reads the run's value with `config.For(context)`.
 
 ## Configure Child Harnesses
 
-`SubAgentRunConfig.Harnesses` applies to direct child agents. It uses the same generated override types and patch rules as `AgentRunConfig.Harnesses`, but each named harness is resolved in the invoked child agent's registry:
+`SubAgentRunConfig.Harnesses` applies to direct child agents. It uses the same settings records and patch rules as `AgentRunConfig.Harnesses`, but each named harness is resolved in the invoked child agent's registry:
 
 ```csharp
 var childRun = new SubAgentRunConfig
@@ -154,7 +154,7 @@ var childRun = new SubAgentRunConfig
 
 childRun.Harnesses
     .For<SearchHarness>()
-    .Override(new SearchConfigOverrides
+    .Override(new SearchConfig
     {
         MaxResults = 5
     });
@@ -171,7 +171,7 @@ var descendantDefaults = new SubAgentRunDefaults();
 
 descendantDefaults.Harnesses
     .For<SearchHarness>()
-    .Override(new SearchConfigOverrides
+    .Override(new SearchConfig
     {
         MaxResults = 3
     });

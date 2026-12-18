@@ -168,7 +168,7 @@ var report = await RunEvals.ExecuteAsync(
     {
         JudgeConfig = new EvaluationJudgeRunConfig
         {
-            Chat = new ChatClientConfig
+            Chat = new ChatClientSettings
             {
                 Override = ClientOverride<IChatClient>.Borrow(judgeChatClient)
             },

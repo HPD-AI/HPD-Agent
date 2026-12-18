@@ -51,15 +51,16 @@ catalog. For the selection behavior and supported combinations, see
 
 ## Add Configuration
 
-Configuration is a separate immutable contract:
+Configuration is a separate record:
 
 ```csharp
-public sealed record WeatherConfig : IConfigValidator
+[AgentConfig]
+public sealed partial record WeatherConfig : IConfigValidator
 {
-    [RunOverridable]
-    public int ResultLimit { get; init; } = 5;
+    [RunConfig(Combine.Replace)]
+    public partial int ResultLimit { get; init; } = 5;
 
-    public string Units { get; init; } = "metric";
+    public partial string Units { get; init; } = "metric";
 
     public void Validate()
     {
@@ -87,7 +88,7 @@ public sealed class WeatherTools(
 
 `configuration.AgentDefaults` is the construction setting. `configuration.For(context)` returns the effective setting for the current execution.
 
-`[RunOverridable]` opts a property into per-run overrides. Unmarked properties are construction-only.
+`[RunConfig(Combine.Replace)]` opts a member into per-run changes. Unmarked members are construction-only. A record with no `[RunConfig]` member is taken directly in the constructor instead of as `IConfig<T>`.
 
 See [Configure A Tool Harness](configure-a-tool-harness.md) and [Configure A Harness Per Run](configure-a-harness-per-run.md).
 
@@ -150,7 +151,7 @@ to override declared harness settings.
 ```csharp
 var runConfig = new AgentRunConfig
 {
-    Context = new AgentContextSettingsOverrides
+    Context = new AgentContextSettings
     {
         Properties = ImmutableDictionary<string, object>.Empty
             .Add("search.collection", "product-docs"),
@@ -176,7 +177,7 @@ HPD captures context when the run starts. Supported values include strings,
 numbers, JSON values, and supported collections. Custom values can implement
 `IAgentImmutableContextValue` or `IAgentContextSnapshotValue`. The host can
 also explicitly share concurrency-safe values by listing their keys in
-`AgentContextSettingsOverrides.SharedProperties` (a process-local member: a JSON run document cannot carry it).
+`AgentContextSettings.SharedProperties` (a process-local member: a JSON run document cannot carry it).
 
 See [Custom Middleware](../middleware/custom-middleware.md#read-caller-supplied-run-context)
 for reading the same data in hooks and the [Coding harness](../harnesses/coding.md#provide-a-workspace)
@@ -222,7 +223,7 @@ Generated output includes:
 - Closed JSON Schemas and strict argument binders.
 - Runtime parameter injection.
 - Typed metadata and settings support.
-- Immutable settings schemas, codecs, validators, and run-override types.
+- Settings schemas, codecs, and validators.
 - Middleware section projections.
 - External source collectors and collapse metadata.
 - Native AOT registration.

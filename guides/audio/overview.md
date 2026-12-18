@@ -5,8 +5,8 @@
 | You want | Use | Guide |
 | --- | --- | --- |
 | Phone and browser calls answered by your agents | `AddVoice` on the runtime builder, with call routes | [Voice Calls](voice-calls.md) |
-| Replies spoken outside calls, such as a read-aloud button or a reply to a voice note | `VoiceConfig.ReadAloud` | [Read-Aloud](text-to-speech-output.md) |
-| An audio file a user sends in a message: given to the model, or transcribed first | `VoiceConfig.Uploads` (core, no package needed) | [Uploaded Audio](speech-to-text-input.md) |
+| Replies spoken outside calls, such as a read-aloud button or a reply to a voice note | `VoiceSettings.ReadAloud` | [Read-Aloud](text-to-speech-output.md) |
+| An audio file a user sends in a message: given to the model, or transcribed first | `VoiceSettings.Uploads` (core, no package needed) | [Uploaded Audio](speech-to-text-input.md) |
 | A realtime model that hears and speaks itself | `Clients.Realtime` and the realtime transport | [Realtime Audio](realtime-audio.md) |
 
 ```bash
@@ -19,11 +19,11 @@ dotnet add package HPD-Agent.Providers.Audio.ElevenLabs
 
 | What | Where |
 | --- | --- |
-| How the agent behaves by voice: greeting, approvals, read-aloud, barge-in, end of turn, output, recording, uploaded audio | `AgentConfig.Voice` (`VoiceConfig`), set with `WithVoice`; JSON section `voice` |
+| How the agent behaves by voice: greeting, approvals, read-aloud, barge-in, end of turn, output, recording, uploaded audio | `AgentConfig.Voice` (`VoiceSettings`), set with `WithVoice`; JSON section `voice` |
 | Which speech-to-text, text-to-speech, realtime, voice-activity and end-of-turn providers it uses, and which voice it speaks in | `AgentConfig.Clients` |
 | Who answers callers, in which session | `AddVoice(options => ...)` on the runtime builder |
 
-`VoiceConfig` is plain data in core `HPD-Agent`, so a definition with a `voice` section loads without the voice package. A run overrides it with `AgentRunConfig.Voice`.
+`VoiceSettings` is plain data in core `HPD-Agent`, so a definition with a `voice` section loads without the voice package. A run overrides it with `AgentRunConfig.Voice`.
 
 ## Provider Families
 

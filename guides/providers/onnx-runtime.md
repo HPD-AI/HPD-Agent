@@ -70,7 +70,7 @@ The provider-config path can also resolve `ONNX_MODEL_PATH` when `ModelPath` is 
 
 ## Runtime Chat Options
 
-Use HPD `ChatClientConfig` for shared runtime behavior. The ONNX Runtime GenAI MEAI chat client maps common chat options to generator search options:
+Use HPD `ChatClientSettings` for shared runtime behavior. The ONNX Runtime GenAI MEAI chat client maps common chat options to generator search options:
 
 ```csharp
 var assistant = new AgentConfig()
@@ -106,7 +106,7 @@ var assistant = new AgentConfig()
 | `PastPresentShareBuffer` | `past_present_share_buffer` |
 | `ChunkSize` | `chunk_size` |
 
-The stock ONNX Runtime GenAI chat client supports JSON-schema guidance through generic `ChatClientConfig.ResponseFormat`; custom grammar or regex guidance is not exposed by HPD's provider wrapper.
+The stock ONNX Runtime GenAI chat client supports JSON-schema guidance through generic `ChatClientSettings.ResponseFormat`; custom grammar or regex guidance is not exposed by HPD's provider wrapper.
 
 ## Structured Tool Calling
 

@@ -33,10 +33,10 @@ var result = await runtime.RunAsync(
     input,
     runConfig: new AgentRunConfig
     {
-        Clients = new AgentClientsOverrides
+        Clients = new ClientsSettings
         {
             Transport = AgentModelTransportMode.Realtime,
-            Realtime = new RealtimeClientOverrides
+            Realtime = new RealtimeClientSettings
             {
                 Provider = new HPD.Agent.Providers.ProviderReference
                 {
@@ -87,7 +87,7 @@ await runtime.RunAsync(new UserMessagesInputEvent
     ],
     RunConfig = new AgentRunConfig
     {
-        Clients = new AgentClientsOverrides
+        Clients = new ClientsSettings
         {
             Transport = AgentModelTransportMode.Realtime
         }
@@ -97,7 +97,7 @@ await runtime.RunAsync(new UserMessagesInputEvent
 
 Other formats, such as OGG or WebM, are refused on the realtime transport.
 
-Realtime input can still be mixed input. A message may contain typed text and audio; the text remains part of the turn while the realtime model hears the audio. `VoiceConfig.Uploads` does not apply on the realtime transport: the model always gets the audio. To transcribe uploaded audio before a chat turn, see [Uploaded Audio](speech-to-text-input.md).
+Realtime input can still be mixed input. A message may contain typed text and audio; the text remains part of the turn while the realtime model hears the audio. `VoiceSettings.Uploads` does not apply on the realtime transport: the model always gets the audio. To transcribe uploaded audio before a chat turn, see [Uploaded Audio](speech-to-text-input.md).
 
 ## Realtime Tool Calls
 

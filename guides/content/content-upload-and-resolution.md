@@ -58,8 +58,6 @@ The upload path depends on the run and provider configuration:
 | `Hosted` | Require a hosted file client. |
 | `Local` | Require an `IContentStore`. |
 
-`UploadStrategy` is nullable on a run: `null` means the run did not choose, and `Auto` is a value. When run layers combine (a runtime default, a workflow entry, the run itself), an explicit `Auto` in a later layer overrides an earlier `Hosted`.
-
 Hosted upload can come from a provider-created hosted-file client, `AgentRunConfig.OverrideHostedFileClient`, or the agent's resolved client set. Local upload uses the runtime's content store, which is in memory by default. Use `AgentRuntimeBuilder.WithContentStore(...)` to select a different store; every agent the runtime runs shares it.
 
 ## Resolve Internal References
@@ -151,4 +149,4 @@ Use these events for UI state, diagnostics, and tests. Do not infer upload or re
 
 Audio input participates in the same content flow, but audio runtime detection happens before content upload. That lets the audio runtime preserve media identity, content index, name, media type, size, and transcript metadata even if later middleware turns the original `AudioContent` into a `UriContent` or hosted file reference.
 
-For audio files, `VoiceConfig.Uploads` runs before upload and decides whether the model gets the file, a transcript, or a note; see [Uploaded Audio](../audio/speech-to-text-input.md).
+For audio files, `VoiceSettings.Uploads` runs before upload and decides whether the model gets the file, a transcript, or a note; see [Uploaded Audio](../audio/speech-to-text-input.md).

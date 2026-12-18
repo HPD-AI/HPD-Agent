@@ -38,9 +38,9 @@ var assistant = new AgentConfig().WithCompaction(config => config with
 });
 ```
 
-`CompactionConfig` is an immutable record: `WithCompaction` takes a function from the current settings to the new ones. `Automatic = null` disables automatic compaction while retaining explicit and fork compaction.
+`CompactionSettings` is an immutable record: `WithCompaction` takes a function from the current settings to the new ones (`c => c with { Automatic = policy }`). `Automatic = null` disables automatic compaction while retaining explicit and fork compaction.
 
-`AgentRunConfig.Compaction` is a `CompactionOverrides`. Its `Automatic` is the only run-overridable member: a policy replaces the agent's policy as a whole for that run (a policy is never merged member by member), an explicit `null` turns automatic compaction off for the run, and a run that omits it uses the agent's policy. An empty `compaction` object means no override. `ForkCompaction` is definition only, because a fork applies no run configuration, and a run that sets it is refused with its path.
+`AgentRunConfig.Compaction` is a `CompactionSettings`. Its `Automatic` is the only member marked `[RunConfig]`: a policy replaces the agent's policy as a whole for that run (a policy is never merged member by member), an explicit `null` turns automatic compaction off for the run, and a run that omits it uses the agent's policy. An empty `compaction` object means no change. `ForkCompaction` is definition only, because a fork applies no run configuration, and a run that sets it is refused with its path.
 
 All compaction configuration records are explicitly polymorphic through `$type` discriminators and are registered with the framework JSON contexts for source-generated, Native AOT-friendly serialization.
 
@@ -112,7 +112,7 @@ The selected history contributes no replacement message.
 ```csharp
 Strategy = new SummarizingCompaction
 {
-    Summarizer = new ChatClientConfig
+    Summarizer = new ChatClientSettings
     {
         Provider = new HPD.Agent.Providers.ProviderReference { Key = "openai" },
         ModelName = "gpt-4.1-mini"
@@ -197,7 +197,7 @@ await runtime.ForkThreadAsync(
     cancellationToken);
 ```
 
-`Inherit` uses the `CompactionConfig.ForkCompaction` of the agent `ThreadForkOptions.AgentId` names, or of the default agent. `Disabled` skips it. `Enabled` supplies the exact specification. Subagents that fork from a parent thread use this same contract; there is no separate subagent compaction system. Automatic compaction in a parent-started subagent run is off unless that run turns it on; see [Subagents](../agents/subagents.md#automatic-compaction).
+`Inherit` uses the `CompactionSettings.ForkCompaction` of the agent `ThreadForkOptions.AgentId` names, or of the default agent. `Disabled` skips it. `Enabled` supplies the exact specification. Subagents that fork from a parent thread use this same contract; there is no separate subagent compaction system. Automatic compaction in a parent-started subagent run is off unless that run turns it on; see [Subagents](../agents/subagents.md#automatic-compaction).
 
 ## Events
 

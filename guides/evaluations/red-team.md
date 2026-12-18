@@ -168,7 +168,7 @@ var report = await RedTeamRunner.ExecuteAsync(
             JudgeConfig = new EvaluationJudgeRunConfig
             {
                 Inheritance = ClientFamilyInheritanceMode.UseOwn,
-                Chat = new ChatClientConfig
+                Chat = new ChatClientSettings
                 {
                     Override = ClientOverride<IChatClient>.Borrow(dedicatedJudgeChat)
                 },

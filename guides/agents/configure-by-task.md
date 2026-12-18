@@ -16,52 +16,55 @@ Settings live in a few places, each with its own lifetime. This page starts from
 
 As a rule, the agent definition says how an agent behaves, the run config changes that for one run, and the runtime, channel, voice and bot settings say who answers and where input comes from.
 
-## Run Overrides
+## Run Settings
 
-A run changes an agent's settings with an `Overrides` type, not a copy of the setting. Each setting is declared once, on the definition (`ToolOutputConfig`, `VoiceConfig`, `CompactionConfig`, `CollapsingConfig`, `ToolGraphConfig`, `ChatClientConfig` and the other client families, ...), and the members a run may change are marked `[RunOverridable]`. The matching `XxxOverrides` type is generated from that declaration, so a run and a definition cannot disagree about a setting's name, type or JSON shape.
+A run changes an agent's settings with the same type the agent uses. Each setting is one `[AgentConfig]` record (`ToolOutputSettings`, `VoiceSettings`, `CompactionSettings`, `CollapsingSettings`, `ToolGraphSettings`, `ChatClientSettings` and the other client families, ...). The members a run may change carry `[RunConfig(Combine...)]`; a member without it is definition-only. There is no second "overrides" type, so a run and a definition cannot disagree about a setting's name, type or JSON shape. To declare your own, see [Add A Setting](add-a-setting.md).
 
-| `AgentRunConfig` member | Overrides type | Definition it overrides |
+| `AgentRunConfig` member | Type | Definition it layers over |
 | --- | --- | --- |
-| `ToolOutputs` | `ToolOutputOverrides` | `AgentConfig.ToolOutputs` |
-| `Voice` | `VoiceOverrides` | `AgentConfig.Voice` |
-| `Compaction` | `CompactionOverrides` | `AgentConfig.Compaction` |
-| `Collapsing` | `CollapsingOverrides` | `AgentConfig.Collapsing` |
-| `ToolGraph` | `ToolGraphOverrides` | `AgentConfig.ToolGraph` |
-| `Clients` | `AgentClientsOverrides`, with `ChatClientOverrides` and one type for each other family | `AgentConfig.Clients` |
-| `Security`, `SystemInstructions`, `Tools`, `Context`, `Streaming`, `Goals` | `AgentSecuritySettingsOverrides`, `SystemInstructionsSettingsOverrides`, `AgentToolsSettingsOverrides`, `AgentContextSettingsOverrides`, `StreamingSettingsOverrides`, `GoalRunSettingsOverrides` | Run-only: the library defaults |
+| `ToolOutputs` | `ToolOutputSettings` | `AgentConfig.ToolOutputs` |
+| `Voice` | `VoiceSettings` | `AgentConfig.Voice` |
+| `Compaction` | `CompactionSettings` | `AgentConfig.Compaction` |
+| `Collapsing` | `CollapsingSettings` | `AgentConfig.Collapsing` |
+| `ToolGraph` | `ToolGraphSettings` | `AgentConfig.ToolGraph` |
+| `Clients` | `ClientsSettings`, with `ChatClientSettings` and one type for each other family | `AgentConfig.Clients` |
+| `SystemInstructions`, `Tools`, `Streaming`, `Security`, `Goals` | `SystemInstructionsSettings`, `AgentToolsSettings`, `StreamingSettings`, `AgentSecuritySettings`, `GoalSettings` | The same-named `AgentConfig` member |
+| `Context` | `AgentContextSettings` | Run-only: the agent has none |
 
-Every member of an overrides type is in one of four states:
+Every member is in one of four states:
 
 | You write | Meaning |
 | --- | --- |
-| Nothing (absent) | Inherit: the agent's value, or the value a lower layer gave |
-| A value | Use it for this run. A nested section changes only the members it names, so `Voice.Turn.CompleteSilence` leaves the rest of `Turn` alone |
+| Nothing (unset) | Inherit: the agent's value, or the value a lower layer gave |
+| A value | Use it for this run. A nested group changes only the members it names, so `Voice.Turn.CompleteSilence` leaves the rest of `Turn` alone |
 | `null` | Clear a nullable setting for this run (`MaxInlineResultBytes`, `ShowResultShape`, `Compaction.Automatic`). Any other member refuses `null` with `override_null_not_allowed` |
-| A `Resets` pointer | Return the member to the agent definition's value, undoing every lower layer. Pointers are RFC 6901, in camelCase |
+| A `Resets` pointer | Return the member to the agent definition's value, undoing every lower layer. Pointers are absolute RFC 6901, in camelCase |
+
+Only the members you set are written to a run document, and enums are camelCase strings; a number is refused.
 
 ```csharp
 var runConfig = new AgentRunConfig
 {
-    ToolOutputs = new ToolOutputOverrides
+    ToolOutputs = new ToolOutputSettings
     {
         ShowResultShape = false,      // a value
         MaxInlineResultBytes = null   // null: no inline limit for this run
     },
-    Voice = new VoiceOverrides
+    Voice = new VoiceSettings
     {
         ReadAloud = ReadAloudMode.Always,
-        Turn = new VoiceTurnOverrides { CompleteSilence = TimeSpan.FromMilliseconds(600) }
+        Turn = new VoiceTurnSettings { CompleteSilence = TimeSpan.FromMilliseconds(600) }
     },
-    Clients = new AgentClientsOverrides
+    Clients = new ClientsSettings
     {
-        Chat = new ChatClientOverrides { Temperature = 0.2 }
+        Chat = new ChatClientSettings { Temperature = 0.2 }
     },
-    Compaction = new CompactionOverrides { Automatic = null },
+    Compaction = new CompactionSettings { Automatic = null },
     Resets = ["/collapsing", "/clients/decision"]
 };
 ```
 
-The same override as a run document, and from the TypeScript client:
+The same run as a document, and from the TypeScript client:
 
 ```json
 {
@@ -85,9 +88,9 @@ await thread.send('Read me today\'s agenda', {
 });
 ```
 
-`AgentRunConfig`, `SubAgentRunConfig` and every workflow run entry take a top-level `resets`. A reset pointer cannot sit beside a value for the same member or one inside it in the same layer.
+`AgentRunConfig`, sub-agent defaults and every workflow run entry take a top-level `resets`. A pointer may name a member at any depth (`/voice/turn/completeSilence`) or a whole group (`/voice/turn`), but not a whole top-level section. A reset pointer cannot sit beside a value for the same member or one inside it in the same layer. A harness or middleware run entry has its own `resets`, relative to that component's config.
 
-An empty `compaction` object means no override. To turn automatic compaction off for a run, write `automatic: null`.
+An empty `compaction` object means no change. To turn automatic compaction off for a run, write `automatic: null`.
 
 ### Layering
 
@@ -95,12 +98,13 @@ Layers combine member by member, a later layer over an earlier one. A member's `
 
 | Rule | Two layers give | Used by |
 | --- | --- | --- |
-| `Replace` | The later value wins; a nested record merges member by member | Most members |
-| `Append` | The later items or text follow the earlier ones | `SystemInstructions.Append`, `Tools.Additional`, `Security.PermissionOverrides` |
-| `Narrow` | The later layer gives the whole list and keeps every earlier item | `ToolGraph.ExcludedTools`, `Security.Sandbox.Escape` (a run can deny an escape, and can never turn a denial back into a question) |
+| `Replace` | The later value wins; a nested group merges member by member | Most members, including `SystemInstructions.Text`, `SystemInstructions.Append` and `Tools.Additional` |
+| `Narrow` | The later layer restates the whole list and keeps every earlier item, so it can only add | `Security.PermissionOverrides`, `Security.Sandbox.Escape` (a run can deny an escape and can never turn a denial back into a question), `Goals.ToolAccess`, `ToolGraph.ExcludedTools` |
 | `Subset` | The later layer gives the whole list and every item is in the earlier one | A setting declared with it (no built-in agent setting uses it yet) |
 
-A layer that breaks a `Narrow` or `Subset` rule is refused, and the error names the item and the two layers. A reset cannot loosen one either.
+There is no `Append`. Two layers' `SystemInstructions.Append` text is not joined: the later one replaces the earlier.
+
+A layer that breaks a `Narrow` or `Subset` rule is refused (`override_narrow_violation`, `override_subset_violation`), and the error names the item and the two layers. A reset never reaches past the agent's value, and it cannot undo what a lower run layer narrowed. A parent agent's security is layered beneath its child's, so a child cannot loosen what its parent narrowed.
 
 ### Definition-only members
 
@@ -110,18 +114,18 @@ A run cannot change what only the definition can decide. A run that sets one is 
 | --- | --- |
 | `Voice` | `Greeting`, `GreetingRedialWindow`, `ApprovalTimeout` (they act when no run is going) |
 | `Compaction` | `ForkCompaction` |
-| `Collapsing` | `Enabled`, `CollapseClientTools`, `MaxFunctionNamesInDescription`, `NeverCollapse` |
+| `Collapsing` | `Enabled`, `CollapseClientTools`, `MaxFunctionNamesInDescription`, `PersistSystemPromptInjections`, `McpServerInstructions`, `ClientToolsInstructions`, `NeverCollapse` |
 | `ToolGraph` | `AllowBackground`, `FullSchema`, `IncludeMathOperators` |
 | `Clients.<family>` | `Middleware` |
 
-Members that exist only in a process are set in C# and are not readable from a JSON run document (`override_member_not_readable`): `Tools.Mode`, `Tools.Additional`, `Tools.ClientAppProviders`, `Context.SharedProperties`, `Streaming.Callback`, and a client's `ProviderConfig`, `ProviderOptions` and `Override`. Unknown members and mistyped values are refused with their path (`override_unknown_member`, `override_invalid_value`).
+Members that exist only in a process carry `[ProcessLocal]`. They are set in C#, have no JSON name, and a run document that names one is refused as an unknown member (`override_unknown_member`): `Tools.Mode`, `Tools.Additional`, `Tools.ClientAppProviders`, `Context.SharedProperties`, `Streaming.Callback`, and a client's `ProviderConfig`, `ProviderOptions` and `Override`. Unknown, repeated and mistyped members are refused with their path (`override_unknown_member`, `override_duplicate_member`, `override_invalid_value`, `override_invalid_type`); the exception is `AgentRunConfigurationException`, and its `Code` and `Path` carry the same.
 
 ## Model And Provider
 
 | I want to | Where |
 | --- | --- |
 | Pick the chat provider and model | `AgentConfig.Clients.Chat` (`Provider`, `ModelName`), or `WithProvider(providerKey, modelName)`. See [Providers Overview](../providers/overview.md). |
-| Use another model for one run | `AgentRunConfig.Clients.Chat` |
+| Use another model for one run | `AgentRunConfig.Clients.Chat`. A run that names a provider starts that family fresh: nothing from the agent's chat settings (endpoint, headers, options) is carried over |
 | Set temperature, max tokens or reasoning for one run | The chat run settings under `AgentRunConfig.Clients.Chat` (`Temperature`, `MaxOutputTokens`, `Reasoning`, ...) |
 | Change the speech-to-text or text-to-speech provider, or the voice | `AgentConfig.Clients.SpeechToText` and `AgentConfig.Clients.TextToSpeech` (`VoiceId`, `Language`, `Speed`, ...) |
 | Change voice activity or end-of-turn detection | `AgentConfig.Clients.VoiceActivity` and `AgentConfig.Clients.EndOfTurn` |
@@ -143,8 +147,8 @@ Members that exist only in a process are set in C# and are not readable from a J
 | I want to | Where |
 | --- | --- |
 | Mark a tool as needing approval | `[RequiresPermission]` on the function. See [Permissions Middleware](../middleware/permissions.md). |
-| Change what one run may do without asking | `AgentRunConfig.Security` (`Approval`, `PermissionOverrides`, `Escape`) |
-| Let a caller approve by speech or keypad | `VoiceConfig.Approvals` and `ApprovalTimeout` on the agent |
+| Change what one run may do without asking | `AgentRunConfig.Security` (`Approval`, `PermissionOverrides`, `Sandbox.Escape`) |
+| Let a caller approve by speech or keypad | `VoiceSettings.Approvals` and `ApprovalTimeout` on the agent |
 
 ## Middleware And Hooks
 
@@ -188,9 +192,9 @@ What new input does while its thread is still answering (`Join`, `Queue`, `Inter
 | I want to | Where |
 | --- | --- |
 | Change how the agent behaves on calls: greeting, barge-in, end of turn, output, recording | `AgentConfig.Voice`, with `WithVoice`. See [Voice Calls](../audio/voice-calls.md#configure-the-agent). |
-| Change those for one run | `AgentRunConfig.Voice` (`VoiceOverrides`): the members it sets replace the agent's, the rest are kept. See [Run Overrides](#run-overrides). |
-| Read replies aloud outside calls | `VoiceConfig.ReadAloud` |
-| Handle audio files sent in messages | `VoiceConfig.Uploads`. See [Uploaded Audio](../audio/speech-to-text-input.md). |
+| Change those for one run | `AgentRunConfig.Voice` (`VoiceSettings`): the members it sets replace the agent's, the rest are kept. See [Run Settings](#run-settings). |
+| Read replies aloud outside calls | `VoiceSettings.ReadAloud` |
+| Handle audio files sent in messages | `VoiceSettings.Uploads`. See [Uploaded Audio](../audio/speech-to-text-input.md). |
 | Take browser, SIP, Twilio or LiveKit calls | `AddWebRtcCalls`, `AddSipCalls`, `AddTwilioCalls`, `AddLiveKitCalls`, or `AddVoiceCalls` in ASP.NET |
 | Set up a SIP trunk, Twilio webhooks, LiveKit rooms or firewall ports | The RealtimeMedia options passed to the route extensions. See the RealtimeMedia docs. <!-- TODO: link RealtimeMedia docs: guides/call-options.md, guides/firewalls-and-ports.md; SIP, Twilio and LiveKit have no page there yet --> |
 | Wait longer for call-start hooks | `VoiceOptions.CallStartedTimeout` |

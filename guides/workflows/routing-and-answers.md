@@ -64,3 +64,11 @@ runtime.Subscribe<WorkflowApprovalRequestedEvent>(async request =>
 ```
 
 A rejected node is skipped. Without a timeout the workflow waits indefinitely.
+
+This is the node's own gate, asked after the node ran. It is separate from the agent's tool permissions: a tool that asks for
+permission inside the node asks as it does anywhere, and the workflow does not switch that on or off. To let the gate pass
+without asking anyone, pass `autoApprove: true` (`approval: { autoApprove: true }` in a file). The workflow then publishes
+`WorkflowApprovalAutoApprovedEvent` so the pass is on record. An auto-approving gate has no timeout.
+
+An agent's tool permission prompts come from threads beneath the run's root thread. Observe the root with
+`hierarchy=threadAndDescendants` to see them.

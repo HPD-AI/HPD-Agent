@@ -69,7 +69,9 @@ config:
   run: { clients: { chat: { temperature: 0.2 } } }
 ```
 
-A run config can loosen security, so decide who may write your workflow files and stored workflows.
+A workflow's `run` and a run entry for all nodes cannot set `security` or reset it: a file or entry that does is refused with
+`override_section_not_workflow_settable`. A node's tool permissions are its agent's own. A node's own `run`, and a run entry
+that names a node, may set `security`, so decide who may write your workflow files and stored workflows.
 
 In code, use `WithRunConfig` and `WithSubAgentRunConfigs` on a node or on the workflow. A list of subagent run
 configs is not merged: what the run is given replaces the node's list, which replaces the workflow's. Parts that exist only in code, such as a client object, work

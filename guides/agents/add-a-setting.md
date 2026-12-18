@@ -28,7 +28,7 @@ The `Combine` rule says how a run's value meets the value beneath it:
 | --- | --- | --- |
 | `Replace` | Any member | The later value wins |
 | `Narrow` | `ImmutableArray<T>` and non-nullable enums | The later layer keeps every lower item and may only add. Suits deny lists |
-| `Subset` | `ImmutableArray<T>` | Every later item must be in the lower layer. Suits allow lists |
+| `Subset` | `ImmutableArray<T>` | Every later item must be in the lower layer. Suits allow lists. A list no lower layer set is unrestricted, so the first list that sets it is accepted and bounds the layers above it; a list set empty allows nothing |
 
 A rule on a type it does not suit is a compile error (`HPDCFG012`).
 

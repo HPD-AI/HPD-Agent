@@ -28,12 +28,14 @@ A started run answers `202` with `runId`, `sessionId`, and `rootThreadId`. Send 
 { "input": "go", "runConfigs": [ { "node": "write", "run": { "clients": { "chat": { "temperature": 0.2 } } } } ] }
 ```
 
+A run config for all nodes that sets `security` is refused with `override_section_not_workflow_settable`; name the node to set it.
+
 Watch a run with `GET /sessions/{sessionId}/threads/{rootThreadId}/events?hierarchy=threadAndDescendants`, and answer
 approvals with `POST /sessions/{sessionId}/threads/{rootThreadId}/responses`.
 
 Clients: `HpdWorkflowClient` in `HPD-Agent.Client`, and `WorkflowClient` in the TypeScript package.
 
 ::: warning
-The routes carry no authorization of their own. A workflow can define agents and set run configs, including security, so protect the routes that change
+The routes carry no authorization of their own. A workflow can define agents and set run configs, and a run config for one node can set security, so protect the routes that change
 definitions as you protect agent definitions, or turn them off with `MapDefinitionChanges`.
 :::

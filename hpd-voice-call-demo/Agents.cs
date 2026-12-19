@@ -45,11 +45,11 @@ public static class DemoAgents
             // (c) Mixed: the JSON definition plus code on top, a text-to-speech client supplied by the app as the
             // family's Override. Borrowed: one client the app owns, shared. Transferred: the agent's runtime owns it.
             var borrowed = Json(agentsDirectory, combo, providers);
-            borrowed.Clients.TextToSpeech!.Override = tts.Borrowed;
+            borrowed.UpdateClientConfig<TextToSpeechClientSettings>(HPD.Agent.Providers.ProviderClientFamily.TextToSpeech, family => family with { Override = tts.Borrowed });
             agents.Add(new(Id("mixed-borrowed", combo), combo, "mixed-borrowed", "textToSpeech: Borrowed (code, OpenAI 'alloy')", borrowed));
 
             var transferred = Json(agentsDirectory, combo, providers);
-            transferred.Clients.TextToSpeech!.Override = tts.Transfer();
+            transferred.UpdateClientConfig<TextToSpeechClientSettings>(HPD.Agent.Providers.ProviderClientFamily.TextToSpeech, family => family with { Override = tts.Transfer() });
             agents.Add(new(Id("mixed-transferred", combo), combo, "mixed-transferred", "textToSpeech: Transferred (code, OpenAI 'alloy')", transferred));
         }
 
@@ -86,7 +86,7 @@ public static class DemoAgents
         }
 
         config.WithOpenAI("gpt-5-mini");
-        config.EnsureChatClientConfig().Reasoning = new ReasoningOptions { Effort = ReasoningEffort.Low };
+        config.UpdateChatClientConfig(chat => chat with { Reasoning = new ReasoningOptions { Effort = ReasoningEffort.Low } });
         _ = parts[1] == "openai"
             ? config.WithOpenAISpeechToText("gpt-live-transcribe")
             : config.WithElevenLabsSpeechToText(configureOptions: o => o.RealtimeModelId = "scribe_v2_realtime");

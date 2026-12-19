@@ -120,7 +120,7 @@ public sealed class CallObserver(CallFeed feed, DemoSetup setup, IContentStore c
             case UserAudioTranscriptCompletedEvent e: feed.Send("caller", e.Text, e.MessageId); break;
             case UserAudioTranscriptFailedEvent e: feed.Send("log", $"transcript failed: {(e.Error is { } error ? Describe(error) : e.ErrorMessage)}"); break;
             case UserMessageEvent e when !string.IsNullOrWhiteSpace(e.Text): feed.Send("caller", e.Text, e.MessageId); break;
-            // The agent's line is the text spoken so far (VoiceConfig.Output.TranscriptTiming): each update replaces it.
+            // The agent's line is the text spoken so far (VoiceSettings.Output.TranscriptTiming): each update replaces it.
             case SpeechOutputProgressEvent e: feed.Send("agent", e.Text, e.MessageId, final: false); break;
             case ThreadMessageReplacedEvent e: feed.Send("agent-replaced", e.Replacement.Text, e.MessageId); feed.Send("log", $"agent message stored as heard ({e.Reason}): \"{e.Replacement.Text}\""); break;
             case CallerSpeechStartedEvent: feed.Send("log", "caller speech started"); break;

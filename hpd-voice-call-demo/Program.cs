@@ -2,7 +2,7 @@
 //
 //   dotnet run                      ASP.NET hosting: AddVoiceCalls + MapVoiceCalls (default)
 //   dotnet run -- --hosting runtime runtime-owned route: AddVoice + AddWebRtcCalls, signalling to runtime.WebRtcCalls
-//   dotnet run -- --hosting own     the app's own AudioCallHost, whose handler is runtime.AnswerCallAsync
+//   dotnet run -- --hosting own     the app's own CallHost, whose handler is runtime.AnswerCallAsync
 //
 // Open http://localhost:5230/ in Chrome, pick an agent, click Call.
 
@@ -16,8 +16,8 @@ using HPD.Agent.Providers;
 using HPD.Agent.Voice;
 using HPD.Agent.Voice.AspNetCore;
 using HPD.Agent.VoiceCallDemo;
-using HPD.Audio.Calls;
-using HPD.Audio.WebRTC;
+using HPD.Calls;
+using HPD.Calls.WebRTC;
 using HPD.RealtimeMedia;
 using HPD.RealtimeMedia.AspNetCore;
 
@@ -102,7 +102,7 @@ app.MapPost("/read-aloud", async (HttpContext http) =>
     try
     {
         var result = await chat.RunAsync(string.IsNullOrWhiteSpace(text) ? "Say hello." : text, agent,
-            new AgentRunConfig { Voice = new VoiceRunConfig { ReadAloud = ReadAloudMode.Always } });
+            new AgentRunConfig { Voice = new VoiceSettings { ReadAloud = ReadAloudMode.Always } });
         feed.Send("agent", result.Text, "read-aloud-" + session);
         await Task.Delay(TimeSpan.FromSeconds(1));
         await http.Response.WriteAsync(result.Text);
@@ -114,8 +114,8 @@ app.MapPost("/read-aloud", async (HttpContext http) =>
     }
 });
 
-await using var ownHost = hosting == "own" ? new AudioCallHost((call, ct) => Runtime().AnswerCallAsync(call, ct)) : null;
-await using var ownRoute = ownHost is null ? null : new WebRtcAudioCallEndpoint(ownHost, RealtimeMediaDefaults.WebRtc);
+await using var ownHost = hosting == "own" ? new CallHost((call, ct) => Runtime().AnswerCallAsync(call, ct)) : null;
+await using var ownRoute = ownHost is null ? null : new WebRtcCallEndpoint(ownHost, RealtimeMediaDefaults.WebRtc);
 switch (hosting)
 {
     case "aspnet":
@@ -145,7 +145,7 @@ public sealed class DemoSetup(string hosting, string[] missingKeys)
     public DemoAgent? Find(string? id) => Agents.FirstOrDefault(agent => agent.Id == id);
 
     /// <summary>The caller is <c>{agent}~{browser}</c>: one conversation per agent and browser.</summary>
-    public AudioCallParty IdentifyCaller(HttpContext http) => new()
+    public CallParty IdentifyCaller(HttpContext http) => new()
     {
         UserId = $"{http.Request.Query["agent"]}~{http.Request.Query["browser"]}",
         DisplayName = "browser"
@@ -168,9 +168,9 @@ public sealed class DemoSetup(string hosting, string[] missingKeys)
 /// <summary>WebRTC signalling for a route the app holds: what MapVoiceCalls does for the ASP.NET call host.</summary>
 internal static class Signalling
 {
-    public static void Map(WebApplication app, Func<WebRtcAudioCallEndpoint> route, Func<HttpContext, AudioCallParty> identify)
+    public static void Map(WebApplication app, Func<WebRtcCallEndpoint> route, Func<HttpContext, CallParty> identify)
     {
-        var json = WebRtcAudioCallJsonContext.Default;
+        var json = WebRtcCallJsonContext.Default;
         app.MapPost("/offer", (HttpContext http) => HandleAsync(http, json.WebRtcOfferRequest, async request =>
             Results.Json(await route().HandleOfferAsync(request, identify(http), http.RequestAborted), json.WebRtcOfferResponse)));
         app.MapPatch("/offer", (HttpContext http) => HandleAsync(http, json.WebRtcCandidateRequest, async request =>
@@ -200,14 +200,14 @@ internal static class Signalling
             }
             catch (Exception exception) when (exception is JsonException or InvalidOperationException or BadHttpRequestException)
             {
-                throw new AudioCallException(AudioCallFailure.InvalidRequest, "The request body is not valid signaling JSON: " + exception.Message);
+                throw new CallException(CallFailure.InvalidRequest, "The request body is not valid signaling JSON: " + exception.Message);
             }
             result = await handle(request);
         }
-        catch (AudioCallException exception)
+        catch (CallException exception)
         {
-            var problem = AudioCallProblem.From(exception);
-            result = Results.Json(problem, AudioCallProblemJsonContext.Default.AudioCallProblem, "application/problem+json", problem.Status);
+            var problem = CallProblem.From(exception);
+            result = Results.Json(problem, CallProblemJsonContext.Default.CallProblem, "application/problem+json", problem.Status);
         }
         await result.ExecuteAsync(http);
     }

@@ -40,7 +40,7 @@ The hosting style is fixed at startup:
 | --- | --- |
 | `dotnet run` | `AddVoiceCalls().AddWebRtc()` and `MapVoiceCalls()`: the ASP.NET call host |
 | `dotnet run -- --hosting runtime` | `AddVoice()` and `AddWebRtcCalls(...)` on the runtime; the app's `/offer` passes signalling to `runtime.WebRtcCalls` |
-| `dotnet run -- --hosting own` | the app's own `AudioCallHost` whose handler is `runtime.AnswerCallAsync`, and its own `WebRtcAudioCallEndpoint` |
+| `dotnet run -- --hosting own` | the app's own `CallHost` whose handler is `runtime.AnswerCallAsync`, and its own `WebRtcCallEndpoint` |
 
 ## Choosing The Agent
 

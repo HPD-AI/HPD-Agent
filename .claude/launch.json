@@ -214,7 +214,7 @@
         "--sip",
         "127.0.0.1:5060",
         "--recording",
-        "/Users/localdmluser/Desktop/HPD-Agent/vendor/HPD-AI-Framework/dotnet/shared/test/HPD-RealtimeMedia/HPD.Audio.Sip.Tests/Interop/pbx/recordings/bridge.wav"
+        "/Users/localdmluser/Desktop/HPD-Agent/vendor/HPD-AI-Framework/dotnet/shared/test/HPD-RealtimeMedia/HPD.Calls.Sip.Tests/Interop/pbx/recordings/bridge.wav"
       ],
       "port": 5199,
       "autoPort": false

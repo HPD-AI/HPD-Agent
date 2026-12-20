@@ -154,16 +154,18 @@ The agent that answers a call is fixed for the whole call: the binding or `Route
 
 | Route | Use |
 | --- | --- |
-| `AddWebRtcCalls(WebRtcAudioCallOptions)` | Browser calls. Pass the browser's offers, candidates and hang-ups to `runtime.WebRtcCalls` from your signalling endpoint. |
+| `AddWebRtcCalls(WebRtcCallOptions)` | Browser calls. Pass the browser's offers, candidates and hang-ups to `runtime.WebRtcCalls` from your signalling endpoint. |
 | `AddSipCalls(SipEndpointOptions)` | Phone calls over SIP trunks. The endpoint starts with the runtime and places outbound calls. |
 | `AddTwilioCalls(TwilioCarrierOptions, configure)` | Phone calls through Twilio Media Streams. Pass Twilio's webhooks to `runtime.CarrierCalls.HandleWebhookAsync`, and its media WebSocket to `AuthorizeMediaSocket` and `RunMediaSocketAsync`. Outbound calls go through Twilio's REST API, which assigns each call's ID. Twilio's marks confirm what the caller heard, so an interrupted answer keeps exactly the text that was played. Added once; `configure` sets the carrier endpoint's other options. |
 | `AddLiveKitCalls(LiveKitOptions)` | Participants in LiveKit rooms. The rooms in `LiveKitOptions` are joined when the runtime starts, and others with `runtime.LiveKitCalls.JoinAsync`; each remote participant is a call that ends when they leave. With `LiveKitOptions.Sip` set, outbound calls are placed through LiveKit's SIP trunk. LiveKit's audio is Opus, so `LiveKitOptions.Calls` must offer Opus: `RealtimeMediaDefaults.LiveKit` (package `HPD-RealtimeMedia`) does, with the libopus that package bundles. |
-| `runtime.AnswerCallAsync(call)` | Any other host: run it as the handler of an `AudioCallHost` you own. |
+| `runtime.AnswerCallAsync(call)` | Any other host: run it as the handler of an `CallHost` you own. |
 | `runtime.AnswerCallAsync(call, thread, agentId)` | A call that joins a thread you own: see [Calls On A Thread](#calls-on-a-thread). |
 
 Every route answers its calls with `runtime.AnswerCallAsync`, on the caller's channel, so a call behaves the same whichever route it came in on. Routes start with the runtime and stop with it. `DialAsync` and `BridgeAsync` use the first route added that dials (SIP, Twilio, or LiveKit with a SIP trunk) unless `VoiceOptions.Dialer` is set.
 
-The options each route takes (`WebRtcAudioCallOptions`, `SipEndpointOptions`, `TwilioCarrierOptions`, `LiveKitOptions`), and setting up a SIP trunk, Twilio's webhooks, LiveKit rooms, firewalls and relays, are documented in the RealtimeMedia docs. <!-- TODO: link RealtimeMedia docs: guides/call-options.md (WebRTC options), guides/firewalls-and-ports.md, guides/turn-and-relay.md; SIP, Twilio and LiveKit have no page there yet -->
+How a call is judged dead depends on the route. Browser and LiveKit calls end on ICE consent freshness (degraded after 8 s, failed after 16 s), not on RTP silence, because a muted microphone sends nothing while the call is healthy. SIP calls end on RTP inactivity (30 s at the start, 15 s once media has flowed, not while on hold), since a far end that dies without a BYE is noticed only that way.
+
+The options each route takes (`WebRtcCallOptions`, `SipEndpointOptions`, `TwilioCarrierOptions`, `LiveKitOptions`), and setting up a SIP trunk, Twilio's webhooks, LiveKit rooms, firewalls and relays, are documented in the RealtimeMedia docs. <!-- TODO: link RealtimeMedia docs: guides/call-options.md (WebRTC options), guides/firewalls-and-ports.md, guides/turn-and-relay.md; SIP, Twilio and LiveKit have no page there yet -->
 
 ### ASP.NET
 
@@ -220,7 +222,7 @@ var answer = await runtime.AnswerWebRtcOfferAsync(
 
 It uses the runtime's own WebRTC route (`AddWebRtcCalls`). For a route on a call host you own, pass its endpoint as `endpoint:`.
 
-Refusals are `AudioCallException`s: `NotFound` for a missing session, thread or agent, `InvalidState` for a busy thread. An offer that renegotiates a running call (its `pc_id`, no restart) keeps the call where it is.
+Refusals are `CallException`s: `NotFound` for a missing session, thread or agent, `InvalidState` for a busy thread. An offer that renegotiates a running call (its `pc_id`, no restart) keeps the call where it is.
 
 ### Over HTTP
 
@@ -266,7 +268,7 @@ voice.thread;                                               // the thread: histo
 await voice.hangUp();
 ```
 
-`connectVoice` observes the thread from its current head with `threadAndDescendants`, then opens the call with `RealtimeAudioCall.connect` against the thread's `/voice` path, with the client's headers. It takes the realtime call's options (microphone, playback, ICE servers, reconnect), and `on` handlers attached before the call starts. Requests raised before the call are in `voice.pendingRequests`. A spoken message is reported from its speech as the caller hears it (`spoken: true`); show the latest `text` event per `messageId`.
+`connectVoice` observes the thread from its current head with `threadAndDescendants`, then opens the call with `RealtimeCall.connect` against the thread's `/voice` path, with the client's headers. It takes the realtime call's options (microphone, playback, ICE servers, reconnect), and `on` handlers attached before the call starts. Requests raised before the call are in `voice.pendingRequests`. A spoken message is reported from its speech as the caller hears it (`spoken: true`); show the latest `text` event per `messageId`.
 
 ## Call Middleware
 

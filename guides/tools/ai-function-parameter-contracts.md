@@ -41,6 +41,19 @@ public sealed class SearchTools
 
 Required non-nullable parameters appear in the schema's `required` array. Parameters with C# defaults are optional and use the declared default when omitted.
 
+A record property follows the same rule: with a declared default it is optional, without one a non-nullable property is required.
+
+```csharp
+public sealed record ExportOptions
+{
+    public required string Path { get; init; }      // required
+    public bool Overwrite { get; init; } = false;   // optional: false when omitted
+    public int Copies { get; init; }                // required: no default is declared
+}
+```
+
+The default is read from the record's source, so it applies to records declared in the project that declares the function.
+
 Use nullable types when JSON `null` is meaningful:
 
 ```csharp

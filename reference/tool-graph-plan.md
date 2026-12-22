@@ -45,6 +45,8 @@ Each step has exactly one key that says what kind of step it is.
 
 `call` is the exact name of an available tool. `args` are the tool's own arguments. A string that is exactly one reference passes the value with its type. A reference inside other text is inserted as text. See [References And Templates](#references-and-templates).
 
+A tool that takes one object needs that object in `args`: `{"request": {"action": "move"}}`. If its fields are written directly in `args`, the plan is refused with a corrected plan attached.
+
 Literal values in `args` are checked against the tool's schema before anything runs. References are checked against the shape the tool declares for its result.
 
 An object in `args` with a single key that is an operator name is evaluated as that operator. To pass an object as data, write `{"literal": { ... }}`.
@@ -115,7 +117,7 @@ A step that reads a step in a branch that did not run is skipped with the reason
 
 | Field | Meaning |
 | --- | --- |
-| `each` | A reference to a list. The step runs once per item. Its result is the list of the items' results. |
+| `each` | A reference to a list, or a list of plain values written in the plan: `[3, 17]`. A written list holds no references. The step runs once per item. Its result is the list of the items' results. |
 | `as` | The name of the current item inside `each`, used as the first segment of a path: `${issue.id}`. Default `item`. Same naming rules as `id`, except that `item` is allowed. It may not equal a step id. |
 | `maxConcurrency` | For `each` and parallel groups, how many items or steps run at once. Not above the agent's `MaxConcurrency`. |
 | `repeat` | `{ "until": condition, "max": n, "delay": duration }`. Runs the step again until the condition holds. `max` is required and at least 1. `delay` is optional. Inside `until`, the step's own id reads its latest result. Later steps read the last run's result. |
